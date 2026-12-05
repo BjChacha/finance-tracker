@@ -189,7 +189,7 @@ export function DashboardScreen() {
       <ScrollView
         contentContainerStyle={[
           dashboardStyles.content,
-          { paddingTop: 8, paddingBottom: inset + 80 },
+          { paddingTop: 8, paddingBottom: inset },
         ]}
       >
         {/* 周期控制条独占整行：不与其他控件并排。compact 模式内部是可换行的

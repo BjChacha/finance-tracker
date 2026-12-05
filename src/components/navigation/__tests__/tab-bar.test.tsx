@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { Pressable } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { FloatingTabBar, tabHighlightWeight } from "../tab-bar";
@@ -20,6 +22,7 @@ function renderTabBar(
 		onPillStepChange?: (step: number) => void;
 		onPressTab?: (name: TabRouteName) => void;
 		onLongPressTab?: (name: TabRouteName) => void;
+		rightAction?: ReactNode;
 	},
 ) {
 	const onPillStepChange = overrides?.onPillStepChange ?? jest.fn();
@@ -35,6 +38,7 @@ function renderTabBar(
 			onPillStepChange={onPillStepChange}
 			onPressTab={onPressTab}
 			onLongPressTab={onLongPressTab}
+			rightAction={overrides?.rightAction}
 		/>,
 	);
 	return {
@@ -116,5 +120,35 @@ describe("FloatingTabBar", () => {
 		expect(onPressTab).toHaveBeenCalledWith("personal-assets");
 		fireEvent(screen.getAllByRole("tab")[1], "longPress");
 		expect(onLongPressTab).toHaveBeenCalledWith("ledger");
+	});
+
+	it("renders rightAction in the action section without affecting tab order or indicator step", () => {
+		const onPillStepChange = jest.fn();
+		const onPressAction = jest.fn();
+		renderTabBar("index", {
+			onPillStepChange,
+			rightAction: (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel="记一笔"
+					onPress={onPressAction}
+				/>
+			),
+		});
+
+		expect(screen.getByTestId("tab-bar-actions")).toBeTruthy();
+		fireEvent.press(screen.getByRole("button", { name: "记一笔" }));
+		expect(onPressAction).toHaveBeenCalledTimes(1);
+
+		expect(
+			screen.getAllByRole("tab").map((node) => node.props.accessibilityLabel),
+		).toEqual(["\u770b\u677f", "\u6d41\u6c34", "\u8d44\u4ea7", "\u6211\u7684"]);
+
+		fireEvent(screen.getByTestId("tab-bar-items"), "layout", {
+			nativeEvent: { layout: { width: 260 } },
+		});
+
+		// (260 - 5*2 - 2*3) / 4 = 61, plus the 2-point item gap.
+		expect(onPillStepChange).toHaveBeenLastCalledWith(63);
 	});
 });

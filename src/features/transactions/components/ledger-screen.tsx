@@ -10,7 +10,6 @@ import {
   QueryNotice,
   TextAction,
 } from '@/features/dashboard/components';
-import { AddTransactionButton } from '@/features/dashboard/add-transaction-button';
 import { dashboardText as copy } from '@/features/dashboard/labels';
 import { formatDayHeader } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
@@ -169,7 +168,7 @@ export function LedgerScreen({
         getItemType={(item) => item.kind}
         onEndReached={loadNext}
         onEndReachedThreshold={0.4}
-        contentContainerStyle={{ paddingBottom: tab ? tabInset + 80 : 32 }}
+        contentContainerStyle={{ paddingBottom: tab ? tabInset : 32 }}
         ListHeaderComponent={
           <View style={dashboardStyles.content}>
             {tab && (
@@ -266,7 +265,6 @@ export function LedgerScreen({
           ) : null
         }
       />
-      {tab && <AddTransactionButton bottom={tabInset + 8} />}
     </View>
   );
 }

@@ -31,7 +31,7 @@ type StatusFilter = 'all' | AssetStatus;
  * 结构：发现横幅（有候选时）→ 总览卡（市值大数字 + 三指标 + 右上角「新增」）
  * → 分段切换「清单 / 统计」→ 单一内容区（清单为主任务默认视图，统计收纳
  * 三张图表）。无资产时仅显示空态引导与新增入口。作为一级页签常驻，
- * 无 sheet 壳；底部预留浮动页签栏与「记一笔」FAB 的空间。
+ * 无 sheet 壳；底部预留浮动导航栏的空间。
  */
 export function PersonalAssetsScreen() {
   const router = useRouter();
@@ -106,7 +106,7 @@ export function PersonalAssetsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
-        contentContainerStyle={{ padding: 12, paddingBottom: tabBarInset + 16 }}
+        contentContainerStyle={{ padding: 12, paddingBottom: tabBarInset }}
         showsVerticalScrollIndicator={false}
       >
         {!hasAssets ? (

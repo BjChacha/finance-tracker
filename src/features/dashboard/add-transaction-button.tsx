@@ -7,6 +7,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
+import {
+  FLOATING_TAB_BAR_HEIGHT,
+  FLOATING_TAB_BAR_SHADOW,
+} from "@/components/navigation/floating-tab-bar";
 import { isQuickKeypadAvailable, openKeypad } from "@/lib/quickKeypad";
 import { motion, useTheme } from "@/theme";
 import { dashboardText as copy } from "./labels";
@@ -14,7 +18,7 @@ import naturalCopy from "@/features/transactions/natural-language/labels.json";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function AddTransactionButton({ bottom }: { bottom: number }) {
+export function AddTransactionButton() {
   const router = useRouter();
   const { colors } = useTheme();
   const opening = useRef(false);
@@ -87,15 +91,13 @@ export function AddTransactionButton({ bottom }: { bottom: number }) {
       onPressOut={() => scale.set(withTiming(1, { duration: motion.fast }))}
       style={[
         {
-          position: "absolute",
-          right: 20,
-          bottom,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
+          width: FLOATING_TAB_BAR_HEIGHT,
+          height: FLOATING_TAB_BAR_HEIGHT,
+          borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: colors.primary,
+          boxShadow: FLOATING_TAB_BAR_SHADOW,
         },
         feedback,
       ]}

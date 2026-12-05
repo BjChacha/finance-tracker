@@ -27,7 +27,7 @@ it("long press opens only the text entry route; the next short press still opens
     .mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
   jest.mocked(openKeypad).mockResolvedValue(null);
   try {
-    render(<AddTransactionButton bottom={100} />);
+    render(<AddTransactionButton />);
     const button = screen.getByRole("button");
     fireEvent(button, "pressIn");
     await act(async () => {

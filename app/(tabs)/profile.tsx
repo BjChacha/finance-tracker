@@ -197,7 +197,7 @@ export default function ProfileScreen() {
 			contentContainerStyle={{
 				padding: 16,
 				gap: 20,
-				paddingBottom: tabBarInset + 80,
+				paddingBottom: tabBarInset,
 			}}
 		>
 			<ProfileSummaryCard />
