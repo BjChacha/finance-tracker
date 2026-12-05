@@ -23,7 +23,7 @@ import {
   type TextInput,
   View,
 } from "react-native";
-import { showDialog } from '@/components/dialog';
+import { showDialog, showToast } from '@/components/dialog';
 import { DatePickerDialog } from '@/components/date-picker';
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -43,7 +43,8 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
-import { FormActionBar } from "@/components/form/form-action-bar";
+import { FormActionBar, type ActionBarRect } from "@/components/form/form-action-bar";
+import { isTapOnSaveBar } from "@/components/form/missed-save-tap";
 import { scrollInputIntoView } from "@/components/form/scroll-input-into-view";
 import { confirmDiscard } from "@/components/form/confirm-discard";
 import { formLabels } from "@/components/form/labels";
@@ -474,6 +475,22 @@ function TransactionFormComponent(
 		ratesFetched: ratesQuery.isFetched,
 	});
 
+	const rescueMissedSaveTap = useCallback(() => {
+		if (saveDismissedKeyboardRef.current) {
+			saveDismissedKeyboardRef.current = false;
+			saveBarRectRef.current = null;
+			return;
+		}
+		const rect = saveBarRectRef.current;
+		saveBarRectRef.current = null;
+		const touch = lastTouchRef.current;
+		lastTouchRef.current = null;
+		if (!rect || !touch || !canSaveRef.current) return;
+		rootRef.current?.measureInWindow((rootX, rootY) => {
+			if (isTapOnSaveBar(touch, rect, { x: rootX, y: rootY }, Date.now())) void handleSave();
+		});
+	}, []);
+
 	useEffect(() => {
 		const showSubscription = Keyboard.addListener("keyboardDidShow", (e) => {
 			setKeyboardVisible(true);
@@ -482,12 +499,13 @@ function TransactionFormComponent(
 		const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
 			setKeyboardVisible(false);
 			setKeyboardHeight(0);
+			rescueMissedSaveTap();
 		});
 		return () => {
 			showSubscription.remove();
 			hideSubscription.remove();
 		};
-	}, []);
+	}, [rescueMissedSaveTap]);
 
 	const revealFocusedInput = useCallback(() => {
 		if (!Keyboard.isVisible()) return;
@@ -700,6 +718,17 @@ function TransactionFormComponent(
 		],
 	);
 	const canSave = inputResult.input !== null && !reviewBlock;
+	// 保存栏防「点击被键盘收起吞掉」：键盘弹出时用户点保存，若保存栏位置正在重排
+	// （窗口缩放 / 高度 0.82 的 sheet 重算 / 键盘高度变化），这一下可能落到 ScrollView
+	// 的空白处——RN 只收起键盘、不触发 onPress，等布局回到原位点击已经落空。
+	// 这里记下手指按下的位置与保存栏在键盘弹出期间的窗口坐标，键盘随后收起且不是
+	// 保存流程自己触发的，就视为一次保存点击。
+	const rootRef = useRef<View>(null);
+	const canSaveRef = useRef(canSave);
+	canSaveRef.current = canSave;
+	const lastTouchRef = useRef<{ x: number; y: number; at: number } | null>(null);
+	const saveBarRectRef = useRef<ActionBarRect | null>(null);
+	const saveDismissedKeyboardRef = useRef(false);
 	const snapshot = JSON.stringify([type, amountText, feeText, accountId, toAccountId, categoryId, projectId, dateText, timeText, note, currency]);
 	useLayoutEffect(() => {
 		if (sessionKey !== null && hydratedSessionKey !== sessionKey) return;
@@ -962,6 +991,7 @@ function TransactionFormComponent(
 			return false;
 		}
 		submissionLock.current = true;
+		saveDismissedKeyboardRef.current = true;
 		Keyboard.dismiss();
 		try {
 			// 分类来源：nl 需确认用户保留了识别结果（与 initialValues 一致），
@@ -997,7 +1027,10 @@ function TransactionFormComponent(
 	}
 
 	async function handleSave() {
-		if (await save()) onSaved?.();
+		if (await save()) {
+			showToast(mode === "edit" ? formLabels.savedChanges : zh.tx.addSuccess);
+			onSaved?.();
+		}
 	}
 
 	useImperativeHandle(
@@ -1282,8 +1315,17 @@ function TransactionFormComponent(
 
 	return (
 		<View
+			ref={rootRef}
+			testID="transaction-form-root"
 			style={{ flex: 1, backgroundColor: colors.background }}
 			onLayout={onInteractive ? () => setFormLaidOut(true) : undefined}
+			onTouchStart={(e) => {
+				lastTouchRef.current = {
+					x: e.nativeEvent.locationX,
+					y: e.nativeEvent.locationY,
+					at: Date.now(),
+				};
+			}}
 		>
 			<KeyboardAvoidingView
 				style={{ flex: 1 }}

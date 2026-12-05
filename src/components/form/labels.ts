@@ -1,5 +1,6 @@
 export const formLabels = {
   saveChanges: "\u4fdd\u5b58\u4fee\u6539",
+  savedChanges: "\u4fee\u6539\u5df2\u4fdd\u5b58",
   saving: "\u6b63\u5728\u4fdd\u5b58\u2026",
   unsaved: "\u6709\u672a\u4fdd\u5b58\u7684\u4fee\u6539",
   discardTitle: "\u653e\u5f03\u672a\u4fdd\u5b58\u7684\u4fee\u6539\uff1f",

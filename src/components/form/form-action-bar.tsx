@@ -3,25 +3,36 @@ import { Keyboard, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/theme";
 import { ActionButton } from "./action-button";
 
+export type ActionBarRect = { left: number; top: number; width: number; height: number };
+
 type Props = ComponentProps<typeof ActionButton> & {
   hint?: string;
   keyboardAware?: boolean;
+  /**
+   * 键盘弹出期间保存栏在窗口中的位置（窗口坐标），每次布局都会重新上报；
+   * 键盘收起后不再上报（由调用方决定何时作废）。
+   * 调用方用它判断「落在保存栏上的点击是否被键盘收起动画吞掉」。
+   */
+  onKeyboardRect?: (rect: ActionBarRect | null) => void;
 };
 
-export function FormActionBar({ hint, keyboardAware = true, ...action }: Props) {
+export function FormActionBar({ hint, keyboardAware = true, onKeyboardRect, ...action }: Props) {
   const { colors } = useTheme();
   const anchor = useRef<View>(null);
   const keyboardTop = useRef<number | null>(null);
   const insetRef = useRef(0);
   const [inset, setInset] = useState(0);
+  const onKeyboardRectRef = useRef(onKeyboardRect);
+  onKeyboardRectRef.current = onKeyboardRect;
 
   const updatePosition = useCallback(() => {
-    anchor.current?.measureInWindow((_left, top, _width, height) => {
+    anchor.current?.measureInWindow((left, top, width, height) => {
       const overlap = keyboardAware && keyboardTop.current !== null
         ? Math.max(0, top + height + insetRef.current - keyboardTop.current)
         : 0;
       insetRef.current = overlap;
       setInset(overlap);
+      if (keyboardTop.current !== null) onKeyboardRectRef.current?.({ left, top, width, height });
     });
   }, [keyboardAware]);
 
@@ -42,7 +53,7 @@ export function FormActionBar({ hint, keyboardAware = true, ...action }: Props) 
   }, [keyboardAware, updatePosition]);
 
   return (
-    <View ref={anchor} collapsable={false} onLayout={updatePosition} style={{ marginBottom: inset }}>
+    <View ref={anchor} testID="form-action-bar-anchor" collapsable={false} onLayout={updatePosition} style={{ marginBottom: inset }}>
       <View style={[styles.bar, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
         {hint ? <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text> : null}
         <ActionButton {...action} />

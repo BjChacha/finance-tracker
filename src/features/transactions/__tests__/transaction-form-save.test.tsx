@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { createRef } from "react";
-import { Keyboard } from "react-native";
+import { Keyboard, Platform } from "react-native";
 import { zh } from "@/i18n/zh";
 import { formLabels } from "@/components/form/labels";
+import { isTapOnSaveBar } from "@/components/form/missed-save-tap";
 import { pickAutoSelect } from "@/features/suggestions";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree } from "@/features/categories";
-import { showDialog } from "@/components/dialog";
+import { showDialog, showToast } from "@/components/dialog";
 
 import { TransactionForm, type TransactionFormHandle } from "../components/TransactionForm";
 
@@ -188,6 +189,71 @@ describe("Transaction editor submission", () => {
     });
     expect(submit).toHaveBeenCalledTimes(1);
     await act(async () => { complete(); await first; });
+  });
+
+  it("shows a toast once a save succeeds", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(showToast).mockClear();
+    const created = render(<TransactionForm mode="create" initialValues={initial} onSubmit={submit} />);
+    await act(async () => fireEvent.press(created.getByTestId("transaction-save")));
+    expect(showToast).toHaveBeenCalledWith(zh.tx.addSuccess);
+    created.unmount();
+    jest.mocked(showToast).mockClear();
+    render(<TransactionForm mode="edit" initialValues={{ ...initial, note: "Edited" }} onSubmit={submit} />);
+    await act(async () => fireEvent.press(screen.getByTestId("transaction-save")));
+    expect(showToast).toHaveBeenCalledWith(formLabels.savedChanges);
+  });
+
+  describe("a save tap swallowed by keyboard dismissal", () => {
+    const keyboard = { endCoordinates: { screenY: 500, height: 300, screenX: 0, width: 400 } };
+    // 保存栏只在 Android 上跟踪键盘位置
+    const originalOS = Platform.OS;
+    beforeEach(() => {
+      Object.defineProperty(Platform, "OS", { value: "android", configurable: true, writable: true });
+    });
+    afterEach(() => {
+      Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true, writable: true });
+    });
+    // jest 环境里的 Keyboard 没有 emit：拦下 addListener，手动派发键盘事件
+    let listeners: Record<string, Array<(event: typeof keyboard) => void>>;
+    beforeEach(() => {
+      listeners = {};
+      jest.spyOn(Keyboard, "addListener").mockImplementation(((event: string, handler: (event: typeof keyboard) => void) => {
+        (listeners[event] ??= []).push(handler);
+        return { remove: () => { listeners[event] = listeners[event]!.filter((h) => h !== handler); } };
+      }) as unknown as typeof Keyboard.addListener);
+    });
+    const emit = (event: string) => act(async () => { (listeners[event] ?? []).forEach((handler) => handler(keyboard)); });
+    const keyboardUp = () => emit("keyboardDidShow");
+    const keyboardDown = () => emit("keyboardDidHide");
+    const touch = (x: number, y: number) => fireEvent(screen.getByTestId("transaction-form-root"), "touchStart", { nativeEvent: { locationX: x, locationY: y } });
+
+    // 命中判定是纯函数：保存栏在窗口里占 x∈[0,400] y∈[100,180]，表单根节点原点 (0,60)
+    const rect = { left: 0, top: 100, width: 400, height: 80 };
+    const origin = { x: 0, y: 60 };
+
+    it("counts a recent press inside the save bar as a save tap", () => {
+      expect(isTapOnSaveBar({ x: 200, y: 80, at: 1000 }, rect, origin, 1500)).toBe(true);
+    });
+
+    it("ignores presses outside the save bar or too long before the keyboard closed", () => {
+      expect(isTapOnSaveBar({ x: 200, y: 20, at: 1000 }, rect, origin, 1500)).toBe(false);
+      expect(isTapOnSaveBar({ x: 450, y: 80, at: 1000 }, rect, origin, 1500)).toBe(false);
+      expect(isTapOnSaveBar({ x: 200, y: 80, at: 1000 }, rect, origin, 5000)).toBe(false);
+    });
+
+    it("does not save twice when the press itself already saved", async () => {
+      const submit = jest.fn().mockResolvedValue(undefined);
+      const saved = jest.fn();
+      jest.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+      render(<TransactionForm mode="edit" initialValues={initial} onSubmit={submit} onSaved={saved} />);
+      await keyboardUp();
+      touch(200, 140);
+      await act(async () => fireEvent.press(screen.getByTestId("transaction-save")));
+      await keyboardDown();
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("keeps edits and reports a failed save without closing", async () => {
