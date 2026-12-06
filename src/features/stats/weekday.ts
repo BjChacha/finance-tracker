@@ -1,5 +1,5 @@
 import { and, sql } from 'drizzle-orm';
-import { db } from '@/db/client';
+import { asyncDb } from '@/db/async-query';
 import { transactions } from '@/db/schema';
 import { expenseAmount, incomeAmount } from '@/features/transactions/filters';
 import { todayKey } from '@/lib/date';
@@ -23,7 +23,7 @@ export async function weekdayTotals(
   const end = range.end < today ? range.end : today;
   const start = range.start <= end ? range.start : end;
 
-  const rows = await db
+  const rows = await asyncDb
     .select({
       dateKey: transactions.dateKey,
       expense: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),

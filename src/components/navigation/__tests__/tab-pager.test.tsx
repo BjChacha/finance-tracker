@@ -503,4 +503,78 @@ describe("TabPager", () => {
 		});
 		expect(current().state.phase).toBe("returning");
 	});
+
+	it("defers neighbour scene mount until after settle delay when configured", () => {
+		jest.useFakeTimers();
+		try {
+			const router: TabRouterContract = {
+				routeKeyFor: (name) => name,
+				jumpTo: () => {},
+				emitTabPress: () => false,
+				emitTabLongPress: () => {},
+			};
+			let controller: TabPagerController | null = null;
+			function Harness() {
+				controller = useTabPagerController({
+					router,
+					activeRouteName: "index",
+					reduceMotion: true,
+				});
+				return (
+					<TabPagerViewport
+						scenes={SCENES}
+						controller={controller}
+						deferNeighbourMountMs={600}
+					/>
+				);
+			}
+			render(<Harness />);
+
+			expect(contentOf("index")).toBeTruthy();
+			expect(contentOf("ledger")).toBeNull();
+
+			act(() => {
+				jest.advanceTimersByTime(650);
+			});
+
+			expect(contentOf("ledger")).toBeTruthy();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it("mounts target and neighbours immediately if navigation happens before defer delay", () => {
+		jest.useFakeTimers();
+		try {
+			const router: TabRouterContract = {
+				routeKeyFor: (name) => name,
+				jumpTo: () => {},
+				emitTabPress: () => false,
+				emitTabLongPress: () => {},
+			};
+			let controller: TabPagerController | null = null;
+			function Harness() {
+				controller = useTabPagerController({
+					router,
+					activeRouteName: "index",
+					reduceMotion: true,
+				});
+				return (
+					<TabPagerViewport
+						scenes={SCENES}
+						controller={controller}
+						deferNeighbourMountMs={600}
+					/>
+				);
+			}
+			render(<Harness />);
+			expect(contentOf("ledger")).toBeNull();
+
+			act(() => controller?.pressTab("profile"));
+			expect(contentOf("profile")).toBeTruthy();
+			expect(contentOf("personal-assets")).toBeTruthy();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
 });

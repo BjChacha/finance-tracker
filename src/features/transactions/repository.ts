@@ -1,5 +1,6 @@
 import { and, desc, eq, lt, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import { accounts, categories, projects, transactions, type CategorySource, type TransactionType } from '@/db/schema';
 import { zh } from '@/i18n/zh';
@@ -100,7 +101,7 @@ export async function transactionPage(filters: TxFilters, cursor: TransactionSea
   const limit = Math.max(1, Math.min(100, Math.trunc(pageSize) || 50));
   const conditions = transactionConditions(filters);
   if (cursor) conditions.push(cursorCondition(cursor));
-  const rows = await db.select({ ...txSelect, createdAt: transactions.createdAt })
+  const rows = await asyncDb.select({ ...txSelect, createdAt: transactions.createdAt })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .leftJoin(parentCategories, eq(categories.parentId, parentCategories.id))
@@ -120,7 +121,7 @@ export type LedgerTotals = { income: number; expense: number; count: number };
 export type LedgerDay = LedgerTotals & { dateKey: string };
 
 export async function transactionDailyTotals(filters: TxFilters): Promise<LedgerDay[]> {
-  return db.select({ dateKey: transactions.dateKey,
+  return asyncDb.select({ dateKey: transactions.dateKey,
     income: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
     expense: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
     count: sql<number>`COUNT(*)`.mapWith(Number),
@@ -130,7 +131,7 @@ export async function transactionDailyTotals(filters: TxFilters): Promise<Ledger
 }
 
 export async function transactionTotals(filters: TxFilters): Promise<LedgerTotals> {
-  const [row] = await db.select({
+  const [row] = await asyncDb.select({
     income: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
     expense: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
     count: sql<number>`COUNT(*)`.mapWith(Number),
@@ -140,7 +141,7 @@ export async function transactionTotals(filters: TxFilters): Promise<LedgerTotal
 }
 
 export async function largestExpenses(range: NonNullable<TxFilters['range']>, limit = 3): Promise<TxListItem[]> {
-  return db.select(txSelect).from(transactions)
+  return asyncDb.select(txSelect).from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .leftJoin(parentCategories, eq(categories.parentId, parentCategories.id))
     .leftJoin(accounts, eq(transactions.accountId, accounts.id))
@@ -152,7 +153,7 @@ export async function largestExpenses(range: NonNullable<TxFilters['range']>, li
 
 /** 最近 N 笔交易（跨月、全局，date desc）—— 首页「最近交易」用 */
 export async function listRecentTransactions(limit: number): Promise<TxListItem[]> {
-  return db
+  return asyncDb
     .select(txSelect)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -279,7 +280,7 @@ const expenseExpr = () =>
 /** 本月收入/支出（本位币分；SQL 聚合；transfer 不计入，transfer 的 fee 计入支出） */
 export async function monthSummary(monthKey: string): Promise<MonthSummary> {
   const [start, end] = monthRange(monthKey);
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ income: incomeExpr(), expense: expenseExpr() })
     .from(transactions)
     .where(and(sql`${transactions.dateKey} >= ${start}`, sql`${transactions.dateKey} <= ${end}`));
@@ -288,7 +289,7 @@ export async function monthSummary(monthKey: string): Promise<MonthSummary> {
 
 /** 单日收入/支出（本位币分；规则同 monthSummary：transfer 不计，其 fee 计入支出） */
 export async function daySummary(dateKey: string): Promise<DaySummary> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ income: incomeExpr(), expense: expenseExpr() })
     .from(transactions)
     .where(eq(transactions.dateKey, dateKey));
@@ -297,7 +298,7 @@ export async function daySummary(dateKey: string): Promise<DaySummary> {
 
 /** 全部时间收入/支出（本位币分；规则同 monthSummary，全表聚合） */
 export async function allTimeSummary(): Promise<MonthSummary> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ income: incomeExpr(), expense: expenseExpr() })
     .from(transactions);
   return row ?? { income: 0, expense: 0 };

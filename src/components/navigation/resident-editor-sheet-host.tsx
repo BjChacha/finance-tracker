@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
+import { scheduleAfterFrames } from "@/lib/after-frames";
 import { showDialog } from '@/components/dialog';
 import {
 	SecondarySheetSurface,
@@ -162,6 +163,7 @@ function ResidentEditorSheetHost({ target, onTargetDismissed }: HostProps) {
 	const [surfacePreparing, setSurfacePreparing] = useState(false);
 	const [interactive, setInteractive] = useState(false);
 	const [prewarmStarted, setPrewarmStarted] = useState(false);
+	const [accountPrewarmStarted, setAccountPrewarmStarted] = useState(false);
 	const [transactionWarmed, setTransactionWarmed] = useState(false);
 	const [accountWarmed, setAccountWarmed] = useState(false);
 	const [hydratedSessionKey, setHydratedSessionKey] = useState<string | null>(
@@ -174,7 +176,9 @@ function ResidentEditorSheetHost({ target, onTargetDismissed }: HostProps) {
 		? `${target.kind}:${target.token}:${target.id}`
 		: null;
 	const transactionQuery = useTransaction(transactionId);
-	const accountsQuery = useAccountBalances();
+	const accountsQuery = useAccountBalances(
+		target?.kind === "account" || prewarmStarted,
+	);
 	const transaction = transactionQuery.data ?? null;
 	const account = accountId
 		? ((accountsQuery.data ?? []).find(
@@ -187,7 +191,7 @@ function ResidentEditorSheetHost({ target, onTargetDismissed }: HostProps) {
 
 	const mountTransaction = prewarmStarted || target?.kind === "transaction";
 	const mountAccount =
-		target?.kind === "account" || (prewarmStarted && transactionWarmed);
+		target?.kind === "account" || (accountPrewarmStarted && transactionWarmed);
 	const transactionRenderMode =
 		transactionWarmed || target?.kind === "transaction"
 			? "editor"
@@ -196,24 +200,16 @@ function ResidentEditorSheetHost({ target, onTargetDismissed }: HostProps) {
 		accountWarmed || target?.kind === "account" ? "editor" : "staged-editor";
 
 	useEffect(() => {
-		let cancelled = false;
-		let firstFrame: number | null = null;
-		let secondFrame: number | null = null;
-		let timer: ReturnType<typeof setTimeout> | null = null;
-		firstFrame = requestAnimationFrame(() => {
-			secondFrame = requestAnimationFrame(() => {
-				timer = setTimeout(() => {
-					if (!cancelled) setPrewarmStarted(true);
-				}, 180);
-			});
-		});
-		return () => {
-			cancelled = true;
-			if (firstFrame !== null) cancelAnimationFrame(firstFrame);
-			if (secondFrame !== null) cancelAnimationFrame(secondFrame);
-			if (timer !== null) clearTimeout(timer);
-		};
+		// 延后到首屏交互和看板预取错峰之后再后台预热，避免冷启动阶段一次挂载 ~400 个隐藏表单视图。
+		// 若用户提前点击编辑，mountTransaction / mountAccount 与 renderMode="editor" 会立即直开。
+		return scheduleAfterFrames(2_800, () => setPrewarmStarted(true));
 	}, []);
+
+	useEffect(() => {
+		if (!prewarmStarted || !transactionWarmed || accountPrewarmStarted) return;
+		const timer = setTimeout(() => setAccountPrewarmStarted(true), 400);
+		return () => clearTimeout(timer);
+	}, [accountPrewarmStarted, prewarmStarted, transactionWarmed]);
 
 	useEffect(
 		() => () => {

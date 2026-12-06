@@ -1,5 +1,6 @@
 import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { normalizeAccountType } from '@/db/account-types';
+import { asyncDb } from '@/db/async-query';
 import { db, withTransaction } from '@/db/client';
 import {
   accounts,
@@ -29,7 +30,7 @@ export async function listAccountsWithBalance(opts?: {
   asOfDate?: string;
 }): Promise<AccountWithBalance[]> {
   const asOfDate = opts?.asOfDate ?? todayKey();
-  const rows: AccountWithBalance[] = await db
+  const rows: AccountWithBalance[] = await asyncDb
     .select({
       id: accounts.id,
       name: accounts.name,

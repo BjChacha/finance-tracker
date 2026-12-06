@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '@/db/client';
+import { asyncDb } from '@/db/async-query';
 import { accounts, transactions } from '@/db/schema';
 import { dayjs, toDateKey } from '@/lib/date';
 import type { DateRange } from '@/lib/analytics-range';
@@ -8,11 +8,11 @@ import { listAccountsWithBalance } from './repository';
 import { buildAssetHistory, type AssetHistory } from './history-transform';
 
 export async function assetHistoryStart(today: string): Promise<string> {
-  const [transactionRow] = await db
+  const [transactionRow] = await asyncDb
     .select({ first: sql<string | null>`MIN(${transactions.dateKey})` })
     .from(transactions)
     .where(sql`${transactions.dateKey} <= ${today}`);
-  const [accountRow] = await db
+  const [accountRow] = await asyncDb
     .select({ first: sql<number | null>`MIN(${accounts.createdAt})` })
     .from(accounts);
   return [
@@ -37,7 +37,7 @@ export async function assetHistory(
   );
   const [opening, outgoing, incoming] = await Promise.all([
     listAccountsWithBalance({ asOfDate: openingDate }),
-    db
+    asyncDb
       .select({
         accountId: transactions.accountId,
         dateKey: transactions.dateKey,
@@ -51,7 +51,7 @@ export async function assetHistory(
       .from(transactions)
       .where(inRange)
       .groupBy(transactions.accountId, transactions.dateKey),
-    db
+    asyncDb
       .select({
         accountId: transactions.toAccountId,
         dateKey: transactions.dateKey,

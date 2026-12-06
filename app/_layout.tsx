@@ -5,9 +5,10 @@ import {
 } from "@tanstack/react-query";
 import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { scheduleAfterFrames } from "@/lib/after-frames";
 import { useAppLaunchGate } from "@/components/navigation/app-launch-gate";
 import { DialogHost } from "@/components/dialog";
 import { ResidentEditorSheetProvider } from "@/components/navigation/resident-editor-sheet-host";
@@ -114,32 +115,45 @@ function RecurringCatchUpRunner() {
 	return null;
 }
 
-/** 汇率表后台自动刷新：mount + 回前台时，若缓存陈旧（>24h 或从未拉取）则 fire-and-forget 拉一次，不阻塞渲染。 */
+const STARTUP_NETWORK_DEFER_MS = 5_000;
+
+/** 汇率表后台自动刷新：首屏交互稳定后再做首次拉取（避免冷启加载 WebView CookieManager），回前台时按 24h 节流刷新。 */
 function RatesAutoRefresh() {
 	const qc = useQueryClient();
 
 	useEffect(() => {
+		let cancelled = false;
 		const run = () => {
-			if (!isStale(getRatesSync())) return;
+			if (cancelled || !isStale(getRatesSync())) return;
 			void refreshRates()
 				.then(() => qc.invalidateQueries({ queryKey: ["rates"] }))
 				.catch(() => {
 					/* 静默失败，保留旧缓存/默认值，下次回前台再试 */
 				});
 		};
-		run();
+		const cancelDeferred = scheduleAfterFrames(STARTUP_NETWORK_DEFER_MS + 500, run);
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state === "active") run();
 		});
-		return () => sub.remove();
+		return () => {
+			cancelled = true;
+			cancelDeferred();
+			sub.remove();
+		};
 	}, [qc]);
 
 	return null;
 }
 
-/** 启动时后台静默检查更新：失败不打扰；结果供个人页更新卡片与更新页共用（6h 缓存）。 */
+/** 启动时后台静默检查更新：延后到首屏交互稳定后执行，避免冷启触发 WebView 加载；结果供个人页更新卡片与更新页共用（6h 缓存）。 */
 function UpdateCheckRunner() {
-	useLatestRelease();
+	const [ready, setReady] = useState(false);
+
+	useEffect(() => {
+		return scheduleAfterFrames(STARTUP_NETWORK_DEFER_MS, () => setReady(true));
+	}, []);
+
+	useLatestRelease(ready);
 	return null;
 }
 

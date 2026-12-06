@@ -53,6 +53,7 @@ export default function TabLayout() {
 					<TabPagerViewport
 						scenes={scenes}
 						controller={pager}
+						deferNeighbourMountMs={600}
 						style={{ backgroundColor: theme.colors.background }}
 					/>
 				</NavigationContent>

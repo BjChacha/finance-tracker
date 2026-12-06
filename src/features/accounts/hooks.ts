@@ -15,11 +15,12 @@ import {
 } from './repository';
 
 /** 全部未归档账户 + 余额，key: ['account-balances'] */
-export function useAccountBalances() {
+export function useAccountBalances(enabled = true) {
   const today = useTodayKey();
   return useQuery({
     queryKey: ['account-balances', today],
     queryFn: () => listAccountsWithBalance({ asOfDate: today }),
+    enabled,
   });
 }
 

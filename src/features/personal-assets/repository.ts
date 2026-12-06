@@ -1,5 +1,5 @@
-﻿import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
-import { db } from '@/db/client';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { db, withTransaction } from '@/db/client';
 import {
   categories,
   personalAssets,
@@ -117,7 +117,7 @@ export async function createAsset(input: AssetInput): Promise<string> {
   if (error) throw new Error(error);
   const id = newId();
   const now = Date.now();
-  await db.transaction(async () => {
+  await withTransaction(async () => {
     await insertAssetRow(id, input, now);
   });
   return id;
@@ -160,7 +160,7 @@ export async function createInstallmentAsset(input: InstallmentAssetInput): Prom
   let downPaymentTransactionId: string | null = null;
   let ruleId: string;
 
-  await db.transaction(async () => {
+  await withTransaction(async () => {
     await insertAssetRow(id, input.asset, now, {
       installmentPeriods: input.plan.periods,
       installmentDownPaymentCents: input.plan.downPaymentCents ?? 0,
@@ -250,7 +250,7 @@ export async function createAssetsBatch(inputs: AssetInput[]): Promise<string[]>
   }
   const now = Date.now();
   const ids: string[] = [];
-  await db.transaction(async () => {
+  await withTransaction(async () => {
     for (const [index, input] of inputs.entries()) {
       const id = newId();
       ids.push(id);
@@ -329,7 +329,7 @@ export async function sellAssetManual(options: {
   const now = Date.now();
   let incomeTransactionId: string | null = null;
 
-  await db.transaction(async () => {
+  await withTransaction(async () => {
     if (recordIncome && categoryId && accountId) {
       incomeTransactionId = await createTransaction({
         type: 'income',
@@ -438,7 +438,7 @@ export async function deleteAsset(assetId: string): Promise<void> {
     .from(personalAssets)
     .where(eq(personalAssets.id, assetId))
     .limit(1);
-  await db.transaction(async () => {
+  await withTransaction(async () => {
     const ruleId = asset?.installmentRuleId ?? null;
     if (ruleId) {
       await db

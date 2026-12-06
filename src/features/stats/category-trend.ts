@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { useQuery } from '@tanstack/react-query';
-import { db } from '@/db/client';
+import { asyncDb } from '@/db/async-query';
 import { categories, transactions } from '@/db/schema';
 import { UNCATEGORIZED_ID } from '@/features/transactions/filters';
 import { STATS_GC_TIME, STATS_STALE_TIME } from './hooks';
@@ -38,7 +38,7 @@ export async function categoryTrend(
   // 趋势窗口可能比所选周期更宽（见 trendMonths），查询范围随之放宽
   const months = trendMonths(range.start, range.end);
 
-  const rows = await db
+  const rows = await asyncDb
     .select({
       categoryId: groupId,
       name: groupName,

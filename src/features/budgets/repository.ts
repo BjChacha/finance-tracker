@@ -1,5 +1,6 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import { budgets, categories, transactions, type Budget } from '@/db/schema';
 import { periodRange, todayKey, type BudgetPeriod } from '@/lib/date';
@@ -114,7 +115,7 @@ export async function listBudgets(period: BudgetPeriod): Promise<BudgetListItem[
 
 /** 信封分配汇总（读库后委托纯函数）。无总预算返回 null。 */
 export async function allocationSummary(period: BudgetPeriod): Promise<AllocationSummary | null> {
-  const rows = await db
+  const rows = await asyncDb
     .select({ categoryId: budgets.categoryId, amount: budgets.amount })
     .from(budgets)
     .where(eq(budgets.period, period));
@@ -239,7 +240,7 @@ const parentCat = alias(categories, 'parent_cat');
 /** 区间内 expense 按一级分类归并（子分类计入父分类） */
 async function spentByTopCategory(start: string, end: string): Promise<Map<string, number>> {
   const groupId = sql<string>`COALESCE(${parentCat.id}, ${categories.id})`;
-  const rows = await db
+  const rows = await asyncDb
     .select({
       categoryId: groupId,
       total: sql<number>`SUM(${transactions.amountBaseCents})`.mapWith(Number),
@@ -260,7 +261,7 @@ async function spentByTopCategory(start: string, end: string): Promise<Map<strin
 
 /** 区间内总支出（expense 本位币额 + transfer fee 折本位币，与 stats expenseSum 同口径） */
 async function totalExpense(start: string, end: string): Promise<number> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       expense: sql<number>`COALESCE(SUM(CASE
         WHEN ${transactions.type} = 'expense' THEN ${transactions.amountBaseCents}
@@ -287,7 +288,7 @@ export async function budgetStatus(period: BudgetPeriod, periodKey: string, asOf
   const [start, periodEnd] = periodRange(period, periodKey);
   const end = periodEnd < asOfDate ? periodEnd : asOfDate;
 
-  const budgetRows = await db
+  const budgetRows = await asyncDb
     .select({
       id: budgets.id,
       categoryId: budgets.categoryId,

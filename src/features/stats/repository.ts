@@ -1,7 +1,7 @@
 import { assetHistory } from '@/features/accounts/history';
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { db } from "@/db/client";
+import { asyncDb } from "@/db/async-query";
 import { categories, transactions } from "@/db/schema";
 import { expenseAmount, incomeAmount, transferFeeAmount, TRANSFER_FEES_ID, UNCATEGORIZED_ID } from '@/features/transactions/filters';
 import { listAccountsWithBalance } from "@/features/accounts";
@@ -39,7 +39,7 @@ function inRange(range: StatsRange) {
 
 /** 全部交易的实际日期范围（min/max dateKey）；空表时兜底当月，保证趋势补零有界。 */
 export async function transactionDateRange(): Promise<StatsRange> {
-	const [row] = await db
+	const [row] = await asyncDb
 		.select({
 			min: sql<string>`MIN(${transactions.dateKey})`,
 			max: sql<string>`MAX(${transactions.dateKey})`,
@@ -60,7 +60,7 @@ export type TransactionSummary = {
 
 /** 全局记账摘要：起始日 / 笔数 / 跟踪金额（本位币分，全表无 range） */
 export async function transactionSummary(): Promise<TransactionSummary> {
-	const [row] = await db
+	const [row] = await asyncDb
 		.select({
 			firstDate: sql<string>`MIN(${transactions.dateKey})`,
 			count: sql<number>`COUNT(*)`.mapWith(Number),
@@ -101,7 +101,7 @@ export async function categoryBreakdown(
 		Number,
 	);
 	if (parentId) {
-		const rows = await db
+		const rows = await asyncDb
 			.select({
 				categoryId: categories.id,
 				name: categories.name,
@@ -123,7 +123,7 @@ export async function categoryBreakdown(
 		return withPercent(rows);
 	}
 	const groupId = sql<string>`COALESCE(${parentCat.id}, ${categories.id}, ${UNCATEGORIZED_ID})`;
-	const rows = await db
+	const rows = await asyncDb
 		.select({
 			categoryId: groupId,
 			name: sql<string>`COALESCE(${parentCat.name}, ${categories.name}, ${'\u672a\u5206\u7c7b'})`,
@@ -138,7 +138,7 @@ export async function categoryBreakdown(
 		.groupBy(groupId)
 		.orderBy(desc(sql`SUM(${transactions.amountBaseCents})`));
 	if (type === 'expense') {
-    const [fees] = await db.select({ total: sql<number>`COALESCE(SUM(${transferFeeAmount()}), 0)`.mapWith(Number) })
+    const [fees] = await asyncDb.select({ total: sql<number>`COALESCE(SUM(${transferFeeAmount()}), 0)`.mapWith(Number) })
       .from(transactions).where(and(inRange(range), eq(transactions.type, 'transfer')));
     if (fees && fees.total > 0) rows.push({ categoryId: TRANSFER_FEES_ID,
       name: '\u8f6c\u8d26\u624b\u7eed\u8d39', icon: 'credit-card', color: '#64748B', total: fees.total });
@@ -151,7 +151,7 @@ export async function trend(
 	granularity: TrendGranularity,
 	range: StatsRange,
 ): Promise<TrendPoint[]> {
-	const rows = await db
+	const rows = await asyncDb
 		.select({
 			dateKey: transactions.dateKey,
 			income: incomeSum(),
@@ -173,7 +173,7 @@ export async function monthlyCompare(n = 6): Promise<MonthCompare[]> {
 	const last = months[months.length - 1]!;
 	const range: StatsRange = { start: `${first}-01`, end: monthRange(last)[1] };
 	const monthExpr = sql<string>`substr(${transactions.dateKey}, 1, 7)`;
-	const rows = await db
+	const rows = await asyncDb
 		.select({ month: monthExpr, income: incomeSum(), expense: expenseSum() })
 		.from(transactions)
 		.where(inRange(range))
@@ -223,7 +223,7 @@ export type HeatCell = { dateKey: string; expense: number; income: number };
 /** Daily income and expense totals for a month; transfer fees count as expense. */
 export async function calendarHeatmap(monthKey: string): Promise<HeatCell[]> {
 	const [start, end] = monthRange(monthKey);
-	return db
+	return asyncDb
 		.select({
 			dateKey: transactions.dateKey,
 			expense: expenseSum(),
@@ -241,7 +241,7 @@ export async function categoryRank(
 	type: BreakdownType,
 	limit = 10,
 ): Promise<CategorySlice[]> {
-	const rows = await db
+	const rows = await asyncDb
 		.select({
 			categoryId: categories.id,
 			name: categories.name,

@@ -18,12 +18,13 @@ export const LATEST_RELEASE_KEY = ["latestRelease"] as const;
 const STALE_MS = 6 * 60 * 60 * 1000;
 
 /** 最新 release 查询；refetch() 可绕过缓存强制刷新（手动「检查更新」用） */
-export function useLatestRelease() {
+export function useLatestRelease(enabled = true) {
 	return useQuery({
 		queryKey: LATEST_RELEASE_KEY,
 		queryFn: fetchLatestRelease,
 		staleTime: STALE_MS,
 		retry: 1,
+		enabled,
 	});
 }
 

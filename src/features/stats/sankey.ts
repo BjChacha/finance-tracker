@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { useQuery } from '@tanstack/react-query';
-import { db } from '@/db/client';
+import { asyncDb } from '@/db/async-query';
 import { accounts, categories, transactions } from '@/db/schema';
 import { UNCATEGORIZED_ID } from '@/features/transactions/filters';
 import { STATS_GC_TIME, STATS_STALE_TIME } from './hooks';
@@ -26,7 +26,7 @@ export async function moneyFlow(
   const groupName = sql<string>`COALESCE(${parentCat.name}, ${categories.name}, '未分类')`;
   const groupColor = sql<string>`COALESCE(${parentCat.color}, ${categories.color}, '#9CA3AF')`;
 
-  const rows = await db
+  const rows = await asyncDb
     .select({
       accountId: transactions.accountId,
       accountName: accounts.name,

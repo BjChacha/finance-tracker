@@ -1,5 +1,6 @@
 import {
 	useCallback,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -7,6 +8,7 @@ import {
 	type ReactNode,
 } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { scheduleAfterFrames } from "@/lib/after-frames";
 import { Gesture, GestureDetector, State } from "react-native-gesture-handler";
 import Animated, {
 	Easing,
@@ -1068,12 +1070,37 @@ export function TabPagerViewport(props: {
 	scenes: readonly TabSceneSpec[];
 	controller: TabPagerController;
 	style?: StyleProp<ViewStyle>;
+	/** 首帧渲染后延后预挂载相邻页签（ms），0 = 立即挂载（默认）。 */
+	deferNeighbourMountMs?: number;
 }) {
 	const state = props.controller.state;
+	const deferMs = props.deferNeighbourMountMs ?? 0;
+	const initialAnchorRef = useRef(state.anchorName);
+	const [neighboursReady, setNeighboursReady] = useState(deferMs <= 0);
+
+	useEffect(() => {
+		if (neighboursReady || deferMs <= 0) return;
+		return scheduleAfterFrames(deferMs, () => setNeighboursReady(true));
+	}, [deferMs, neighboursReady]);
+
+	// 若在延后窗口内发生手势或切页，立刻恢复完整邻页挂载集，保持 UI 线程揭露不变量。
+	const includeNeighbours =
+		neighboursReady ||
+		state.phase !== "idle" ||
+		state.anchorName !== initialAnchorRef.current;
+
 	// Grown during render, not in an effect: a non-adjacent press makes its target visible
 	// in the same commit, so the scene has to mount alongside that state change.
 	const mountedRef = useRef<readonly TabRouteName[]>([]);
-	mountedRef.current = mountedTabNames(state, mountedRef.current);
+	if (includeNeighbours) {
+		mountedRef.current = mountedTabNames(state, mountedRef.current);
+	} else {
+		const initialOnly = new Set<TabRouteName>(mountedRef.current);
+		initialOnly.add(state.anchorName);
+		mountedRef.current = TAB_DEFINITIONS.filter((definition) =>
+			initialOnly.has(definition.name),
+		).map((definition) => definition.name);
+	}
 	const mounted = mountedRef.current;
 
 	return (

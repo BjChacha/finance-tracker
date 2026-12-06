@@ -122,7 +122,13 @@ describe("FloatingTabBar", () => {
 		expect(onLongPressTab).toHaveBeenCalledWith("ledger");
 	});
 
-	it("renders rightAction in the action section without affecting tab order or indicator step", () => {
+	it("omits divider and action section when rightAction is not provided", () => {
+		renderTabBar("index");
+		expect(screen.queryByTestId("tab-bar-divider")).toBeNull();
+		expect(screen.queryByTestId("tab-bar-actions")).toBeNull();
+	});
+
+	it("renders divider and rightAction in the unified capsule without affecting tab order or indicator step", () => {
 		const onPillStepChange = jest.fn();
 		const onPressAction = jest.fn();
 		renderTabBar("index", {
@@ -136,6 +142,7 @@ describe("FloatingTabBar", () => {
 			),
 		});
 
+		expect(screen.getByTestId("tab-bar-divider")).toBeTruthy();
 		expect(screen.getByTestId("tab-bar-actions")).toBeTruthy();
 		fireEvent.press(screen.getByRole("button", { name: "记一笔" }));
 		expect(onPressAction).toHaveBeenCalledTimes(1);
