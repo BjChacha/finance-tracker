@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { AppState, Platform, StyleSheet, Text, type AppStateStatus } from "react-native";
 import {
 	SecondarySheetScreen,
 	SecondarySheetSurface,
@@ -304,5 +304,46 @@ describe("SecondarySheetScreen entry barrier", () => {
 		expect(onMount).toHaveBeenCalledTimes(1);
 		expect(onUnmount).not.toHaveBeenCalled();
 		expect(screen.getByTestId("resident-editor")).toBeTruthy();
+	});
+
+	it("recovers sheet entry transition on Android when returning to active foreground", () => {
+		const originalEnv = process.env.EXPO_OS;
+		process.env.EXPO_OS = "android";
+		let listener: ((state: AppStateStatus) => void) | undefined;
+		const addSpy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, cb) => {
+			listener = cb;
+			return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+		});
+		const onEntered = jest.fn();
+
+		try {
+			render(
+				<SecondarySheetSurface
+					visible
+					title="Details"
+					onRequestDismiss={jest.fn()}
+					onEntered={onEntered}
+				>
+					<Text>Body</Text>
+				</SecondarySheetSurface>,
+			);
+
+			fireEvent(screen.getByTestId("secondary-sheet-card"), "layout", {
+				nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } },
+			});
+			expect(onEntered).not.toHaveBeenCalled();
+
+			act(() => {
+				listener?.("background");
+				listener?.("active");
+				jest.runAllTimers();
+			});
+
+			expect(onEntered).toHaveBeenCalled();
+		} finally {
+			addSpy.mockRestore();
+			process.env.EXPO_OS = originalEnv;
+			void Platform;
+		}
 	});
 });

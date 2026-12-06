@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { ContrastProgressBar } from '@/components/motion/contrast-progress-bar';
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { useBudgetStatus } from '@/features/budgets';
 import { useCategoryBreakdown } from '@/features/stats/hooks';
 import type { CategorySlice } from '@/features/stats/repository';
@@ -96,17 +98,15 @@ export function SpendingOverview({
             accessibilityLabel={`${copy.periodExpense} ${copy.details}`}
             onPress={() => onTransactions('expense')}
           >
-            <Text
+            <RollingNumber
+              value={totals.data.expense}
+              formatted={formatCentsWithSymbol(totals.data.expense)}
+              fontSize={36}
+              fontWeight="600"
+              letterSpacing={-0.8}
+              color={colors.text}
               selectable
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[
-                dashboardStyles.number,
-                { color: colors.text, fontSize: 36, letterSpacing: -0.8 },
-              ]}
-            >
-              {formatCentsWithSymbol(totals.data.expense)}
-            </Text>
+            />
             {change && (
               <Text
                 style={{
@@ -181,23 +181,11 @@ export function SpendingOverview({
             </Text>
           </View>
           {totalBudget && (
-            <View
-              style={{
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: colors.border,
-                overflow: 'hidden',
-              }}
-            >
-              <View
-                style={{
-                  height: 4,
-                  width: `${Math.min(100, totalBudget.pct)}%`,
-                  backgroundColor:
-                    totalBudget.pct >= 100 ? colors.expense : colors.primary,
-                }}
-              />
-            </View>
+            <ContrastProgressBar
+              percent={totalBudget.pct}
+              color={totalBudget.pct >= 100 ? colors.expense : colors.primary}
+              height={4}
+            />
           )}
         </Pressable>
       )}

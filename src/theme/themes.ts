@@ -6,6 +6,8 @@
  * （background/card/text/textSecondary/border/primary）随主题切换。
  */
 
+import { withAlpha } from './color';
+
 /** 用户主题偏好。`auto` 跟随系统深浅（仅 Light↔Dark）；其余为固定主题。 */
 export type ThemePref = 'auto' | 'light' | 'tiffany' | 'mint' | 'dark';
 
@@ -27,6 +29,10 @@ export type AppTheme = {
   colors: {
     background: string;
     card: string;
+    /** 浮起次级表面色（开关滑块、气泡按钮、内嵌高亮面） */
+    raised: string;
+    /** 半透明轨道底色（进度条轨道、刻度底轨） */
+    rail: string;
     text: string;
     textSecondary: string;
     border: string;
@@ -48,6 +54,8 @@ const light: AppTheme = {
     ...palette,
     background: '#F5F5F4',
     card: '#FFFFFF',
+    raised: '#FFFFFF',
+    rail: withAlpha('#1C1917', 0.1),
     text: '#1C1917',
     textSecondary: '#78716C',
     border: '#E7E5E4',
@@ -62,6 +70,8 @@ const tiffany: AppTheme = {
     primary: '#0ABAB5',
     background: '#EAF7F6',
     card: '#FFFFFF',
+    raised: '#FFFFFF',
+    rail: withAlpha('#134E4A', 0.12),
     text: '#134E4A',
     textSecondary: '#5C7C77',
     border: '#C9EAE6',
@@ -79,6 +89,8 @@ const mint: AppTheme = {
     primary: '#10B981',
     background: '#ECFDF5',
     card: '#FFFFFF',
+    raised: '#FFFFFF',
+    rail: withAlpha('#064E3B', 0.12),
     text: '#064E3B',
     textSecondary: '#5C7D6E',
     border: '#C8F0DC',
@@ -92,6 +104,8 @@ const dark: AppTheme = {
     ...palette,
     background: '#0C0A09',
     card: '#1C1917',
+    raised: '#262321',
+    rail: withAlpha('#FAFAF9', 0.14),
     text: '#FAFAF9',
     textSecondary: '#A8A29E',
     border: '#292524',

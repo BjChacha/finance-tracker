@@ -1,4 +1,4 @@
-import { motion } from "@/theme/motion";
+import { motion, rubberBand } from "@/theme/motion";
 
 export const TAB_DEFINITIONS = [
 	{ name: "index", href: "/" },
@@ -9,7 +9,7 @@ export const TAB_DEFINITIONS = [
 
 export type TabRouteName = (typeof TAB_DEFINITIONS)[number]["name"];
 
-export const EDGE_DRAG_DAMPING = 0.5;
+export const EDGE_DRAG_LIMIT = 0.28;
 export const GESTURE_COMMIT_DISTANCE_FRACTION = 0.3;
 export const GESTURE_COMMIT_VELOCITY_PT_PER_SEC = 600;
 export const GESTURE_RELEASE_MIN_MS = 90;
@@ -74,10 +74,10 @@ export function logicalTabSlot(
 export function clampDragDisplacement(anchorIndex: number, raw: number): number {
 	"worklet";
 	if (anchorIndex === 0) {
-		return raw < 0 ? Math.max(raw, -1) : raw * EDGE_DRAG_DAMPING;
+		return raw < 0 ? Math.max(raw, -1) : rubberBand(raw, -1, 0, EDGE_DRAG_LIMIT);
 	}
 	if (anchorIndex === TAB_DEFINITIONS.length - 1) {
-		return raw > 0 ? Math.min(raw, 1) : raw * EDGE_DRAG_DAMPING;
+		return raw > 0 ? Math.min(raw, 1) : rubberBand(raw, 0, 1, EDGE_DRAG_LIMIT);
 	}
 	return Math.max(-1, Math.min(1, raw));
 }

@@ -1,7 +1,8 @@
 import { AutomaticBackupPanel } from '@/features/backup/AutomaticBackupPanel';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showDialog } from '@/components/dialog';
+import { HoldToConfirmButton } from '@/components/form/hold-to-confirm-button';
 import { Icon, type IconName } from '@/components/Icon';
 import { SecondarySheetScreen } from '@/components/navigation/secondary-sheet-screen';
 import { useExportBackup, useExportCsv, useLastBackupAt, useRestoreBackup } from '@/features/backup';
@@ -14,6 +15,15 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function fileNameFromUri(uri: string): string {
+  const raw = uri.split('/').pop() ?? '';
+  try {
+    return decodeURIComponent(raw) || raw;
+  } catch {
+    return raw;
+  }
+}
+
 export default function BackupScreen() {
   const { colors } = useTheme();
   const { data: lastBackupAt } = useLastBackupAt();
@@ -21,6 +31,7 @@ export default function BackupScreen() {
   const exportCsv = useExportCsv();
   const restore = useRestoreBackup();
   const [busy, setBusy] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<{ uri: string; name: string } | null>(null);
 
   const working = busy || exportBackup.isPending || exportCsv.isPending || restore.isPending;
 
@@ -46,39 +57,29 @@ export default function BackupScreen() {
   async function onRestore(fileUri?: string) {
     setBusy(true);
     try {
-      const picked = fileUri ? { uri: fileUri } : await pickDocument(['.json']);
+      const picked = fileUri
+        ? { uri: fileUri, name: fileNameFromUri(fileUri) }
+        : await pickDocument(['.json']);
       if (!picked) return;
-      // 双重确认：两次弹窗，第二次才真正执行
-      showDialog(zh.backup.restoreConfirmTitle, zh.backup.restoreConfirm1, [
-        { text: zh.common.cancel, style: 'cancel' },
-        {
-          text: zh.common.confirm,
-          style: 'destructive',
-          onPress: () =>
-            showDialog(zh.backup.restoreConfirmTitle2, zh.backup.restoreConfirm2, [
-              { text: zh.common.cancel, style: 'cancel' },
-              {
-                text: zh.backup.restoreNow,
-                style: 'destructive',
-                onPress: () => {
-                  restore.mutate(picked.uri, {
-                    onSuccess: (result) =>
-                      showDialog(
-                        zh.backup.restoreDone,
-                        zh.backup.restoreDoneDesc(result.counts.transactions),
-                      ),
-                    onError: (e) => showDialog(zh.common.error, errorMessage(e)),
-                  });
-                },
-              },
-            ]),
-        },
-      ]);
+      setRestoreTarget({
+        uri: picked.uri,
+        name: picked.name || fileNameFromUri(picked.uri),
+      });
     } catch (e) {
       showDialog(zh.common.error, errorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmRestore() {
+    if (!restoreTarget) return;
+    const result = await restore.mutateAsync(restoreTarget.uri);
+    setRestoreTarget(null);
+    showDialog(
+      zh.backup.restoreDone,
+      zh.backup.restoreDoneDesc(result.counts.transactions),
+    );
   }
 
   const actions: { icon: IconName; title: string; desc: string; onPress: () => void }[] = [
@@ -131,6 +132,64 @@ export default function BackupScreen() {
           {zh.backup.hint}
         </Text>
       </ScrollView>
+
+      <Modal
+        visible={restoreTarget !== null}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!restore.isPending) setRestoreTarget(null);
+        }}
+      >
+        <View style={styles.confirmMask}>
+          <Pressable
+            accessible={false}
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              if (!restore.isPending) setRestoreTarget(null);
+            }}
+          />
+          <View style={[styles.confirmCard, { backgroundColor: colors.card }]}>
+            <Text style={[styles.confirmTitle, { color: colors.text }]}>
+              {zh.backup.restoreConfirmTitle}
+            </Text>
+            {restoreTarget?.name ? (
+              <View style={[styles.fileBadge, { backgroundColor: colors.background }]}>
+                <Icon name="file-text" size={14} color={colors.textSecondary} />
+                <Text style={[styles.fileName, { color: colors.text }]} numberOfLines={1}>
+                  {restoreTarget.name}
+                </Text>
+              </View>
+            ) : null}
+            <Text style={[styles.confirmBody, { color: colors.textSecondary }]}>
+              {zh.backup.restoreConfirm1}
+            </Text>
+            <Text style={[styles.confirmSafety, { color: colors.textSecondary }]}>
+              {zh.backup.restoreAutoSafetyHint}
+            </Text>
+            <View style={{ marginTop: 16 }}>
+              <HoldToConfirmButton
+                label={zh.backup.holdToRestore}
+                holdingLabel={zh.backup.holdingToRestore}
+                shortTapHint={zh.backup.holdToRestoreHint}
+                busy={restore.isPending}
+                onConfirm={confirmRestore}
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              disabled={restore.isPending}
+              onPress={() => setRestoreTarget(null)}
+              style={[styles.cancelBtn, { opacity: restore.isPending ? 0.45 : 1 }]}
+            >
+              <Text style={{ color: colors.textSecondary, fontSize: 15, fontWeight: '600' }}>
+                {zh.common.cancel}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SecondarySheetScreen>
   );
 }
@@ -145,4 +204,32 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 10,
   },
+  confirmMask: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.42)',
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 20,
+    padding: 20,
+    boxShadow: '0 12px 40px rgba(0, 0, 0, 0.24)',
+  },
+  confirmTitle: { fontSize: 18, fontWeight: '700' },
+  fileBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginTop: 12,
+  },
+  fileName: { flex: 1, fontSize: 13, fontWeight: '500' },
+  confirmBody: { fontSize: 14, lineHeight: 20, marginTop: 12 },
+  confirmSafety: { fontSize: 12, lineHeight: 18, marginTop: 6 },
+  cancelBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 6 },
 });

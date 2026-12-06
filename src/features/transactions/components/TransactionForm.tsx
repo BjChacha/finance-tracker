@@ -83,6 +83,7 @@ import { buildVisibleCategoryTree } from "../visible-categories";
 import { CategoryPickerModal } from "./CategoryPickerModal";
 import { CurrencyPickerModal } from "./CurrencyPickerModal";
 import { TagChips } from "./TagChips";
+import { useShakeAnimation } from "@/components/motion/use-shake-animation";
 import { AmountKeypadPanel } from "./AmountKeypadPanel";
 import { DateTimeSemanticCards } from "./date-time-semantic-cards";
 import {
@@ -238,6 +239,7 @@ function TransactionFormComponent(
 	const typeTransitionIdRef = useRef(0);
 	const typePageWidthRef = useRef(0);
 	const typePageHeightRef = useRef(0);
+	const amountShake = useShakeAnimation();
 	const typeVisualPosition = useSharedValue(
 		TRANSACTION_TYPE_INDEX[initialValues?.type ?? "expense"],
 	);
@@ -932,6 +934,9 @@ function TransactionFormComponent(
 	}
 
 	function showValidationError(error: TransactionValidationError): void {
+		if (error === "invalidAmount") {
+			amountShake.trigger();
+		}
 		const message = {
 			invalidAmount: zh.txList.invalidAmount,
 			needAccount: zh.txList.needAccount,
@@ -1379,7 +1384,7 @@ function TransactionFormComponent(
 							style={typeTransition ? styles.typePageAbsolute : undefined}
 						>
 						{/* 金额 */}
-						<View style={styles.amountBox}>
+						<Animated.View style={[styles.amountBox, amountShake.animatedStyle]}>
 							<Pressable
 								style={styles.currencySymbolBtn}
 								hitSlop={8}
@@ -1415,7 +1420,7 @@ function TransactionFormComponent(
 									≈ {formatCentsWithSymbol(basePreview, "CNY")}
 								</Text>
 							)}
-						</View>
+						</Animated.View>
 
 						{/* 分类 */}
 						{editorStage >= 2 && (

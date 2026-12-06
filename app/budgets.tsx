@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { showDialog } from '@/components/dialog';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   withTiming,
@@ -20,7 +21,10 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { ActionButton } from '@/components/form/action-button';
+import { NotchSlider } from '@/components/form/notch-slider';
 import { IconBubble } from '@/components/IconBubble';
+import { ContrastProgressBar } from '@/components/motion/contrast-progress-bar';
+import { useShakeAnimation } from '@/components/motion/use-shake-animation';
 import { SecondarySheetScreen } from '@/components/navigation/secondary-sheet-screen';
 import { SingleLineTextInput } from '@/components/single-line-text-input';
 import {
@@ -69,6 +73,8 @@ export default function BudgetsScreen() {
   const [period, setPeriod] = useState<BudgetPeriod>(initialSelection.period);
   const [periodKey, setPeriodKey] = useState(initialSelection.key);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const categoryShake = useShakeAnimation();
+  const amountShake = useShakeAnimation();
 
   const { data: status } = useBudgetStatus(period, periodKey);
   const { data: budgets = [] } = useBudgets(period);
@@ -129,11 +135,13 @@ export default function BudgetsScreen() {
   function handleSave() {
     if (!editor) return;
     if (editor.categoryId === undefined) {
+      categoryShake.trigger();
       showDialog(zh.budgets.needCategory);
       return;
     }
     const amount = parseMoneyToCents(editor.amountText);
     if (amount === null || amount <= 0) {
+      amountShake.trigger();
       showDialog(zh.budgets.invalidAmount);
       return;
     }
@@ -164,18 +172,14 @@ export default function BudgetsScreen() {
     ]);
   }
 
-  function renderBar(pct: number, color: string, height = 8) {
+  function renderBar(pct: number, color: string, height = 8, label?: string) {
     return (
-      <View style={[styles.barTrack, { height, borderRadius: height / 2 }]}>
-        <View
-          style={{
-            width: `${Math.min(pct, 100)}%`,
-            height,
-            borderRadius: height / 2,
-            backgroundColor: color,
-          }}
-        />
-      </View>
+      <ContrastProgressBar
+        percent={pct}
+        color={color}
+        height={height}
+        label={label}
+      />
     );
   }
 
@@ -263,7 +267,9 @@ export default function BudgetsScreen() {
                 {formatCents(total.remaining)}
               </Text>
               <Text style={styles.subText}>{zh.budgets.remaining}</Text>
-              <View style={{ marginTop: 12 }}>{renderBar(total.pct, levelColor(total.level), 12)}</View>
+              <View style={{ marginTop: 12 }}>
+                {renderBar(total.pct, levelColor(total.level), 22, `${total.pct}%`)}
+              </View>
               <View style={[styles.rowBetween, { marginTop: 8 }]}>
                 <Text style={styles.subText}>
                   {zh.budgets.spent} {formatCents(total.spent)} / {formatCents(total.amount)}
@@ -359,7 +365,8 @@ export default function BudgetsScreen() {
 
         {/* 新增/编辑弹层：遮罩 fade + 完整卡片从底部上滑，贴底不留间隙 */}
         <Modal visible={editor !== null} transparent animationType="fade" onRequestClose={() => setEditor(null)}>
-          <Pressable style={styles.modalMask} onPress={() => setEditor(null)}>
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <Pressable style={styles.modalMask} onPress={() => setEditor(null)}>
             <AnimatedPressable
               entering={editorSheetEntering}
               style={[
@@ -402,7 +409,7 @@ export default function BudgetsScreen() {
                     </Text>
                   </View>
                 ) : (
-                  <View style={styles.chipWrap}>
+                  <Animated.View style={[styles.chipWrap, categoryShake.animatedStyle]}>
                     {selectableCategories.length === 0 && (
                       <Text style={styles.subText}>{zh.budgets.noSelectableCategory}</Text>
                     )}
@@ -432,7 +439,7 @@ export default function BudgetsScreen() {
                         </Pressable>
                       );
                     })}
-                  </View>
+                  </Animated.View>
                 )}
                 {/* 分类预算编辑器：显示该周期总预算待分配，作为分配参考 */}
                 {editor?.categoryId != null && allocation && (
@@ -442,35 +449,28 @@ export default function BudgetsScreen() {
                 )}
 
                 <Text style={styles.fieldLabel}>{zh.budgets.amount(editingScope)}</Text>
-                <SingleLineTextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-                  value={editor?.amountText ?? ''}
-                  onChangeText={(t) => setEditor((prev) => (prev ? { ...prev, amountText: t } : prev))}
-                  keyboardType="decimal-pad"
-                  placeholder={zh.budgets.amountPlaceholder}
-                  placeholderTextColor={colors.textSecondary}
-                />
+                <Animated.View style={amountShake.animatedStyle}>
+                  <SingleLineTextInput
+                    style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                    value={editor?.amountText ?? ''}
+                    onChangeText={(t) => setEditor((prev) => (prev ? { ...prev, amountText: t } : prev))}
+                    keyboardType="decimal-pad"
+                    placeholder={zh.budgets.amountPlaceholder}
+                    placeholderTextColor={colors.textSecondary}
+                  />
+                </Animated.View>
 
                 <Text style={styles.fieldLabel}>{zh.budgets.alertPct}</Text>
-                <View style={styles.chipWrap}>
-                  {ALERT_PCT_OPTIONS.map((pct) => {
-                    const selected = editor?.alertPct === pct;
-                    return (
-                      <Pressable
-                        key={pct}
-                        style={[
-                          styles.chip,
-                          { borderColor: selected ? colors.primary : colors.border },
-                          selected && { backgroundColor: colors.primary },
-                        ]}
-                        onPress={() => setEditor((prev) => (prev ? { ...prev, alertPct: pct } : prev))}
-                      >
-                        <Text style={{ color: selected ? colors.onPrimary : colors.text, fontSize: 13 }}>{pct}%</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={[styles.subText, { marginTop: 4 }]}>{zh.budgets.alertPctHint}</Text>
+                <NotchSlider
+                  options={ALERT_PCT_OPTIONS}
+                  value={editor?.alertPct ?? 80}
+                  formatLabel={(pct) => `${pct}%`}
+                  accessibilityLabel={zh.budgets.alertPct}
+                  onChange={(pct) =>
+                    setEditor((prev) => (prev ? { ...prev, alertPct: pct } : prev))
+                  }
+                />
+                <Text style={[styles.subText, { marginTop: 8 }]}>{zh.budgets.alertPctHint}</Text>
               </ScrollView>
 
               <View style={{ marginTop: 16 }}>
@@ -483,6 +483,7 @@ export default function BudgetsScreen() {
               )}
             </AnimatedPressable>
           </Pressable>
+          </GestureHandlerRootView>
         </Modal>
       </View>
     </SecondarySheetScreen>
@@ -520,7 +521,6 @@ function makeStyles({ colors }: AppTheme) {
     totalRemaining: { fontSize: 32, fontWeight: '700', marginTop: 10 },
     subText: { color: colors.textSecondary, fontSize: 12 },
     levelBadge: { fontSize: 13, fontWeight: '600' },
-    barTrack: { backgroundColor: colors.border, overflow: 'hidden', width: '100%' },
     setTotalBtn: {
       alignItems: 'center',
       borderWidth: 1,

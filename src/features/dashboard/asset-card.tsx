@@ -83,6 +83,7 @@ export function AssetCard({
               label={`${copy.closing} · ${range.end}`}
               value={data.closing[metric]}
               large
+              animated
             />
             <View style={dashboardStyles.row}>
               <Amount label={copy.opening} value={data.opening[metric]} />

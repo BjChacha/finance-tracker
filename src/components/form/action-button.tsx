@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { showDialog } from '@/components/dialog';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { Icon, type IconName } from "@/components/Icon";
 import { zh } from "@/i18n/zh";
 import { motion, useTheme } from "@/theme";
@@ -49,8 +55,8 @@ export function ActionButton({ label, onPress, disabled = false, pending = false
       accessibilityState={{ disabled: unavailable, busy }}
       disabled={unavailable}
       onPress={() => void activate()}
-      onPressIn={() => scale.set(withTiming(0.97, { duration: motion.fast, easing: Easing.out(Easing.cubic) }))}
-      onPressOut={() => scale.set(withTiming(1, { duration: motion.fast, easing: Easing.out(Easing.cubic) }))}
+      onPressIn={() => scale.set(withTiming(0.96, { duration: motion.press, easing: Easing.out(Easing.cubic) }))}
+      onPressOut={() => scale.set(withSpring(1, motion.spring.snappy))}
       style={[styles.button, { backgroundColor: colors.primary, opacity: unavailable && !busy ? 0.45 : 1 }, animatedStyle]}
     >
       {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Icon name={icon} size={20} color={colors.onPrimary} />}

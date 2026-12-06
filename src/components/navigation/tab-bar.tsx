@@ -17,7 +17,6 @@ import {
 	FLOATING_TAB_BAR_BOTTOM_GAP,
 	FLOATING_TAB_BAR_HEIGHT,
 	FLOATING_TAB_BAR_HORIZONTAL_MARGIN,
-	FLOATING_TAB_BAR_SECTION_GAP,
 	FLOATING_TAB_BAR_SHADOW,
 } from "./floating-tab-bar";
 import { TAB_DEFINITIONS, type TabRouteName } from "./tab-pager-machine";
@@ -146,7 +145,6 @@ export function FloatingTabBar(props: {
 
 	return (
 		<View
-			pointerEvents="box-none"
 			style={[
 				styles.tabBarShell,
 				{
@@ -154,12 +152,15 @@ export function FloatingTabBar(props: {
 				},
 			]}
 		>
-			<View style={styles.tabCapsuleShadow}>
+			<View
+				style={[
+					styles.tabBarSurface,
+					{ borderColor: `${theme.colors.border}B8` },
+				]}
+			>
 				<View
-					style={[
-						styles.tabBarSurface,
-						{ borderColor: `${theme.colors.border}B8` },
-					]}
+					pointerEvents="none"
+					style={[StyleSheet.absoluteFill, styles.tabBarBackdrop]}
 				>
 					{glassAvailable ? (
 						<GlassView
@@ -177,44 +178,58 @@ export function FloatingTabBar(props: {
 							]}
 						/>
 					)}
-					<View
-						testID="tab-bar-items"
-						style={styles.tabItems}
-						onLayout={(event) => setTabItemsWidth(event.nativeEvent.layout.width)}
-					>
-						{indicatorWidth > 0 && (
-							<Animated.View
-								testID="tab-bar-indicator"
-								pointerEvents="none"
-								style={[
-									styles.tabHighlight,
-									{
-										width: indicatorWidth,
-										backgroundColor: `${theme.colors.primary}18`,
-									},
-									{ transform: [{ translateX: props.pillTranslateX }] },
-								]}
-							/>
-						)}
-						{TAB_DEFINITIONS.map(({ name }, index) => (
-							<AnimatedTabItem
-								key={name}
-								activeName={props.activeName}
-								index={index}
-								name={name}
-								visualTabPosition={props.visualTabPosition}
-								onPress={() => props.onPressTab(name)}
-								onLongPress={() => props.onLongPressTab(name)}
-							/>
-						))}
-					</View>
 				</View>
+				<View
+					testID="tab-bar-items"
+					style={styles.tabItems}
+					onLayout={(event) => setTabItemsWidth(event.nativeEvent.layout.width)}
+				>
+					{indicatorWidth > 0 && (
+						<Animated.View
+							testID="tab-bar-indicator"
+							pointerEvents="none"
+							style={[
+								styles.tabHighlight,
+								{
+									width: indicatorWidth,
+									backgroundColor: `${theme.colors.primary}18`,
+								},
+								{ transform: [{ translateX: props.pillTranslateX }] },
+							]}
+						/>
+					)}
+					{TAB_DEFINITIONS.map(({ name }, index) => (
+						<AnimatedTabItem
+							key={name}
+							activeName={props.activeName}
+							index={index}
+							name={name}
+							visualTabPosition={props.visualTabPosition}
+							onPress={() => props.onPressTab(name)}
+							onLongPress={() => props.onLongPressTab(name)}
+						/>
+					))}
+				</View>
+				{props.rightAction ? (
+					<>
+						<View
+							testID="tab-bar-divider"
+							pointerEvents="none"
+							style={[
+								styles.divider,
+								{
+									backgroundColor: theme.dark
+										? `${theme.colors.textSecondary}38`
+										: theme.colors.border,
+								},
+							]}
+						/>
+						<View testID="tab-bar-actions" style={styles.actionSection}>
+							{props.rightAction}
+						</View>
+					</>
+				) : null}
 			</View>
-			{props.rightAction ? (
-				<View testID="tab-bar-actions" style={styles.actionSection}>
-					{props.rightAction}
-				</View>
-			) : null}
 		</View>
 	);
 }
@@ -226,34 +241,40 @@ const styles = StyleSheet.create({
 		left: FLOATING_TAB_BAR_HORIZONTAL_MARGIN,
 		right: FLOATING_TAB_BAR_HORIZONTAL_MARGIN,
 		height: FLOATING_TAB_BAR_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: FLOATING_TAB_BAR_SECTION_GAP,
-	},
-	tabCapsuleShadow: {
-		flex: 1,
-		height: FLOATING_TAB_BAR_HEIGHT,
 		borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
 		boxShadow: FLOATING_TAB_BAR_SHADOW,
 	},
 	tabBarSurface: {
 		flex: 1,
+		flexDirection: "row",
+		alignItems: "center",
 		borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
 		borderWidth: StyleSheet.hairlineWidth,
+	},
+	tabBarBackdrop: {
+		borderRadius: FLOATING_TAB_BAR_HEIGHT / 2,
 		overflow: "hidden",
+	},
+	divider: {
+		width: 1,
+		height: 24,
+		borderRadius: 0.5,
+		marginLeft: 4,
+		flexShrink: 0,
 	},
 	actionSection: {
 		flexDirection: "row",
 		alignItems: "center",
+		justifyContent: "center",
 		flexShrink: 0,
-		height: FLOATING_TAB_BAR_HEIGHT,
+		height: "100%",
+		paddingLeft: 14,
+		paddingRight: 12,
+		gap: 8,
 	},
 	tabItems: {
-		position: "absolute",
-		top: 0,
-		right: 0,
-		bottom: 0,
-		left: 0,
+		flex: 1,
+		height: "100%",
 		flexDirection: "row",
 		alignItems: "center",
 		padding: TAB_ITEMS_PADDING,

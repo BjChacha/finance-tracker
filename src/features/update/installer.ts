@@ -17,6 +17,17 @@ const APK_MIME = "application/vnd.android.package-archive";
 /** android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION */
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
 
+export class DownloadCanceledError extends Error {
+	constructor() {
+		super("APK download canceled");
+		this.name = "DownloadCanceledError";
+	}
+}
+
+function isAbortLikeError(error: unknown): boolean {
+	return error instanceof Error && error.name === "AbortError";
+}
+
 function assertAndroid(): void {
 	if (Platform.OS !== "android") {
 		throw new Error("Online update is only supported on Android");
@@ -52,15 +63,40 @@ export function findCachedApk(release: {
 export async function downloadApk(
 	release: { apkUrl: string; version: string },
 	onProgress: (loaded: number, total: number) => void,
+	options?: { signal?: AbortSignal },
 ): Promise<string> {
 	assertAndroid();
+	if (options?.signal?.aborted) {
+		throw new DownloadCanceledError();
+	}
 	const dest = new File(Paths.cache, `finance-tracker-${release.version}.apk`);
 	const task = File.createDownloadTask(release.apkUrl, dest, {
 		onProgress: ({ bytesWritten, totalBytes }) => onProgress(bytesWritten, totalBytes),
+		signal: options?.signal,
 	});
-	const file = await task.downloadAsync();
-	if (!file) throw new Error("APK download did not complete");
-	return file.uri;
+	try {
+		const file = await task.downloadAsync();
+		if (options?.signal?.aborted) {
+			try {
+				if (dest.exists) dest.delete();
+			} catch {
+				// 清理残余半截包失败时不遮蔽取消语义
+			}
+			throw new DownloadCanceledError();
+		}
+		if (!file) throw new Error("APK download did not complete");
+		return file.uri;
+	} catch (error) {
+		if (options?.signal?.aborted || isAbortLikeError(error)) {
+			try {
+				if (dest.exists) dest.delete();
+			} catch {
+				// 清理残余半截包失败时不遮蔽取消语义
+			}
+			throw new DownloadCanceledError();
+		}
+		throw error;
+	}
 }
 
 /**

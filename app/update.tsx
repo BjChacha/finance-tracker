@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	AppState,
@@ -18,8 +18,10 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { Icon } from "@/components/Icon";
+import { DownloadRingButton } from "@/components/motion/download-ring-button";
 import { SecondarySheetScreen } from "@/components/navigation/secondary-sheet-screen";
 import {
+	DownloadCanceledError,
 	deriveUpdateStatus,
 	downloadApk,
 	findCachedApk,
@@ -31,13 +33,17 @@ import {
 } from "@/features/update";
 import { zh } from "@/i18n/zh";
 import { dayjs } from "@/lib/date";
+import { useMotionActive } from "@/lib/use-motion-active";
+import { useScreenFocused } from "@/lib/use-screen-focused";
 import { motion, useTheme } from "@/theme";
 
 /** 下载/安装的页面局部状态机（安装器拉起后应用退后台，返回时可重试安装） */
 type DownloadState =
 	| { phase: "idle" }
 	| { phase: "downloading"; loaded: number; total: number }
+	| { phase: "completing"; fileUri: string }
 	| { phase: "ready"; fileUri: string }
+	| { phase: "canceled" }
 	| { phase: "error" };
 
 /** 顶部信息行：标签 + 值（当前版本 / 最新版本 / 发布时间） */
@@ -60,11 +66,17 @@ function InfoRow({ label, value }: { label: string; value: string }) {
  * 的结果（表面上看不出「点了没反应」）。因此检查中单独占一整块：旋转图标 + 文案，
  * 与检查完的结果态互斥渲染。
  */
-function CheckingBlock() {
+function CheckingBlock({ focused }: { focused: boolean }) {
 	const { colors } = useTheme();
+	const motionActive = useMotionActive({ focused });
 	const spin = useSharedValue(0);
 
 	useEffect(() => {
+		if (!motionActive) {
+			cancelAnimation(spin);
+			spin.value = 0;
+			return;
+		}
 		spin.value = 0;
 		spin.value = withRepeat(
 			withTiming(360, { duration: motion.base * 5, easing: Easing.linear }),
@@ -72,7 +84,7 @@ function CheckingBlock() {
 			false,
 		);
 		return () => cancelAnimation(spin);
-	}, [spin]);
+	}, [motionActive, spin]);
 
 	const spinStyle = useAnimatedStyle(() => ({
 		transform: [{ rotate: `${spin.value}deg` }],
@@ -166,6 +178,7 @@ function PrimaryButton({
 
 export default function UpdateScreen() {
 	const { colors } = useTheme();
+	const focused = useScreenFocused();
 	const query = useLatestRelease();
 	const status = deriveUpdateStatus(query);
 	// 检查中包括「手动重新检查」（此时 isPending 为 false，但正在发请求）
@@ -173,10 +186,20 @@ export default function UpdateScreen() {
 	const [download, setDownload] = useState<DownloadState>({ phase: "idle" });
 	const [installBlocked, setInstallBlocked] = useState(false);
 	const [installAborted, setInstallAborted] = useState(false);
+	const abortControllerRef = useRef<AbortController | null>(null);
+	const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// 进入页面即强制检查一次（绕过 6h 缓存，手动入口的语义就是"现在查"）
 	useEffect(() => {
 		void query.refetch();
+		return () => {
+			abortControllerRef.current?.abort();
+			abortControllerRef.current = null;
+			if (completionTimerRef.current) {
+				clearTimeout(completionTimerRef.current);
+				completionTimerRef.current = null;
+			}
+		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -202,15 +225,40 @@ export default function UpdateScreen() {
 
 	async function onDownload(release: ReleaseInfo) {
 		setInstallBlocked(false);
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
 		setDownload({ phase: "downloading", loaded: 0, total: release.apkSize });
 		try {
-			const fileUri = await downloadApk(release, (loaded, total) =>
-				setDownload({ phase: "downloading", loaded, total }),
+			const fileUri = await downloadApk(
+				release,
+				(loaded, total) =>
+					setDownload({ phase: "downloading", loaded, total }),
+				{ signal: controller.signal },
 			);
-			setDownload({ phase: "ready", fileUri });
-		} catch {
+			if (abortControllerRef.current === controller) {
+				abortControllerRef.current = null;
+			}
+			setDownload({ phase: "completing", fileUri });
+			if (completionTimerRef.current) clearTimeout(completionTimerRef.current);
+			completionTimerRef.current = setTimeout(() => {
+				completionTimerRef.current = null;
+				setDownload({ phase: "ready", fileUri });
+			}, 650);
+		} catch (error) {
+			if (abortControllerRef.current === controller) {
+				abortControllerRef.current = null;
+			}
+			if (error instanceof DownloadCanceledError || controller.signal.aborted) {
+				setDownload({ phase: "canceled" });
+				return;
+			}
 			setDownload({ phase: "error" });
 		}
+	}
+
+	function onCancelDownload() {
+		abortControllerRef.current?.abort();
 	}
 
 	async function onInstall() {
@@ -241,29 +289,6 @@ export default function UpdateScreen() {
 	}
 
 	function renderActions(release: ReleaseInfo) {
-		if (download.phase === "downloading") {
-			const pct =
-				download.total > 0
-					? Math.min(100, Math.floor((download.loaded / download.total) * 100))
-					: null;
-			return (
-				<View style={styles.actionArea}>
-					<View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
-						<View
-							style={{
-								width: pct === null ? "30%" : `${pct}%`,
-								height: "100%",
-								borderRadius: 999,
-								backgroundColor: colors.primary,
-							}}
-						/>
-					</View>
-					<Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-						{pct === null ? zh.update.downloading : `${zh.update.downloading} ${pct}%`}
-					</Text>
-				</View>
-			);
-		}
 		if (download.phase === "ready") {
 			return (
 				<View style={styles.actionArea}>
@@ -297,16 +322,43 @@ export default function UpdateScreen() {
 				</View>
 			);
 		}
+		const pct =
+			download.phase === "downloading" && download.total > 0
+				? Math.min(1, Math.max(0, download.loaded / download.total))
+				: null;
+		const ringState =
+			download.phase === "downloading"
+				? "downloading"
+				: download.phase === "completing"
+					? "done"
+					: "idle";
+		const progressText =
+			download.phase === "downloading"
+				? pct === null
+					? zh.update.downloading
+					: `${zh.update.downloading} ${Math.floor(pct * 100)}%`
+				: undefined;
 		return (
 			<View style={styles.actionArea}>
 				{download.phase === "error" ? (
-					<Text style={{ color: colors.expense, fontSize: 13, marginBottom: 10 }}>
+					<Text style={{ color: colors.expense, fontSize: 13, marginBottom: 10, textAlign: "center" }}>
 						{zh.update.downloadFailed}
 					</Text>
 				) : null}
-				<PrimaryButton
-					label={zh.update.download}
-					onPress={() => void onDownload(release)}
+				{download.phase === "canceled" ? (
+					<Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 10, textAlign: "center" }}>
+						{zh.update.downloadCanceled}
+					</Text>
+				) : null}
+				<DownloadRingButton
+					state={ringState}
+					progress={pct}
+					idleLabel={zh.update.download}
+					progressText={progressText}
+					cancelHint={zh.update.tapToCancel}
+					paused={!focused}
+					onStart={() => void onDownload(release)}
+					onCancel={onCancelDownload}
 				/>
 			</View>
 		);
@@ -323,10 +375,10 @@ export default function UpdateScreen() {
 			);
 		}
 		// 检查中优先于任何结果：手动重查时状态仍停在旧结果，不拦一下就看不出在查
-		if (checking) return <CheckingBlock />;
+		if (checking) return <CheckingBlock focused={focused} />;
 		switch (status.state) {
 			case "checking":
-				return <CheckingBlock />;
+				return <CheckingBlock focused={focused} />;
 			case "error":
 				return (
 					<View style={styles.statusBlock}>

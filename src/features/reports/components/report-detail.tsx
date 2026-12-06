@@ -1,12 +1,21 @@
+import { useEffect } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, {
+	useAnimatedStyle,
+	useReducedMotion,
+	useSharedValue,
+	withDelay,
+	withSpring,
+} from "react-native-reanimated";
 import { Icon, type IconName } from "@/components/Icon";
+import { GeometricLoader } from "@/components/motion/geometric-loader";
 import { Card, dashboardStyles } from "@/features/dashboard/components";
 import { ParseError, type ParseFailure } from "@/features/llm/chat";
 import { formatCostYuan } from "@/features/llm-usage/pricing";
 import { dayjs, formatPeriodTitle } from "@/lib/date";
 import { resolveIconKey } from "@/lib/iconResolvers";
 import { formatCentsWithSymbol } from "@/lib/money";
-import { useTheme, withAlpha } from "@/theme";
+import { motion, useTheme, withAlpha } from "@/theme";
 import type { ReportAnalysis } from "../analysis-contract";
 import { EmptyPeriodError } from "../generate";
 import { useGenerateReport, useStoredReport } from "../hooks";
@@ -39,6 +48,49 @@ function errorLabel(error: unknown): string {
 	return copy.failed;
 }
 
+function MoodDot({
+	index,
+	filled,
+	color,
+}: {
+	index: number;
+	filled: boolean;
+	color: string;
+}) {
+	const reducedMotion = useReducedMotion();
+	const scale = useSharedValue(filled && !reducedMotion ? 0.4 : 1);
+
+	useEffect(() => {
+		if (!filled || reducedMotion) {
+			scale.value = 1;
+			return;
+		}
+		scale.value = 0.4;
+		scale.value = withDelay(
+			index * 55,
+			withSpring(1, motion.spring.bouncy),
+		);
+	}, [filled, index, reducedMotion, scale]);
+
+	const animatedStyle = useAnimatedStyle(() => ({
+		transform: [{ scale: scale.value }],
+	}));
+
+	return (
+		<Animated.View
+			style={[
+				{
+					width: 8,
+					height: 8,
+					borderRadius: 4,
+					backgroundColor: color,
+				},
+				animatedStyle,
+			]}
+		/>
+	);
+}
+
 /** Five-dot mood scale: the score is the only model-controlled value that affects layout. */
 function MoodScale({ analysis }: { analysis: ReportAnalysis }) {
 	const { colors } = useTheme();
@@ -53,14 +105,11 @@ function MoodScale({ analysis }: { analysis: ReportAnalysis }) {
 					{Array.from({ length: 5 }, (_, index) => {
 						const filled = index < score;
 						return (
-							<View
+							<MoodDot
 								key={index}
-								style={{
-									width: 8,
-									height: 8,
-									borderRadius: 4,
-									backgroundColor: filled ? colors.primary : colors.border,
-								}}
+								index={index}
+								filled={filled}
+								color={filled ? colors.primary : colors.border}
 							/>
 						);
 					})}
@@ -222,10 +271,12 @@ export function ReportDetail({
 	report,
 	onRegenerate,
 	regenerating,
+	loaderPaused = false,
 }: {
 	report: StoredReport;
 	onRegenerate?: () => void;
 	regenerating?: boolean;
+	loaderPaused?: boolean;
 }) {
 	const { colors } = useTheme();
 	const { analysis, snapshot } = report;
@@ -286,7 +337,7 @@ export function ReportDetail({
 			{onRegenerate &&
 				(regenerating ? (
 					<View style={styles.inline}>
-						<ActivityIndicator color={colors.primary} />
+						<GeometricLoader variant="paper-fold" size={28} paused={loaderPaused} />
 						<Text style={{ color: colors.textSecondary, fontSize: 12 }}>
 							{copy.generating}
 						</Text>
@@ -316,9 +367,11 @@ export function ReportDetail({
 export function ReportDetailScreen({
 	period,
 	periodKey,
+	loaderPaused = false,
 }: {
 	period: StoredReport["period"];
 	periodKey: string;
+	loaderPaused?: boolean;
 }) {
 	const stored = useStoredReport({ period, key: periodKey });
 	const generate = useGenerateReport();
@@ -344,6 +397,7 @@ export function ReportDetailScreen({
 				<ReportDetail
 					report={stored.data}
 					regenerating={regenerating}
+					loaderPaused={loaderPaused}
 					onRegenerate={() => generate.mutate({ period, key: periodKey })}
 				/>
 			</ScrollView>
@@ -368,7 +422,7 @@ export function ReportDetailScreen({
 				)}
 				{regenerating ? (
 					<View style={styles.inline}>
-						<ActivityIndicator color={colors.primary} />
+						<GeometricLoader variant="paper-fold" size={28} paused={loaderPaused} />
 						<Text style={{ color: colors.textSecondary, fontSize: 12 }}>
 							{copy.generating}
 						</Text>

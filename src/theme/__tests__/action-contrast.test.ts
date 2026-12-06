@@ -17,5 +17,13 @@ describe("Filled action contrast", () => {
       const ratio = (Math.max(surface, foreground) + 0.05) / (Math.min(surface, foreground) + 0.05);
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     }
+
+    expect(colors.raised).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(colors.rail).toMatch(/^rgba\(/);
+
+    const textLum = luminance(colors.text);
+    const raisedLum = luminance(colors.raised);
+    const raisedRatio = (Math.max(raisedLum, textLum) + 0.05) / (Math.min(raisedLum, textLum) + 0.05);
+    expect(raisedRatio).toBeGreaterThanOrEqual(4.5);
   });
 });

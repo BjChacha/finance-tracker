@@ -1,5 +1,6 @@
 import { motion } from "@/theme/motion";
 import {
+	EDGE_DRAG_LIMIT,
 	GESTURE_COMMIT_DISTANCE_FRACTION,
 	GESTURE_COMMIT_VELOCITY_PT_PER_SEC,
 	INITIAL_TAB_PAGER_STATE,
@@ -416,13 +417,21 @@ describe("TabPagerMachine", () => {
 		]);
 	});
 
-	it("clamps middle tabs and damps outward edge drags", () => {
+	it("clamps middle tabs and applies bounded rubberBand damping on outward edge drags", () => {
 		expect(clampDragDisplacement(canonicalTabIndex("ledger"), 3)).toBe(1);
 		expect(clampDragDisplacement(canonicalTabIndex("ledger"), -3)).toBe(-1);
-		expect(clampDragDisplacement(canonicalTabIndex("index"), 0.8)).toBe(0.4);
-		expect(clampDragDisplacement(canonicalTabIndex("profile"), -0.8)).toBe(
-			-0.4,
-		);
+
+		const leftSmall = clampDragDisplacement(canonicalTabIndex("index"), 0.8);
+		const leftHuge = clampDragDisplacement(canonicalTabIndex("index"), 50);
+		expect(leftSmall).toBeCloseTo(0.14, 5);
+		expect(leftHuge).toBeGreaterThan(leftSmall);
+		expect(leftHuge).toBeLessThan(EDGE_DRAG_LIMIT);
+
+		const rightSmall = clampDragDisplacement(canonicalTabIndex("profile"), -0.8);
+		const rightHuge = clampDragDisplacement(canonicalTabIndex("profile"), -50);
+		expect(rightSmall).toBeCloseTo(-0.14, 5);
+		expect(rightHuge).toBeLessThan(rightSmall);
+		expect(rightHuge).toBeGreaterThan(-EDGE_DRAG_LIMIT);
 	});
 });
 

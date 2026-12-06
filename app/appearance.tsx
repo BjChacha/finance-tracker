@@ -3,7 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { SecondarySheetScreen } from '@/components/navigation/secondary-sheet-screen';
 import { zh } from '@/i18n/zh';
-import { getHapticLevelSync, setHapticLevel, type HapticLevel } from '@/lib/haptics';
+import {
+  fireHapticForLevel,
+  getHapticLevelSync,
+  setHapticLevel,
+  type HapticLevel,
+} from '@/lib/haptics';
 import { resolveTheme, useTheme, useThemePref, type ThemePref } from '@/theme';
 
 /** 选择器行：偏好 + 文案 */
@@ -88,6 +93,7 @@ export default function AppearanceScreen() {
                 ]}
                 onPress={() => {
                   setHapticLevelState(row.level);
+                  fireHapticForLevel(row.level);
                   void setHapticLevel(row.level);
                 }}
               >

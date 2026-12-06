@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { formatPeriodTitle, type BudgetPeriod } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { useTheme } from '@/theme';
@@ -271,27 +272,41 @@ export function Amount({
   value,
   color,
   large = false,
+  animated = false,
 }: {
   label: string;
   value: number;
   color?: string;
   large?: boolean;
+  animated?: boolean;
 }) {
   const { colors } = useTheme();
+  const formatted = formatCentsWithSymbol(value);
   return (
     <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 5 }}>
       <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{label}</Text>
-      <Text
-        selectable
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[
-          dashboardStyles.number,
-          { color: color ?? colors.text, fontSize: large ? 34 : 16 },
-        ]}
-      >
-        {formatCentsWithSymbol(value)}
-      </Text>
+      {animated ? (
+        <RollingNumber
+          value={value}
+          formatted={formatted}
+          fontSize={large ? 34 : 16}
+          fontWeight="600"
+          color={color ?? colors.text}
+          selectable
+        />
+      ) : (
+        <Text
+          selectable
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[
+            dashboardStyles.number,
+            { color: color ?? colors.text, fontSize: large ? 34 : 16 },
+          ]}
+        >
+          {formatted}
+        </Text>
+      )}
     </View>
   );
 }

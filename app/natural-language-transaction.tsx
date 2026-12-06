@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
+import { GeometricLoader } from "@/components/motion/geometric-loader";
 import { SecondarySheetScreen } from "@/components/navigation/secondary-sheet-screen";
 import {
   TransactionForm,
@@ -27,6 +27,7 @@ import { loadNaturalLanguageContext } from "@/features/transactions/natural-lang
 import { naturalLanguagePreviewValues } from "@/features/transactions/natural-language/preview-values";
 import { parseTransactionText } from "@/features/transactions/natural-language/remote-parser";
 import { newId } from "@/lib/id";
+import { useScreenFocused } from "@/lib/use-screen-focused";
 import { useTheme } from "@/theme";
 
 const MAX_CHARACTERS = 200;
@@ -55,6 +56,7 @@ export default function NaturalLanguageTransactionScreen() {
 function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
   const router = useRouter();
   const { colors } = useTheme();
+  const focused = useScreenFocused();
   const create = useCreateTransaction();
   const inputRef = useRef<TextInput>(null);
   const form = useRef<TransactionFormHandle>(null);
@@ -290,7 +292,7 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
                   {phase.text}
                 </Text>
               </View>
-              {phase.kind === "parsing" ? <ParsingCard /> : null}
+              {phase.kind === "parsing" ? <ParsingCard paused={!focused} /> : null}
               {phase.kind === "clarify" ? (
                 <MessageCard
                   icon="circle-question-mark"
@@ -367,12 +369,12 @@ function SubmitButton({
   );
 }
 
-function ParsingCard() {
+function ParsingCard({ paused }: { paused: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.card }]}>
       <View style={styles.cardRow}>
-        <ActivityIndicator color={colors.primary} />
+        <GeometricLoader variant="signal-return" size={38} paused={paused} />
         <View style={styles.cardText}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>
             {copy.parsing}
