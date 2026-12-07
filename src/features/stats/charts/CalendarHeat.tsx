@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { zh } from '@/i18n/zh';
 import { dayjs } from '@/lib/date';
 import { formatCentsWithSymbol, formatCompactCents } from '@/lib/money';
@@ -76,115 +78,118 @@ export function CalendarHeat({ monthKey, cells }: Props) {
       : (selectedRow + 1) * (cellSize + gap) + TOOLTIP_OFFSET;
 
   return (
-    <View style={styles.wrap}>
-      <View style={[styles.weekdays, { gap, width }]}>
-        {WEEKDAYS.map((weekday) => (
-          <Text
-            key={weekday}
-            allowFontScaling={false}
-            style={[styles.weekday, { color: theme.colors.textSecondary, width: cellSize }]}
-          >
-            {weekday}
-          </Text>
-        ))}
-      </View>
+    <ChartStage variant="fade">
+      <View style={styles.wrap}>
+        <View style={[styles.weekdays, { gap, width }]}>
+          {WEEKDAYS.map((weekday) => (
+            <Text
+              key={weekday}
+              allowFontScaling={false}
+              style={[styles.weekday, { color: theme.colors.textSecondary, width: cellSize }]}
+            >
+              {weekday}
+            </Text>
+          ))}
+        </View>
 
-      <View style={[styles.grid, { gap, width }]}>
-        {Array.from({ length: offset }, (_, index) => (
-          <View key={`empty-${index}`} style={{ height: cellSize, width: cellSize }} />
-        ))}
+        <View style={[styles.grid, { gap, width }]}>
+          {Array.from({ length: offset }, (_, index) => (
+            <View key={`empty-${index}`} style={{ height: cellSize, width: cellSize }} />
+          ))}
 
-        {Array.from({ length: daysInMonth }, (_, index) => {
-          const day = index + 1;
-          const dateKey = first.date(day).format('YYYY-MM-DD');
-          const activity = activityByDay.get(dateKey);
-          const expense = activity?.expense ?? 0;
-          const income = activity?.income ?? 0;
-          const level = heatLevel(expense, maxExpense);
-          const isSelected = selected === dateKey;
+          {Array.from({ length: daysInMonth }, (_, index) => {
+            const day = index + 1;
+            const dateKey = first.date(day).format('YYYY-MM-DD');
+            const activity = activityByDay.get(dateKey);
+            const expense = activity?.expense ?? 0;
+            const income = activity?.income ?? 0;
+            const level = heatLevel(expense, maxExpense);
+            const isSelected = selected === dateKey;
 
-          return (
+            return (
+              <ScalePressable
+                key={dateKey}
+                accessibilityLabel={`${dateKey}, ${zh.tx.expense} ${formatCentsWithSymbol(expense)}, ${zh.tx.income} ${formatCentsWithSymbol(income)}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                android_ripple={{ color: `${theme.colors.primary}20`, borderless: false }}
+                onPress={() => setSelected((current) => (current === dateKey ? null : dateKey))}
+                pressedScale={0.94}
+                style={[
+                  styles.cell,
+                  {
+                    backgroundColor: levelColors[level],
+                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                    height: cellSize,
+                    width: cellSize,
+                  },
+                ]}
+              >
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.day, { color: theme.colors.text }]}
+                >
+                  {day}
+                </Text>
+                <Text
+                  adjustsFontSizeToFit
+                  allowFontScaling={false}
+                  minimumFontScale={0.72}
+                  numberOfLines={1}
+                  style={[styles.amount, { color: theme.colors.expense }]}
+                >
+                  {expense > 0 ? `-${formatCompactCents(expense)}` : ' '}
+                </Text>
+                <Text
+                  adjustsFontSizeToFit
+                  allowFontScaling={false}
+                  minimumFontScale={0.72}
+                  numberOfLines={1}
+                  style={[styles.amount, { color: theme.colors.income }]}
+                >
+                  {income > 0 ? `+${formatCompactCents(income)}` : ' '}
+                </Text>
+              </ScalePressable>
+            );
+          })}
+
+          {selectedCell ? (
             <Pressable
-              key={dateKey}
-              accessibilityLabel={`${dateKey}, ${zh.tx.expense} ${formatCentsWithSymbol(expense)}, ${zh.tx.income} ${formatCentsWithSymbol(income)}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              android_ripple={{ color: `${theme.colors.primary}20`, borderless: false }}
-              onPress={() => setSelected((current) => (current === dateKey ? null : dateKey))}
+              pointerEvents="none"
               style={[
-                styles.cell,
+                styles.tooltip,
                 {
-                  backgroundColor: levelColors[level],
-                  borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                  height: cellSize,
-                  width: cellSize,
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
+                  left: tooltipLeft,
+                  top: tooltipTop,
                 },
               ]}
             >
-              <Text
-                allowFontScaling={false}
-                style={[styles.day, { color: theme.colors.text }]}
-              >
-                {day}
+              <Text style={[styles.tooltipDate, { color: theme.colors.text }]}>
+                {dayjs(selectedCell.dateKey).format('M月D日')}
               </Text>
-              <Text
-                adjustsFontSizeToFit
-                allowFontScaling={false}
-                minimumFontScale={0.72}
-                numberOfLines={1}
-                style={[styles.amount, { color: theme.colors.expense }]}
-              >
-                {expense > 0 ? `-${formatCompactCents(expense)}` : ' '}
-              </Text>
-              <Text
-                adjustsFontSizeToFit
-                allowFontScaling={false}
-                minimumFontScale={0.72}
-                numberOfLines={1}
-                style={[styles.amount, { color: theme.colors.income }]}
-              >
-                {income > 0 ? `+${formatCompactCents(income)}` : ' '}
-              </Text>
+              <View style={styles.tooltipRow}>
+                <Text style={[styles.tooltipLabel, { color: theme.colors.expense }]}>
+                  {zh.tx.expense}
+                </Text>
+                <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
+                  {formatCentsWithSymbol(selectedCell.expense)}
+                </Text>
+              </View>
+              <View style={styles.tooltipRow}>
+                <Text style={[styles.tooltipLabel, { color: theme.colors.income }]}>
+                  {zh.tx.income}
+                </Text>
+                <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
+                  {formatCentsWithSymbol(selectedCell.income)}
+                </Text>
+              </View>
             </Pressable>
-          );
-        })}
-
-        {selectedCell ? (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.tooltip,
-              {
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.border,
-                left: tooltipLeft,
-                top: tooltipTop,
-              },
-            ]}
-          >
-            <Text style={[styles.tooltipDate, { color: theme.colors.text }]}>
-              {dayjs(selectedCell.dateKey).format('M月D日')}
-            </Text>
-            <View style={styles.tooltipRow}>
-              <Text style={[styles.tooltipLabel, { color: theme.colors.expense }]}>
-                {zh.tx.expense}
-              </Text>
-              <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
-                {formatCentsWithSymbol(selectedCell.expense)}
-              </Text>
-            </View>
-            <View style={styles.tooltipRow}>
-              <Text style={[styles.tooltipLabel, { color: theme.colors.income }]}>
-                {zh.tx.income}
-              </Text>
-              <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
-                {formatCentsWithSymbol(selectedCell.income)}
-              </Text>
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
-    </View>
+    </ChartStage>
   );
 }
 
@@ -201,59 +206,50 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    position: 'relative',
   },
   cell: {
-    alignItems: 'center',
-    borderRadius: 5,
+    borderRadius: 6,
     borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 1,
     overflow: 'hidden',
-    paddingHorizontal: 2,
   },
   day: {
-    fontSize: 9,
-    fontVariant: ['tabular-nums'],
+    fontSize: 11,
     fontWeight: '600',
-    lineHeight: 11,
   },
   amount: {
-    fontSize: 7.5,
+    fontSize: 8,
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
-    lineHeight: 9,
-    textAlign: 'center',
-    width: '100%',
+    maxWidth: '96%',
   },
   tooltip: {
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    elevation: 8,
-    height: TOOLTIP_HEIGHT,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
     position: 'absolute',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
     width: TOOLTIP_WIDTH,
-    zIndex: 10,
+    height: TOOLTIP_HEIGHT,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 2,
+    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.18)',
   },
   tooltipDate: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    marginBottom: 3,
   },
   tooltipRow: {
-    alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   tooltipLabel: {
-    fontSize: 11,
+    fontSize: 10,
   },
   tooltipAmount: {
-    fontSize: 11,
+    fontSize: 10,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 });

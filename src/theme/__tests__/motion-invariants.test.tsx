@@ -3,10 +3,15 @@ import path from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { HoldToConfirmButton } from "@/components/form/hold-to-confirm-button";
 import { NotchSlider } from "@/components/form/notch-slider";
+import { ChartStage } from "@/components/motion/chart-stage";
 import { ContrastProgressBar } from "@/components/motion/contrast-progress-bar";
 import { DownloadRingButton } from "@/components/motion/download-ring-button";
 import { GeometricLoader } from "@/components/motion/geometric-loader";
+import { GrowBar } from "@/components/motion/grow-bar";
 import { RollingNumber } from "@/components/motion/rolling-number";
+import { ScalePressable } from "@/components/motion/scale-pressable";
+import { SlidingIndicator } from "@/components/motion/sliding-indicator";
+import { StaggerItem } from "@/components/motion/stagger-item";
 import { motion, rubberBand } from "../motion";
 
 jest.mock("@/components/Icon", () => ({ Icon: () => null }));
@@ -149,5 +154,33 @@ describe("Motion UI components smoke & recovery", () => {
     expect(screen.getByLabelText("生成中")).toBeTruthy();
     expect(screen.getByLabelText("识别中")).toBeTruthy();
     expect(screen.getByText("¥123.45")).toBeTruthy();
+  });
+
+  it("renders the shared entrance/press primitives without crashing and keeps presses wired", () => {
+    const onPress = jest.fn();
+    render(
+      <>
+        <ChartStage testID="chart-stage">
+          <GrowBar percent={140} color="#EF4444" height={6} trackColor="#EEEEEE" />
+        </ChartStage>
+        <SlidingIndicator
+          index={1}
+          trackWidth={120}
+          itemWidth={40}
+          gap={4}
+          height={2}
+          color="#F59E0B"
+        />
+        <StaggerItem index={0}>
+          <ScalePressable accessibilityRole="button" accessibilityLabel="入口" onPress={onPress}>
+            <></>
+          </ScalePressable>
+        </StaggerItem>
+      </>,
+    );
+
+    expect(screen.getByTestId("chart-stage")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "入口" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { useChartDrawAnimation } from '@/components/motion/use-chart-draw-animation';
 import { useTheme } from '@/theme';
 import { formatCompactYuan, formatCentsWithSymbol } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
@@ -49,6 +51,7 @@ export function TrendLineChart({
   fillPrimary = false,
 }: Props) {
   const theme = useTheme();
+  const drawAnimation = useChartDrawAnimation();
   const { width: windowW } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
   const signature = `${primaryLabel}:${JSON.stringify(points)}`;
@@ -148,122 +151,126 @@ export function TrendLineChart({
     (axis.noOfSections + axis.noOfSectionsBelowXAxis);
 
   return (
-    <View
-      onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
-    >
-      {!compact && (
-        <View style={styles.legend}>
-          <View style={[styles.dot, { backgroundColor: primaryColor }]} />
-          <Text
-            style={[styles.legendText, { color: theme.colors.textSecondary }]}
-          >
-            {primaryLabel}
-          </Text>
-          {hasSecondary && secondaryColor && secondaryLabel ? (
-            <>
-              <View
-                style={
-                  secondaryDashed
-                    ? {
-                        width: 18,
-                        borderTopWidth: 2,
-                        borderColor: secondaryColor,
-                        borderStyle: 'dashed',
-                        marginLeft: 8,
-                      }
-                    : [styles.dot, { backgroundColor: secondaryColor }]
-                }
-              />
-              <Text
-                style={[
-                  styles.legendText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {secondaryLabel}
-              </Text>
-            </>
-          ) : null}
-        </View>
-      )}
-      <LineChart
-        key={signature}
-        height={positiveHeight}
-        width={plotWidth}
-        disableScroll
-        data={data}
-        data2={data2}
-        color1={primaryColor}
-        color2={secondaryColor}
-        strokeDashArray2={secondaryDashed ? [5, 4] : undefined}
-        thickness={2}
-        curved={false}
-        hideDataPoints
-        spacing={spacing}
-        initialSpacing={sideSpacing}
-        endSpacing={sideSpacing}
-        {...axis}
-        focusEnabled={!compact}
-        focusTogether
-        showStripOnFocus
-        showDataPointOnFocus
-        unFocusOnPressOut={false}
-        focusedDataPointIndex={compact ? undefined : selectedIndex * factor}
-        onFocus={(_item: unknown, index: number) =>
-          setSelection({
-            signature,
-            index: sampleToPointIndex(index, points.length, factor),
-          })
-        }
-        stripColor={theme.colors.textSecondary}
-        stripOpacity={0.25}
-        rulesLength={plotWidth}
-        xAxisLength={plotWidth}
-        hideRules={compact}
-        hideYAxisText={compact}
-        hideOrigin={compact}
-        yAxisTextStyle={axisStyle}
-        yAxisColor="transparent"
-        xAxisColor={compact ? 'transparent' : theme.colors.border}
-        rulesColor={theme.colors.border}
-        rulesType="dashed"
-        yAxisLabelWidth={yAxisLabelWidth}
-        areaChart={compact}
-        areaChart1={fillPrimary || compact}
-        areaChart2={false}
-        startFillColor1={primaryColor}
-        endFillColor1={primaryColor}
-        startOpacity1={0.14}
-        endOpacity1={0.01}
-        startFillColor={primaryColor}
-        endFillColor={primaryColor}
-        startOpacity={0.22}
-        endOpacity={0}
-        formatYLabel={(v) => formatCompactYuan(Number(v))}
-      />
-      {!compact && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{ paddingTop: 10, gap: 4 }}
-        >
-          <Text style={{ color: theme.colors.textSecondary, fontSize: 11 }}>
-            {selected.secondaryDetailLabel
-              ? `${primaryLabel} ${selected.detailLabel ?? selected.label} · ${secondaryLabel} ${selected.secondaryDetailLabel}`
-              : `${selected.detailLabel ?? selected.label} · ${copy.choosePoint}`}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            <Text style={{ color: primaryColor, fontSize: 12 }}>
-              {primaryLabel} {formatCentsWithSymbol(selected.primary)}
+    <ChartStage variant="rise">
+      <View
+        onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
+      >
+        {!compact && (
+          <View style={styles.legend}>
+            <View style={[styles.dot, { backgroundColor: primaryColor }]} />
+            <Text
+              style={[styles.legendText, { color: theme.colors.textSecondary }]}
+            >
+              {primaryLabel}
             </Text>
-            {selected.secondary != null && (
-              <Text style={{ color: secondaryColor, fontSize: 12 }}>
-                {secondaryLabel} {formatCentsWithSymbol(selected.secondary)}
-              </Text>
-            )}
+            {hasSecondary && secondaryColor && secondaryLabel ? (
+              <>
+                <View
+                  style={
+                    secondaryDashed
+                      ? {
+                          width: 18,
+                          borderTopWidth: 2,
+                          borderColor: secondaryColor,
+                          borderStyle: 'dashed',
+                          marginLeft: 8,
+                        }
+                      : [styles.dot, { backgroundColor: secondaryColor }]
+                  }
+                />
+                <Text
+                  style={[
+                    styles.legendText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {secondaryLabel}
+                </Text>
+              </>
+            ) : null}
           </View>
-        </View>
-      )}
-    </View>
+        )}
+        <LineChart
+          key={signature}
+          height={positiveHeight}
+          width={plotWidth}
+          disableScroll
+          data={data}
+          data2={data2}
+          color1={primaryColor}
+          color2={secondaryColor}
+          strokeDashArray2={secondaryDashed ? [5, 4] : undefined}
+          thickness={2}
+          curved={false}
+          hideDataPoints
+          spacing={spacing}
+          initialSpacing={sideSpacing}
+          endSpacing={sideSpacing}
+          {...axis}
+          focusEnabled={!compact}
+          focusTogether
+          showStripOnFocus
+          showDataPointOnFocus
+          unFocusOnPressOut={false}
+          focusedDataPointIndex={compact ? undefined : selectedIndex * factor}
+          onFocus={(_item: unknown, index: number) =>
+            setSelection({
+              signature,
+              index: sampleToPointIndex(index, points.length, factor),
+            })
+          }
+          stripColor={theme.colors.textSecondary}
+          stripOpacity={0.25}
+          rulesLength={plotWidth}
+          xAxisLength={plotWidth}
+          hideRules={compact}
+          hideYAxisText={compact}
+          hideOrigin={compact}
+          yAxisTextStyle={axisStyle}
+          yAxisColor="transparent"
+          xAxisColor={compact ? 'transparent' : theme.colors.border}
+          rulesColor={theme.colors.border}
+          rulesType="dashed"
+          yAxisLabelWidth={yAxisLabelWidth}
+          areaChart={compact}
+          areaChart1={fillPrimary || compact}
+          areaChart2={false}
+          startFillColor1={primaryColor}
+          endFillColor1={primaryColor}
+          startOpacity1={0.14}
+          endOpacity1={0.01}
+          startFillColor={primaryColor}
+          endFillColor={primaryColor}
+          startOpacity={0.22}
+          endOpacity={0}
+          isAnimated={drawAnimation.isAnimated}
+          animationDuration={drawAnimation.animationDuration}
+          formatYLabel={(v) => formatCompactYuan(Number(v))}
+        />
+        {!compact && (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ paddingTop: 10, gap: 4 }}
+          >
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 11 }}>
+              {selected.secondaryDetailLabel
+                ? `${primaryLabel} ${selected.detailLabel ?? selected.label} · ${secondaryLabel} ${selected.secondaryDetailLabel}`
+                : `${selected.detailLabel ?? selected.label} · ${copy.choosePoint}`}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              <Text style={{ color: primaryColor, fontSize: 12 }}>
+                {primaryLabel} {formatCentsWithSymbol(selected.primary)}
+              </Text>
+              {selected.secondary != null && (
+                <Text style={{ color: secondaryColor, fontSize: 12 }}>
+                  {secondaryLabel} {formatCentsWithSymbol(selected.secondary)}
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+      </View>
+    </ChartStage>
   );
 }
 

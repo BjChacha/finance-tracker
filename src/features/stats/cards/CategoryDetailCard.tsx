@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { ScalePressable } from '@/components/motion/scale-pressable';
+import { SlidingIndicator } from '@/components/motion/sliding-indicator';
 import { Card, QueryNotice } from '@/features/dashboard/components';
 import { CategoryList } from '@/features/dashboard/category-list';
 import { dashboardText as copy } from '@/features/dashboard/labels';
@@ -72,21 +74,42 @@ export function CategoryDetailCard({
       }`
     : '按一级分类归并 · 缺失月补零';
 
+  const [tabWidth, setTabWidth] = useState(0);
+  const activeViewIndex = Math.max(
+    0,
+    VIEWS.findIndex((item) => item.id === view),
+  );
+  const TAB_GAP = 16;
+  const tabItemWidth =
+    tabWidth > 0
+      ? Math.max(0, (tabWidth - TAB_GAP * (VIEWS.length - 1)) / VIEWS.length)
+      : 0;
+
   const tabs = (
-    <View style={{ flexDirection: 'row', gap: 16 }}>
+    <View
+      onLayout={(event) => setTabWidth(event.nativeEvent.layout.width)}
+      style={{ flexDirection: 'row', gap: TAB_GAP }}
+    >
+      <SlidingIndicator
+        index={activeViewIndex}
+        trackWidth={tabWidth}
+        itemWidth={tabItemWidth}
+        gap={TAB_GAP}
+        height={2}
+        radius={1}
+        color={colors.primary}
+        style={{ bottom: 0, top: undefined }}
+      />
       {VIEWS.map((item) => {
         const active = item.id === view;
         return (
-          <Pressable
+          <ScalePressable
             key={item.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => setView(item.id)}
             style={{
               paddingBottom: 5,
-              // 下划线而不是实心药丸：与上方的「支出/收入」实心切换区分开
-              borderBottomWidth: 2,
-              borderBottomColor: active ? colors.primary : 'transparent',
             }}
           >
             <Text
@@ -98,7 +121,7 @@ export function CategoryDetailCard({
             >
               {item.label}
             </Text>
-          </Pressable>
+          </ScalePressable>
         );
       })}
     </View>

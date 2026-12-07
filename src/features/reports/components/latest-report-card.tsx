@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/Icon";
+import { GeometricLoader } from "@/components/motion/geometric-loader";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import { formatPeriodTitle } from "@/lib/date";
 import { useTheme } from "@/theme";
 import { useLatestReport } from "../hooks";
@@ -20,21 +22,18 @@ export function LatestReportCard() {
 	if (latest.isPending) {
 		return (
 			<View style={{ paddingVertical: 24, alignItems: "center" }}>
-				<ActivityIndicator color={colors.primary} />
+				<GeometricLoader variant="paper-fold" size={30} />
 			</View>
 		);
 	}
 
 	if (!latest.data) {
 		return (
-			<Pressable
+			<ScalePressable
 				accessibilityRole="button"
 				accessibilityLabel={copy.pendingTitle}
 				onPress={() => router.push("/reports")}
-				style={({ pressed }) => [
-					styles.card,
-					{ backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
-				]}
+				style={[styles.card, { backgroundColor: colors.card }]}
 			>
 				<Icon name="sparkles" size={20} color={colors.primary} />
 				<View style={{ flex: 1, gap: 2 }}>
@@ -46,13 +45,13 @@ export function LatestReportCard() {
 					</Text>
 				</View>
 				<Icon name="chevron-right" size={18} color={colors.textSecondary} />
-			</Pressable>
+			</ScalePressable>
 		);
 	}
 
 	const report = latest.data;
 	return (
-		<Pressable
+		<ScalePressable
 			accessibilityRole="button"
 			accessibilityLabel={`${formatPeriodTitle(report.period, report.periodKey)} ${report.headline}`}
 			onPress={() =>
@@ -61,10 +60,7 @@ export function LatestReportCard() {
 					params: { period: report.period, key: report.periodKey },
 				})
 			}
-			style={({ pressed }) => [
-				styles.card,
-				{ backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
-			]}
+			style={[styles.card, { backgroundColor: colors.card }]}
 		>
 			<Icon name="sparkles" size={20} color={colors.primary} />
 			<View style={{ flex: 1, gap: 3 }}>
@@ -84,18 +80,18 @@ export function LatestReportCard() {
 				</Text>
 			</View>
 			<Icon name="chevron-right" size={18} color={colors.textSecondary} />
-		</Pressable>
+		</ScalePressable>
 	);
 }
 
-const styles = {
+const styles = StyleSheet.create({
 	card: {
-		flexDirection: "row" as const,
-		alignItems: "center" as const,
+		flexDirection: "row",
+		alignItems: "center",
 		gap: 12,
 		borderRadius: 14,
 		padding: 14,
 	},
-	titleRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
+	titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
 	chip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-};
+});

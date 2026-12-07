@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { GeometricLoader } from '@/components/motion/geometric-loader';
 import { RollingNumber } from '@/components/motion/rolling-number';
+import { ScalePressable } from '@/components/motion/scale-pressable';
+import { SlidingIndicator } from '@/components/motion/sliding-indicator';
 import { formatPeriodTitle, type BudgetPeriod } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { useTheme } from '@/theme';
@@ -113,7 +116,7 @@ export function TextAction({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -122,7 +125,7 @@ export function TextAction({
       <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
         {label}
       </Text>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
@@ -146,6 +149,19 @@ export function PeriodControl({
   const { colors } = useTheme();
   const options: (BudgetPeriod | 'allHistory')[] = ['month', 'quarter', 'year'];
   if (onSelectAll) options.push('allHistory');
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((period) =>
+      period === 'allHistory'
+        ? allSelected
+        : !allSelected && selection.period === period,
+    ),
+  );
+  const [segmentWidth, setSegmentWidth] = useState(0);
+  const padding = compact ? 2 : 4;
+  const itemWidth =
+    segmentWidth > 0 ? Math.max(0, (segmentWidth - padding * 2) / options.length) : 0;
+
   return (
     <View
       style={
@@ -162,9 +178,10 @@ export function PeriodControl({
       }
     >
       <View
+        onLayout={(event) => setSegmentWidth(event.nativeEvent.layout.width)}
         style={{
           flexDirection: 'row',
-          padding: compact ? 2 : 4,
+          padding,
           borderRadius: 12,
           backgroundColor: colors.card,
           ...(compact
@@ -172,13 +189,22 @@ export function PeriodControl({
             : null),
         }}
       >
+        <SlidingIndicator
+          index={selectedIndex}
+          trackWidth={segmentWidth}
+          itemWidth={itemWidth}
+          height={compact ? 36 : 40}
+          radius={9}
+          color={compact ? colors.border : colors.primary}
+          style={{ top: padding, left: padding }}
+        />
         {options.map((period) => {
           const selected =
             period === 'allHistory'
               ? allSelected
               : !allSelected && selection.period === period;
           return (
-            <Pressable
+            <ScalePressable
               key={period}
               accessibilityRole="button"
               accessibilityState={{ selected }}
@@ -191,11 +217,6 @@ export function PeriodControl({
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 9,
-                backgroundColor: selected
-                  ? compact
-                    ? colors.border
-                    : colors.primary
-                  : 'transparent',
               }}
             >
               <Text
@@ -211,7 +232,7 @@ export function PeriodControl({
               >
                 {period === 'allHistory' ? copy.all : copy[period]}
               </Text>
-            </Pressable>
+            </ScalePressable>
           );
         })}
       </View>
@@ -225,7 +246,7 @@ export function PeriodControl({
             flexShrink: 1,
           }}
         >
-          <Pressable
+          <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={copy.previousPeriod}
             onPress={() => shift(-1)}
@@ -233,7 +254,7 @@ export function PeriodControl({
             hitSlop={compact ? { left: 2, right: 2 } : undefined}
           >
             <Icon name="chevron-left" color={colors.primary} size={20} />
-          </Pressable>
+          </ScalePressable>
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
@@ -246,7 +267,7 @@ export function PeriodControl({
           >
             {formatPeriodTitle(selection.period, selection.key)}
           </Text>
-          <Pressable
+          <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={copy.nextPeriod}
             disabled={!canNext}
@@ -260,7 +281,7 @@ export function PeriodControl({
               color={canNext ? colors.primary : colors.border}
               size={20}
             />
-          </Pressable>
+          </ScalePressable>
         </View>
       )}
     </View>
@@ -343,7 +364,7 @@ export function QueryNotice({
   if (loading)
     return (
       <View style={{ padding: 24, gap: 8 }}>
-        <ActivityIndicator color={colors.primary} />
+        <GeometricLoader variant="signal-return" size={30} />
         <Text style={{ textAlign: 'center', color: colors.textSecondary }}>
           {copy.loading}
         </Text>

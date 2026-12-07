@@ -1,5 +1,7 @@
 import { View, useWindowDimensions } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { useChartDrawAnimation } from '@/components/motion/use-chart-draw-animation';
 import { useTheme } from '@/theme';
 import { formatCompactYuan } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
@@ -24,6 +26,7 @@ type Props = {
  */
 export function WeekdayBars({ data, height }: Props) {
   const theme = useTheme();
+  const drawAnimation = useChartDrawAnimation();
   const { width: windowWidth } = useWindowDimensions();
   if (data.length === 0 || data.every((item) => item.value === 0)) {
     return <ChartEmpty />;
@@ -42,22 +45,26 @@ export function WeekdayBars({ data, height }: Props) {
   const barWidth = Math.max(8, Math.floor(chartWidth / data.length) - 14);
 
   return (
-    <View>
-      <BarChart
-        data={bars}
-        height={height}
-        barWidth={barWidth}
-        barBorderRadius={3}
-        noOfSections={4}
-        initialSpacing={8}
-        yAxisTextStyle={axisStyle}
-        yAxisColor="transparent"
-        xAxisColor={theme.colors.border}
-        rulesColor={theme.colors.border}
-        rulesType="dashed"
-        yAxisLabelWidth={52}
-        formatYLabel={(v) => formatCompactYuan(Number(v))}
-      />
-    </View>
+    <ChartStage variant="rise">
+      <View>
+        <BarChart
+          data={bars}
+          height={height}
+          barWidth={barWidth}
+          barBorderRadius={3}
+          noOfSections={4}
+          initialSpacing={8}
+          yAxisTextStyle={axisStyle}
+          yAxisColor="transparent"
+          xAxisColor={theme.colors.border}
+          rulesColor={theme.colors.border}
+          rulesType="dashed"
+          yAxisLabelWidth={52}
+          isAnimated={drawAnimation.isAnimated}
+          animationDuration={drawAnimation.animationDuration}
+          formatYLabel={(v) => formatCompactYuan(Number(v))}
+        />
+      </View>
+    </ChartStage>
   );
 }

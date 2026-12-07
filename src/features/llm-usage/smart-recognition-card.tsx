@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { ChartStage } from "@/components/motion/chart-stage";
 import { zh } from "@/i18n/zh";
 import { useTheme } from "@/theme";
 import { useSmartRecognitionSummary } from "./hooks";
@@ -52,44 +53,46 @@ export function SmartRecognitionCard() {
   ];
   const tokens = (total?.promptTokens ?? 0) + (total?.completionTokens ?? 0);
   return (
-    <View>
-      <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>
-        {zh.profile.smartTitle}
-      </Text>
-      <View style={[styles.card, { backgroundColor: colors.card }]}>
-        <View style={styles.cells}>
-          {cells.map((cell, index) => (
-            <View
-              key={cell.label}
-              style={[
-                styles.cell,
-                index > 0 && {
-                  borderLeftWidth: StyleSheet.hairlineWidth,
-                  borderLeftColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>
-                {cell.label}
-              </Text>
-              <Text
-                style={[styles.cellValue, { color: colors.text }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.6}
-              >
-                {cell.value}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={[styles.footnote, { color: colors.textSecondary }]}>
-          {hasUsage
-            ? `${zh.profile.smartCalls} ${groupDigits(total?.calls ?? 0)} · ${zh.profile.smartTokens} ${groupDigits(tokens)}`
-            : zh.profile.smartEmpty}
+    <ChartStage variant="rise">
+      <View>
+        <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>
+          {zh.profile.smartTitle}
         </Text>
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <View style={styles.cells}>
+            {cells.map((cell, index) => (
+              <View
+                key={cell.label}
+                style={[
+                  styles.cell,
+                  index > 0 && {
+                    borderLeftWidth: StyleSheet.hairlineWidth,
+                    borderLeftColor: colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.cellLabel, { color: colors.textSecondary }]}>
+                  {cell.label}
+                </Text>
+                <Text
+                  style={[styles.cellValue, { color: colors.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {cell.value}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.footnote, { color: colors.textSecondary }]}>
+            {hasUsage
+              ? `${zh.profile.smartCalls} ${groupDigits(total?.calls ?? 0)} · ${zh.profile.smartTokens} ${groupDigits(tokens)}`
+              : zh.profile.smartEmpty}
+          </Text>
+        </View>
       </View>
-    </View>
+    </ChartStage>
   );
 }
 

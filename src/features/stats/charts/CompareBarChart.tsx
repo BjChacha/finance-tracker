@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { useChartDrawAnimation } from '@/components/motion/use-chart-draw-animation';
 import { useTheme } from '@/theme';
 import { formatCompactYuan } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
@@ -45,6 +47,7 @@ function withAlpha(hex: string, alpha: number): string {
  */
 export function CompareBarChart({ data, incomeLabel, expenseLabel, height, dimLast }: Props) {
   const theme = useTheme();
+  const drawAnimation = useChartDrawAnimation();
   // 跟随窗口/分屏/旋转变化，避免模块级缓存尺寸失效
   const { width: windowWidth } = useWindowDimensions();
   const hasData = data.some((d) => d.income !== 0 || d.expense !== 0);
@@ -76,33 +79,37 @@ export function CompareBarChart({ data, incomeLabel, expenseLabel, height, dimLa
   const barWidth = Math.max(6, Math.floor(chartWidth / data.length / 2) - 10);
 
   return (
-    <View>
-      <View style={styles.legend}>
-        <View style={[styles.dot, { backgroundColor: theme.colors.income }]} />
-        <Text style={[styles.legendText, { color: theme.colors.textSecondary }]}>
-          {incomeLabel}
-        </Text>
-        <View style={[styles.dot, { backgroundColor: expenseBarColor }]} />
-        <Text style={[styles.legendText, { color: theme.colors.textSecondary }]}>
-          {expenseLabel}
-        </Text>
+    <ChartStage variant="rise">
+      <View>
+        <View style={styles.legend}>
+          <View style={[styles.dot, { backgroundColor: theme.colors.income }]} />
+          <Text style={[styles.legendText, { color: theme.colors.textSecondary }]}>
+            {incomeLabel}
+          </Text>
+          <View style={[styles.dot, { backgroundColor: expenseBarColor }]} />
+          <Text style={[styles.legendText, { color: theme.colors.textSecondary }]}>
+            {expenseLabel}
+          </Text>
+        </View>
+        <BarChart
+          data={bars}
+          height={height}
+          barWidth={barWidth}
+          barBorderRadius={3}
+          noOfSections={4}
+          initialSpacing={8}
+          yAxisTextStyle={axisStyle}
+          yAxisColor="transparent"
+          xAxisColor={theme.colors.border}
+          rulesColor={theme.colors.border}
+          rulesType="dashed"
+          yAxisLabelWidth={52}
+          isAnimated={drawAnimation.isAnimated}
+          animationDuration={drawAnimation.animationDuration}
+          formatYLabel={(v) => formatCompactYuan(Number(v))}
+        />
       </View>
-      <BarChart
-        data={bars}
-        height={height}
-        barWidth={barWidth}
-        barBorderRadius={3}
-        noOfSections={4}
-        initialSpacing={8}
-        yAxisTextStyle={axisStyle}
-        yAxisColor="transparent"
-        xAxisColor={theme.colors.border}
-        rulesColor={theme.colors.border}
-        rulesType="dashed"
-        yAxisLabelWidth={52}
-        formatYLabel={(v) => formatCompactYuan(Number(v))}
-      />
-    </View>
+    </ChartStage>
   );
 }
 

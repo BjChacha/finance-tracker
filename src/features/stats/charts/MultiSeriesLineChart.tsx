@@ -1,7 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
-import { useTheme } from '@/theme';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { ScalePressable } from '@/components/motion/scale-pressable';
+import { motion, useTheme } from '@/theme';
 import { formatCentsWithSymbol, formatCompactYuan } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
 import { lineAxis } from './line-axis';
@@ -26,6 +36,91 @@ type Props = {
 
 const MARGIN = { top: 12, right: 12, bottom: 26, left: 52 };
 const MAX_X_LABELS = 6;
+/** 每条序列的错峰间隔（毫秒）与绘制时长 */
+const SERIES_STAGGER_MS = 70;
+const SERIES_DRAW_MS = motion.base * 3;
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/**
+ * 单条序列：折线错峰淡入，数据点随后依次弹入。
+ * hook 必须落在子组件里，才能在 map 中逐条调用。
+ */
+function SeriesLine({
+  d,
+  color,
+  delayMs,
+}: {
+  d: string;
+  color: string;
+  delayMs: number;
+}) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = 0;
+    progress.value = withDelay(
+      delayMs,
+      withTiming(1, {
+        duration: SERIES_DRAW_MS,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [delayMs, progress]);
+
+  const pathProps = useAnimatedProps(() => ({
+    opacity: progress.value,
+  }));
+
+  return (
+    <AnimatedPath
+      d={d}
+      stroke={color}
+      strokeWidth={2}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      fill="none"
+      animatedProps={pathProps}
+    />
+  );
+}
+
+function SeriesDot({
+  cx,
+  cy,
+  r,
+  fill,
+  delayMs,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  fill: string;
+  delayMs: number;
+}) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = 0;
+    progress.value = withDelay(
+      delayMs,
+      withTiming(1, {
+        duration: motion.fast,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [delayMs, progress]);
+
+  const dotProps = useAnimatedProps(() => ({
+    r: r * progress.value,
+    opacity: progress.value,
+  }));
+
+  return <AnimatedCircle cx={cx} cy={cy} fill={fill} animatedProps={dotProps} />;
+}
 
 /**
  * 任意条数序列的折线图（自绘）。
@@ -103,7 +198,8 @@ export function MultiSeriesLineChart({
   };
 
   return (
-    <View onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}>
+    <ChartStage variant="rise">
+      <View onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}>
       <View
         accessible
         accessibilityLabel={`分类趋势，共 ${visible.length} 条序列，${points.length} 个周期`}
@@ -158,38 +254,38 @@ export function MultiSeriesLineChart({
           )}
 
           {/* 每个序列 */}
-          {visible.map((item) => {
+          {visible.map((item, visibleIndex) => {
             const seriesIndex = series.indexOf(item);
             const pts: Pt[] = points.map((point, at) => ({
               x: MARGIN.left + xFor(at),
               y: MARGIN.top + yFor((point.values[seriesIndex] ?? 0) / 100),
             }));
             return (
-              <Path
+              <SeriesLine
                 key={`line-${item.id}`}
                 d={pts.length >= 2 ? monotonePath(pts) : ''}
-                stroke={item.color}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                fill="none"
+                color={item.color}
+                delayMs={visibleIndex * SERIES_STAGGER_MS}
               />
             );
           })}
 
           {/* 数据点：周期少时逐点画，多了只画选中点 */}
-          {visible.map((item) => {
+          {visible.map((item, visibleIndex) => {
             const seriesIndex = series.indexOf(item);
             const showAll = points.length <= 12;
             return points.map((point, at) => {
               if (!showAll && at !== index) return null;
               return (
-                <Circle
+                <SeriesDot
                   key={`dot-${item.id}-${at}`}
                   cx={MARGIN.left + xFor(at)}
                   cy={MARGIN.top + yFor((point.values[seriesIndex] ?? 0) / 100)}
                   r={at === index ? 3.5 : 2.5}
                   fill={item.color}
+                  delayMs={
+                    visibleIndex * SERIES_STAGGER_MS + SERIES_DRAW_MS * 0.6 + at * 25
+                  }
                 />
               );
             });
@@ -251,7 +347,7 @@ export function MultiSeriesLineChart({
         {series.map((item) => {
           const hidden = hiddenIds.includes(item.id);
           return (
-            <Pressable
+            <ScalePressable
               key={`legend-${item.id}`}
               accessibilityRole="button"
               accessibilityState={{ selected: !hidden }}
@@ -276,10 +372,11 @@ export function MultiSeriesLineChart({
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                 {item.name}
               </Text>
-            </Pressable>
+            </ScalePressable>
           );
         })}
       </View>
-    </View>
+      </View>
+    </ChartStage>
   );
 }

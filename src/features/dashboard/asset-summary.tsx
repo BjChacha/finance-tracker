@@ -1,6 +1,8 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { Icon } from '@/components/Icon';
+import { ChartStage } from '@/components/motion/chart-stage';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useAssetHistory } from '@/features/stats/hooks';
 import type { TrendGranularity } from '@/features/stats/transform';
 import { sparklineGeometry } from '@/features/stats/charts/sparkline-geometry';
@@ -41,17 +43,18 @@ export function AssetSummary({
     >
       <QueryNotice queries={[query]} />
       {data && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.assetDetails}
-          onPress={onPress}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            minHeight: 64,
-          }}
-        >
+        <ChartStage variant="fade">
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.assetDetails}
+            onPress={onPress}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              minHeight: 64,
+            }}
+          >
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
               {copy.assetSummary}
@@ -111,7 +114,8 @@ export function AssetSummary({
             </View>
           )}
           <Icon name="chevron-right" size={16} color={colors.textSecondary} />
-        </Pressable>
+          </ScalePressable>
+        </ChartStage>
       )}
     </View>
   );

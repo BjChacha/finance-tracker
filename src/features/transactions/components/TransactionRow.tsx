@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { IconBubble } from '@/components/IconBubble';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useResidentEditor } from '@/components/navigation/resident-editor-sheet-host';
 import { zh } from '@/i18n/zh';
 import { dayjs, formatTime, todayKey, yesterdayKey } from '@/lib/date';
@@ -59,8 +60,9 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
   const sign = feeOnly || tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : '';
 
   return (
-    <Pressable
+    <ScalePressable
       style={[styles.row, showDivider && styles.rowBorder, style]}
+      pressedScale={0.985}
       onPressIn={() => prefetchTransaction(tx)}
       onPress={() => openTransaction(tx.id)}
     >
@@ -95,7 +97,7 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
       {showBaseAmount && tx.currency !== 'CNY' && (!isTransfer || feeOnly) &&
         <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{formatCentsWithSymbol(baseAmount)}</Text>}
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  ZoomIn,
+  ZoomOut,
+} from 'react-native-reanimated';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { motion, useTheme } from '@/theme';
 import {
@@ -46,8 +53,9 @@ export function DialogHost() {
                 if (dialog.cancelable) dismissDialog(null);
               }}
             />
-            <View
+            <Animated.View
               accessibilityViewIsModal
+              entering={ZoomIn.duration(motion.base).reduceMotion(ReduceMotion.System)}
               style={[styles.card, { backgroundColor: colors.card }]}
             >
               <View style={styles.body}>
@@ -71,12 +79,13 @@ export function DialogHost() {
                 ]}
               >
                 {dialog.buttons.map((button, index) => (
-                  <Pressable
+                  <ScalePressable
                     key={`${button.text}-${index}`}
                     accessibilityRole="button"
                     accessibilityLabel={button.text}
                     onPress={() => dismissDialog(index)}
-                    style={({ pressed }) => [
+                    pressedScale={0.97}
+                    style={[
                       styles.button,
                       stacked ? styles.buttonStacked : styles.buttonRow,
                       index > 0 &&
@@ -86,7 +95,6 @@ export function DialogHost() {
                               borderLeftWidth: StyleSheet.hairlineWidth,
                               borderLeftColor: colors.border,
                             }),
-                      pressed && { backgroundColor: colors.background },
                     ]}
                   >
                     <Text
@@ -97,10 +105,10 @@ export function DialogHost() {
                     >
                       {button.text}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 ))}
               </View>
-            </View>
+            </Animated.View>
           </View>
         )}
       </Modal>
@@ -108,8 +116,8 @@ export function DialogHost() {
         <Animated.View
           key={toast.id}
           pointerEvents="none"
-          entering={FadeIn.duration(motion.fast)}
-          exiting={FadeOut.duration(motion.exit)}
+          entering={ZoomIn.duration(motion.base).reduceMotion(ReduceMotion.System)}
+          exiting={ZoomOut.duration(motion.exit).reduceMotion(ReduceMotion.System)}
           style={[styles.toastLayer, { bottom: insets.bottom + 96 }]}
         >
           <View style={[styles.toast, { backgroundColor: colors.text }]}>

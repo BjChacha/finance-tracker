@@ -1,6 +1,9 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/Icon";
+import { GeometricLoader } from "@/components/motion/geometric-loader";
+import { ScalePressable } from "@/components/motion/scale-pressable";
+import { StaggerItem } from "@/components/motion/stagger-item";
 import { Card, dashboardStyles } from "@/features/dashboard/components";
 import { dayjs, formatPeriodTitle } from "@/lib/date";
 import { useTheme } from "@/theme";
@@ -34,7 +37,7 @@ export function ReportList({
 	if (list.isPending) {
 		return (
 			<View style={{ paddingVertical: 48, alignItems: "center" }}>
-				<ActivityIndicator color={colors.primary} />
+				<GeometricLoader variant="paper-fold" size={34} />
 			</View>
 		);
 	}
@@ -51,25 +54,26 @@ export function ReportList({
 					</Text>
 				</Card>
 			) : (
-				groups.map((group) => (
-					<View key={group.year} style={{ gap: 8 }}>
+				groups.map((group, groupIndex) => (
+					<StaggerItem key={group.year} index={groupIndex} stagger={60} maxDelay={240}>
+					<View style={{ gap: 8 }}>
 						<Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600", paddingHorizontal: 4 }}>
 							{group.year}
 						</Text>
 						<View style={[styles.card, { backgroundColor: colors.card }]}>
 							{group.reports.map((report, index) => (
-								<Pressable
+								<ScalePressable
 									key={`${report.period}-${report.periodKey}`}
 									accessibilityRole="button"
 									accessibilityLabel={formatPeriodTitle(report.period, report.periodKey)}
 									onPress={() => onOpen(report)}
-									style={({ pressed }) => [
+									pressedScale={0.985}
+									style={[
 										styles.row,
 										index > 0 && {
 											borderTopWidth: 0.5,
 											borderTopColor: colors.border,
 										},
-										pressed && { opacity: 0.65 },
 									]}
 								>
 									<View style={{ flex: 1, gap: 3 }}>
@@ -95,25 +99,26 @@ export function ReportList({
 										</Text>
 									</View>
 									<Icon name="chevron-right" size={18} color={colors.textSecondary} />
-								</Pressable>
+								</ScalePressable>
 							))}
 						</View>
 					</View>
+					</StaggerItem>
 				))
 			)}
 		</View>
 	);
 }
 
-const styles = {
-	card: { borderRadius: 12, overflow: "hidden" as const },
+const styles = StyleSheet.create({
+	card: { borderRadius: 12, overflow: "hidden" },
 	row: {
-		flexDirection: "row" as const,
-		alignItems: "center" as const,
+		flexDirection: "row",
+		alignItems: "center",
 		gap: 10,
 		paddingHorizontal: 14,
 		paddingVertical: 12,
 	},
-	titleRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
+	titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
 	moodChip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-};
+});

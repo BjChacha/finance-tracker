@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { Card, QueryNotice } from '@/features/dashboard/components';
 import { useTheme } from '@/theme';
 import { SankeyChart } from '../charts/SankeyChart';
@@ -26,7 +27,7 @@ export function SpendingFlowCard({
     <Card title="资金流向">
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {(['expense', 'income'] as const).map((value) => (
-          <Pressable
+          <ScalePressable
             key={value}
             accessibilityRole="button"
             accessibilityState={{ selected: type === value }}
@@ -47,7 +48,7 @@ export function SpendingFlowCard({
             >
               {value === 'expense' ? '支出' : '收入'}
             </Text>
-          </Pressable>
+          </ScalePressable>
         ))}
       </View>
       <QueryNotice queries={[query]} />
