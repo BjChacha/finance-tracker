@@ -75,6 +75,8 @@ describe('formatCentsWithSymbol', () => {
     expect(formatCentsWithSymbol(1999, 'JPY')).toBe('￥19.99');
     expect(formatCentsWithSymbol(1999, 'XYZ')).toBe('¥19.99');
     expect(formatCentsWithSymbol(-1999, 'USD')).toBe('-$19.99');
+    expect(formatCentsWithSymbol(1999, 'PEN')).toBe('S/19.99');
+    expect(formatCentsWithSymbol(-1999, 'PEN')).toBe('-S/19.99');
   });
 });
 

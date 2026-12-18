@@ -644,6 +644,7 @@ export const zh = {
 		SGD: "新加坡元",
 		AUD: "澳元",
 		CAD: "加元",
+		PEN: "秘鲁索尔",
 	} as Record<string, string>,
 	db: { migrating: "正在初始化数据库…", migrateError: "数据库初始化失败" },
 	shortcut: { addTransaction: "记一笔" },

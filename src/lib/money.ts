@@ -16,6 +16,7 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
   SGD: 'S$',
   AUD: 'A$',
   CAD: 'C$',
+  PEN: 'S/',
 };
 
 /** 取币种符号，未知/未传 → ¥ */

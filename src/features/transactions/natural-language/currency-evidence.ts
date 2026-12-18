@@ -9,8 +9,14 @@
  * 返回值语义：null = 没有外币证据，或多种外币并存无法裁决（交给模型判断）；
  * 非 null = 全句唯一的外币代码（CNY 永远走默认，不需要证据）。
  */
-/** 每个币种的可识别标记；顺序即提示词里的展示顺序 */
-const MARKER_TABLE: readonly { code: string; markers: readonly string[] }[] = [
+/** 每个币种的可识别标记；顺序即提示词里的展示顺序。
+ *  uppercaseOnly：与常用英文单词同形的代码（PEN / pen），字母代码只有全大写才算证据。 */
+type MarkerRow = {
+  code: string;
+  markers: readonly string[];
+  uppercaseOnly?: boolean;
+};
+const MARKER_TABLE: readonly MarkerRow[] = [
   {
     code: 'USD',
     markers: ['美元', '美刀', '美金', '美圆', 'US$', '＄', '$', '刀', 'USD'],
@@ -27,6 +33,12 @@ const MARKER_TABLE: readonly { code: string; markers: readonly string[] }[] = [
   },
   { code: 'AUD', markers: ['澳元', '澳币', 'A$', 'AUD'] },
   { code: 'CAD', markers: ['加元', '加币', 'C$', 'CAD'] },
+  {
+    code: 'PEN',
+    // S/. 是秘鲁本地的常见写法，S／ 是中文输入法打出的全角斜杠
+    markers: ['秘鲁索尔', '秘鲁新索尔', '索尔', 'S/', 'S/.', 'S／', 'PEN'],
+    uppercaseOnly: true,
+  },
 ];
 
 const FOREIGN_CODES = MARKER_TABLE.map((row) => row.code);
@@ -58,8 +70,9 @@ for (const { code, markers } of MARKER_TABLE) {
     if (!MARKER_TO_CODE.has(key)) MARKER_TO_CODE.set(key, code);
   }
 }
-/** 只有符号/拉丁代码允许出现在数字前：中文词在数字前多是名词（两把刀30元） */
-const PREFIX_ONLY = /^[A-Za-z$€£₩＄]+$/;
+/** 只有符号/拉丁代码允许出现在数字前：中文词在数字前多是名词（两把刀30元）。
+ *  「S/」「S/.」是符号，含斜杠和点，一并放行 */
+const PREFIX_ONLY = /^[A-Za-z.$€£₩＄/／]+$/;
 
 function alternation(keys: readonly string[]): string {
   return [...keys]
@@ -72,21 +85,44 @@ const BEFORE_ALTERNATION = alternation(
   [...MARKER_TO_CODE.keys()].filter((marker) => PREFIX_ONLY.test(marker)),
 );
 
-// 数字在前（2.99刀、100 美元）与符号在前（$2.99、HK$300）两种相邻方向
+// 数字在前（2.99刀、100 美元）与符号在前（$2.99、HK$300）两种相邻方向。
+// 标记的外侧不能紧贴 ASCII 字母（数字）——否则 PS/2、IPS/144Hz、AutoCAD 2025 里的片段会被当成证据；
+// 符号在前时数字后也不能紧贴字母（SAP S/4HANA）。
 const MARKER_AFTER_NUMBER = new RegExp(
-  `${NUM}\\s*(${AFTER_ALTERNATION})`,
+  `${NUM}\\s*(${AFTER_ALTERNATION})(?![A-Za-z])`,
   'giu',
 );
 const MARKER_BEFORE_NUMBER = new RegExp(
-  `(${BEFORE_ALTERNATION})\\s*${NUM}`,
+  `(?:^|[^A-Za-z0-9])(${BEFORE_ALTERNATION})\\s*${NUM}(?![A-Za-z])`,
   'giu',
 );
+
+/** 必须全大写才算证据的代码 */
+const UPPERCASE_ONLY_CODES = new Set(
+  MARKER_TABLE.filter((row) => row.uppercaseOnly).map((row) => row.code),
+);
+
+/** 命中的标记 → 币种代码；不够格的标记返回 null。 */
+function codeOf(marker: string): string | null {
+  const code = MARKER_TO_CODE.get(marker.toLowerCase());
+  if (!code) return null;
+  // 字母代码在 uppercaseOnly 的币种上必须全大写：
+  // 「Surface Pen 2」里的 Pen 不是秘鲁索尔，交给模型判断
+  if (
+    /^[A-Za-z]+$/.test(marker) &&
+    UPPERCASE_ONLY_CODES.has(code) &&
+    marker !== marker.toUpperCase()
+  ) {
+    return null;
+  }
+  return code;
+}
 
 export function naturalLanguageCurrencyEvidence(text: string): string | null {
   const found = new Set<string>();
   for (const pattern of [MARKER_AFTER_NUMBER, MARKER_BEFORE_NUMBER]) {
     for (const match of text.matchAll(pattern)) {
-      const code = MARKER_TO_CODE.get(match[1]!.toLowerCase());
+      const code = codeOf(match[1]!);
       if (code) found.add(code);
     }
   }

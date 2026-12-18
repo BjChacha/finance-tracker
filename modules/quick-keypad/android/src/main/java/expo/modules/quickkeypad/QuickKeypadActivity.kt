@@ -715,9 +715,10 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
         private val CURRENCY_SYMBOLS = mapOf(
             "CNY" to "¥", "USD" to "$", "EUR" to "€", "GBP" to "£", "JPY" to "￥",
             "HKD" to "HK$", "TWD" to "NT$", "KRW" to "₩", "SGD" to "S$", "AUD" to "A$", "CAD" to "C$",
+            "PEN" to "S/",
         )
         private val CURRENCY_CODES = listOf(
-            "CNY", "USD", "EUR", "GBP", "JPY", "HKD", "TWD", "KRW", "SGD", "AUD", "CAD",
+            "CNY", "USD", "EUR", "GBP", "JPY", "HKD", "TWD", "KRW", "SGD", "AUD", "CAD", "PEN",
         )
     }
 }
