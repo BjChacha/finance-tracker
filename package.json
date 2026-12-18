@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "^9.1.0",
