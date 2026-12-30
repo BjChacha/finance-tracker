@@ -8,7 +8,7 @@ jest.mock('expo-file-system/legacy', () => ({
   StorageAccessFramework: { readDirectoryAsync: jest.fn() },
 }));
 
-const content = JSON.stringify({ format: 'finance-tracker-backup', schemaVersion: 13,
+const content = JSON.stringify({ format: 'finance-tracker-backup', schemaVersion: 14,
   appVersion: '1', exportedAt: '2026-10-14', data: {
     accounts: [], categories: [], projects: [], transactions: [], budgets: [], recurringRules: [],
     importBatches: [], importMappings: [], settings: [],

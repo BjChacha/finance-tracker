@@ -610,3 +610,56 @@ describe('backupUpgraders[12]（v12 → v13 支付捕获账户映射）', () => 
     expect(Array.isArray(chained.data.captureAccountMappings)).toBe(true);
   });
 });
+
+describe('backupUpgraders[13]（v13 → v14 项目状态/起止日期/预算）', () => {
+  const upgrade = (p: RawBackupPayload) => backupUpgraders[13]!(p);
+
+  it('projects 每行补默认值并升到 v14；已有字段保留原值', () => {
+    const out = upgrade({
+      ...payloadAt(13),
+      data: {
+        projects: [
+          { id: 'p1', name: '日本旅行' },
+          {
+            id: 'p2',
+            name: '装修',
+            status: 'completed',
+            startDateKey: '2026-03-01',
+            endDateKey: '2026-05-01',
+            budgetCents: 500000,
+          },
+        ],
+      },
+    }) as RawBackupPayload & { data: { projects: Array<Record<string, unknown>> } };
+    expect(out.schemaVersion).toBe(14);
+    expect(out.data.projects[0]).toEqual({
+      id: 'p1',
+      name: '日本旅行',
+      status: 'active',
+      startDateKey: null,
+      endDateKey: null,
+      budgetCents: null,
+    });
+    expect(out.data.projects[1]).toMatchObject({
+      status: 'completed',
+      startDateKey: '2026-03-01',
+      endDateKey: '2026-05-01',
+      budgetCents: 500000,
+    });
+  });
+
+  it('缺 data / 空 projects 时不抛错，且完整链 v1 → v14 生效', () => {
+    const out = upgrade({ ...payloadAt(13), data: {} }) as RawBackupPayload & {
+      data: { projects: unknown[] };
+    };
+    expect(out.data.projects).toEqual([]);
+
+    const chained = runUpgradeChain(
+      { ...payloadAt(1), data: { accounts: [], categories: [], transactions: [{ id: 't1' }] } },
+      1,
+      14,
+    ) as RawBackupPayload & { data: Record<string, unknown> };
+    expect(chained.schemaVersion).toBe(14);
+    expect(Array.isArray(chained.data.projects)).toBe(true);
+  });
+});

@@ -53,6 +53,7 @@ import type { TransactionType } from "@/db/schema";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree, type CategoryNode } from "@/features/categories";
 import { useProjects } from "@/features/projects";
+import { predictActiveProject } from "@/features/projects/auto-tag";
 import { resolveExchangeRate, useRates } from "@/features/currency";
 import {
 	orderByScore,
@@ -332,6 +333,12 @@ function TransactionFormComponent(
 			? initialDraft.projectId
 			: (initialValues?.projectId ?? null),
 	);
+	const [projectTouched, setProjectTouched] = useState(
+		initialDraft
+			? initialDraft.projectId != null
+			: initialValues?.projectId != null,
+	);
+	const autoProjectIdRef = useRef<string | null>(null);
 	const [dateText, setDateText] = useState(() => {
 		if (initialDraft) return initialDraft.dateText;
 		if (initialValues?.dateMs != null)
@@ -511,6 +518,10 @@ function TransactionFormComponent(
 		setProjectId(
 			draft ? draft.projectId : (initialValues?.projectId ?? null),
 		);
+		setProjectTouched(
+			draft ? draft.projectId != null : initialValues?.projectId != null,
+		);
+		autoProjectIdRef.current = null;
 		setDateText(
 			draft ? draft.dateText : dayjs(nextDate).format("YYYY-MM-DD"),
 		);
@@ -655,6 +666,24 @@ function TransactionFormComponent(
 	const projects = projectsQuery.data ?? [];
 	const categoryTree = categoryQuery.data ?? [];
 	const ratesCache = ratesQuery.data;
+	// 创建模式下按活跃项目做确定性预选（日期落在项目周期 / 备注含项目名）；
+	// 用户手动点选过项目（含「无」）后不再自动覆盖。
+	useEffect(() => {
+		if (mode !== "create" || projectTouched) return;
+		const predicted = predictActiveProject(projects, {
+			dateKey: dateText,
+			currency,
+			note,
+		});
+		const nextId = predicted?.id ?? null;
+		if (nextId === projectId) {
+			autoProjectIdRef.current = nextId;
+			return;
+		}
+		if (projectId !== null && projectId !== autoProjectIdRef.current) return;
+		autoProjectIdRef.current = nextId;
+		setProjectId(nextId);
+	}, [mode, projectTouched, projects, dateText, currency, note, projectId]);
 	const [formLaidOut, setFormLaidOut] = useState(false);
 	const interactiveReported = useRef(false);
 	const formInteractive = isQuickAddFormInteractive({
@@ -1977,7 +2006,11 @@ function TransactionFormComponent(
 													borderColor: colors.primary,
 												},
 											]}
-											onPress={() => setProjectId(null)}
+											onPress={() => {
+												setProjectTouched(true);
+												autoProjectIdRef.current = null;
+												setProjectId(null);
+											}}
 										>
 											<Text
 												style={{
@@ -2003,7 +2036,11 @@ function TransactionFormComponent(
 															borderColor: colors.primary,
 														},
 													]}
-													onPress={() => setProjectId(p.id)}
+													onPress={() => {
+														setProjectTouched(true);
+														autoProjectIdRef.current = null;
+														setProjectId(p.id);
+													}}
 												>
 													<View
 														style={{

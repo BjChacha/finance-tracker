@@ -52,3 +52,17 @@ it('没有标签的条目什么也不多显示', () => {
 
   expect(screen.queryByText(SMART_TAG)).toBeNull();
 });
+
+it('交易属于项目时标题旁显示项目胶囊，项目详情内可隐藏', () => {
+  const projectTx = tx({
+    projectId: 'p-trip',
+    projectName: '日本旅行',
+    projectIcon: 'plane',
+    projectColor: '#F97316',
+  });
+  const { rerender } = render(<TransactionRow tx={projectTx} />);
+  expect(screen.getByText('日本旅行')).toBeTruthy();
+
+  rerender(<TransactionRow tx={projectTx} hideProjectChip />);
+  expect(screen.queryByText('日本旅行')).toBeNull();
+});

@@ -8,7 +8,7 @@ import { zh } from '@/i18n/zh';
 import { dayjs, formatTime, todayKey, yesterdayKey } from '@/lib/date';
 import { resolveIconKey } from '@/lib/iconResolvers';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme, type AppTheme } from '@/theme';
+import { useTheme, withAlpha, type AppTheme } from '@/theme';
 import { usePrefetchTransaction } from '../hooks';
 import type { TxListItem } from '../repository';
 import { dashboardText as copy } from '@/features/dashboard/labels';
@@ -21,6 +21,8 @@ type Props = {
   style?: ViewStyle;
   expenseContribution?: boolean;
   showBaseAmount?: boolean;
+  /** 在项目详情页内隐藏项目胶囊（列表本身已限定在该项目内） */
+  hideProjectChip?: boolean;
 };
 
 /**
@@ -28,7 +30,7 @@ type Props = {
  * 「最近交易」与「全部交易」共用，保证两处元素与点击交互完全一致；
  * 点击通过 resident editor 打开交易详情。
  */
-export function TransactionRow({ tx, showDivider = true, style, expenseContribution, showBaseAmount }: Props) {
+export function TransactionRow({ tx, showDivider = true, style, expenseContribution, showBaseAmount, hideProjectChip = false }: Props) {
   const theme = useTheme();
   const { colors } = theme;
   const { openTransaction } = useResidentEditor();
@@ -58,6 +60,7 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
     ? [timeLabel, categoryLabel, tx.note].filter(Boolean).join(' · ')
     : `${timeLabel} · ${tx.accountName ?? ''}${tx.note ? ` · ${tx.note}` : ''}`;
   const sign = feeOnly || tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : '';
+  const projectColor = tx.projectColor ?? colors.primary;
 
   return (
     <ScalePressable
@@ -83,6 +86,14 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
             {title}
           </Text>
           <TagChips tags={tx.tags} />
+          {!hideProjectChip && tx.projectName ? (
+            <View style={[styles.projectChip, { backgroundColor: withAlpha(projectColor, 0.14) }]}>
+              <Icon name={resolveIconKey(tx.projectIcon, 'category')} size={10} color={projectColor} />
+              <Text numberOfLines={1} style={[styles.projectChipText, { color: projectColor }]}>
+                {tx.projectName}
+              </Text>
+            </View>
+          ) : null}
         </View>
         <Text style={styles.sub} numberOfLines={1}>
           {sub}
@@ -113,5 +124,16 @@ function makeStyles({ colors }: AppTheme) {
     title: { color: colors.text, fontSize: 15, fontWeight: '500', flexShrink: 1 },
     sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
     amount: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    projectChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 7,
+      flexShrink: 1,
+      maxWidth: 110,
+    },
+    projectChipText: { fontSize: 10, fontWeight: '600' },
   });
 }

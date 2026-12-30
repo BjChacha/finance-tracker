@@ -44,6 +44,13 @@ const projectRowSchema = z.object({
   color: z.string(),
   sortOrder: z.number(),
   archived: z.int(),
+  /** 项目状态（v14 起存在；v13 及以前由升级链补 'active'） */
+  status: z.enum(['active', 'completed']),
+  /** 项目起止日期（v14 起存在；可空） */
+  startDateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  endDateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  /** 项目预算（分，本位币 CNY；v14 起存在；可空） */
+  budgetCents: z.int().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

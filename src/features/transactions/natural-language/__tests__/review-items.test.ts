@@ -681,3 +681,40 @@ describe("buildReviewSave", () => {
     });
   });
 });
+
+describe("活跃项目确定性预选", () => {
+  const project = {
+    id: "p-yunnan",
+    name: "云南旅行",
+    status: "active" as const,
+    archived: 0,
+    startDateKey: "2026-07-01",
+    endDateKey: "2026-07-20",
+    dominantCurrency: "CNY",
+    latestDateKey: null,
+    maxDateKey: null,
+  };
+
+  it("日期落在项目周期内即预选 projectId，并在保存时透传", () => {
+    const [item] = build(
+      [parsed("午饭 30", { category: "food", account: "a", note: "午饭" })],
+      { activeProjects: [project] },
+    );
+    expect(item!.draft.projectId).toBe("p-yunnan");
+    const saved = buildReviewSave([item!], {});
+    expect(saved.ok).toBe(true);
+    if (saved.ok) expect(saved.inputs[0]!.projectId).toBe("p-yunnan");
+  });
+
+  it("备注包含项目名也会预选；无活跃项目时保持 null", () => {
+    const [byNote] = build(
+      [parsed("云南旅行 30", { category: "food", account: "a", note: "云南旅行酒店" })],
+      { activeProjects: [{ ...project, startDateKey: null, endDateKey: null }] },
+    );
+    expect(byNote!.draft.projectId).toBe("p-yunnan");
+    const [none] = build([
+      parsed("午饭 30", { category: "food", account: "a", note: "午饭" }),
+    ]);
+    expect(none!.draft.projectId).toBeNull();
+  });
+});

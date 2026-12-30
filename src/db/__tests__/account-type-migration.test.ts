@@ -6,13 +6,25 @@ type MigrationBundle = {
 const migrationBundle = require('../migrations/migrations').default as MigrationBundle;
 
 describe('migrations', () => {
-  it('registers the payment capture migration as the latest one', () => {
+  it('registers the projects upgrade migration as the latest one', () => {
     expect(migrationBundle.journal.entries.at(-1)).toMatchObject({
-      idx: 17,
-      tag: '0017_payment_capture',
+      idx: 18,
+      tag: '0018_projects_upgrade',
     });
-    expect(migrationBundle.migrations.m0017).toEqual(expect.any(String));
-    expect(migrationBundle.migrations.m0017.length).toBeGreaterThan(0);
+    expect(migrationBundle.migrations.m0018).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0018.length).toBeGreaterThan(0);
+  });
+
+  it('0018 adds project lifecycle fields and the derived project reports table', () => {
+    const sql = migrationBundle.migrations.m0018;
+    expect(sql).toContain("ALTER TABLE `projects` ADD `status` text DEFAULT 'active' NOT NULL");
+    expect(sql).toContain('ALTER TABLE `projects` ADD `start_date_key` text');
+    expect(sql).toContain('ALTER TABLE `projects` ADD `end_date_key` text');
+    expect(sql).toContain('ALTER TABLE `projects` ADD `budget_cents` integer');
+    expect(sql).toContain('CREATE TABLE `project_reports`');
+    expect(sql).toContain('FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`)');
+    expect(sql).toContain('ON DELETE cascade');
+    expect(sql).toContain('CREATE UNIQUE INDEX `uq_project_reports_project_id` ON `project_reports` (`project_id`)');
   });
 
   it('0017 creates capture_inbox and capture_account_mappings with cascade delete', () => {

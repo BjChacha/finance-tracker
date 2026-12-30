@@ -5,7 +5,7 @@ import { backupEnvelopeSchema, backupFileSchema } from '../schema';
 function validBackup() {
   return {
     format: 'finance-tracker-backup',
-    schemaVersion: 13,
+    schemaVersion: 14,
     appVersion: '1.0.0',
     exportedAt: '2026-07-08T10:00:00.000Z',
     data: {
@@ -39,7 +39,22 @@ function validBackup() {
           archived: 0,
         },
       ],
-      projects: [],
+      projects: [
+        {
+          id: 'proj-1',
+          name: '日本旅行',
+          icon: 'plane',
+          color: '#3B82F6',
+          sortOrder: 0,
+          archived: 0,
+          status: 'active',
+          startDateKey: '2026-07-01',
+          endDateKey: '2026-07-10',
+          budgetCents: 1_000_000,
+          createdAt: 1751900000000,
+          updatedAt: 1751900000000,
+        },
+      ],
       transactions: [
         {
           id: 'tx-1',
@@ -266,6 +281,34 @@ describe('backupFileSchema', () => {
       'captureAccountMappings matchKind 非法',
       (b: ReturnType<typeof validBackup>) => {
         b.data.captureAccountMappings[0]!.matchKind = 'phone' as never;
+        return b;
+      },
+    ],
+    [
+      '项目 status 非法',
+      (b: ReturnType<typeof validBackup>) => {
+        b.data.projects[0]!.status = 'archived' as never;
+        return b;
+      },
+    ],
+    [
+      '项目 startDateKey 格式非法',
+      (b: ReturnType<typeof validBackup>) => {
+        b.data.projects[0]!.startDateKey = '2026/07/01';
+        return b;
+      },
+    ],
+    [
+      '项目 endDateKey 格式非法',
+      (b: ReturnType<typeof validBackup>) => {
+        b.data.projects[0]!.endDateKey = '20260710';
+        return b;
+      },
+    ],
+    [
+      '项目 budgetCents 非整数',
+      (b: ReturnType<typeof validBackup>) => {
+        b.data.projects[0]!.budgetCents = 12.5;
         return b;
       },
     ],

@@ -135,6 +135,7 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         parseId,
         now: new Date(),
         rates: getRatesSync().rates,
+        activeProjects: snapshot.activeProjects ?? [],
       });
       if (items.length === 0) {
         setPhase({ kind: "clarify", text: trimmed });

@@ -1,5 +1,10 @@
 import type { CategorySource } from '@/db/schema';
 import { resolveExchangeRate } from '@/features/currency/exchange-rate';
+import {
+  predictActiveProject,
+  type AutoTagProject,
+  type ProjectAutoTagStats,
+} from '@/features/projects/auto-tag';
 import { matchTransaction, type MatchableRule } from '@/features/rules/model';
 import {
   recommendTransaction,
@@ -68,7 +73,11 @@ export type BuildReviewItemsInput = {
   parseId: string;
   now: Date;
   rates: Readonly<Record<string, number>>;
+  /** 活跃项目（用于一句话识别后的确定性项目预选；缺省不影响既有行为） */
+  activeProjects?: readonly ReviewActiveProject[];
 };
+
+export type ReviewActiveProject = AutoTagProject & ProjectAutoTagStats;
 
 /** 报告给表单/统计字段时使用的阻塞项映射。 */
 function issueFromValidationError(
@@ -98,7 +107,7 @@ function issueFromValidationError(
  * 并生成唯一幂等键。类型缺失的条目被丢弃，但下标仍按源数组计算。
  */
 export function buildReviewItems(input: BuildReviewItemsInput): ReviewItem[] {
-  const { items, context, baseline, rules, parseId, now, rates } = input;
+  const { items, context, baseline, rules, parseId, now, rates, activeProjects } = input;
   const today = dayjs(now).format('YYYY-MM-DD');
   const result: ReviewItem[] = [];
 
@@ -250,6 +259,19 @@ export function buildReviewItems(input: BuildReviewItemsInput): ReviewItem[] {
         draft.toAccountId = suggestion.toAccountId;
         recommended.toAccountId = suggestion.toAccountId;
       }
+    }
+
+    // 活跃项目确定性预选（零模型调用）：日期落在项目周期、外币主币种或备注含项目名。
+    if (activeProjects && activeProjects.length > 0) {
+      const projectStats = new Map<string, ProjectAutoTagStats>();
+      for (const project of activeProjects) projectStats.set(project.id, project);
+      const predicted = predictActiveProject(activeProjects, {
+        dateKey: draft.dateText,
+        currency: draft.currency,
+        note: draft.note,
+        projectStats,
+      });
+      if (predicted) draft.projectId = predicted.id;
     }
 
     result.push({

@@ -33,8 +33,8 @@ beforeEach(() => {
 
 it('finishes all restore writes before the synchronous driver commits', async () => {
   await restoreBackup('file://source.json');
-  // 13 张表删除（12 张备份表 + 派生表 insights）+ 1 行 settings 插入 + 事务边界
-  expect(events.slice(-16)).toEqual(['begin', ...Array(13).fill('delete'), 'insert', 'commit']);
+  // 14 张表删除（12 张备份表 + 派生表 insights / project_reports）+ 1 行 settings 插入 + 事务边界
+  expect(events.slice(-17)).toEqual(['begin', ...Array(14).fill('delete'), 'insert', 'commit']);
 });
 
 it('rolls back the whole restore when an insert fails', async () => {

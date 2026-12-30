@@ -39,7 +39,7 @@ export type RawBackupPayload = {
 
 export type BackupUpgrader = (payload: RawBackupPayload) => RawBackupPayload;
 
-/** 目前 schemaVersion=13（升级函数最高到 12 → 13） */
+/** 目前 schemaVersion=14（升级函数最高到 13 → 14） */
 export const backupUpgraders: Record<number, BackupUpgrader> = {
   // v1 → v2：引入多币种。transactions 增加 currency/exchange_rate/amount_base_cents/to_amount，
   // accounts 增加 rate_to_base。v1 备份全部为隐式 CNY（本位币），按此回填。
@@ -287,6 +287,25 @@ export const backupUpgraders: Record<number, BackupUpgrader> = {
         captureAccountMappings: Array.isArray(data.captureAccountMappings)
           ? data.captureAccountMappings
           : [],
+      },
+    };
+  },
+  // v13 → v14：项目增加状态/起止日期/预算字段（项目 AI 复盘表 project_reports 为派生数据，不进备份）。
+  13: (payload) => {
+    const data = (payload as { data?: Record<string, unknown> }).data ?? {};
+    const projectRows = Array.isArray(data.projects) ? data.projects : [];
+    return {
+      ...payload,
+      schemaVersion: 14,
+      data: {
+        ...data,
+        projects: projectRows.map((row) => ({
+          status: 'active',
+          startDateKey: null,
+          endDateKey: null,
+          budgetCents: null,
+          ...(row as Record<string, unknown>),
+        })),
       },
     };
   },

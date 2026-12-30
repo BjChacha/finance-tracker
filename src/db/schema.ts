@@ -6,6 +6,8 @@ export type { AccountType } from './account-types';
 /** 交易类型 */
 export type TransactionType = 'expense' | 'income' | 'transfer';
 export type CategoryType = TransactionType;
+/** 项目状态：进行中 / 已结项 */
+export type ProjectStatus = 'active' | 'completed';
 /** 分类归属来源：manual 手选 / rule 规则 / suggestion 统计建议 / nl 一句话识别 / import 导入 */
 export type CategorySource = 'manual' | 'rule' | 'suggestion' | 'nl' | 'import';
 /** 周期频率 */
@@ -54,6 +56,13 @@ export const projects = sqliteTable(
     color: text('color').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
     archived: integer('archived').notNull().default(0),
+    /** 进行中 / 已结项 */
+    status: text('status').$type<ProjectStatus>().notNull().default('active'),
+    /** 项目起止日期（'YYYY-MM-DD'，可空） */
+    startDateKey: text('start_date_key'),
+    endDateKey: text('end_date_key'),
+    /** 项目预算（分，本位币 CNY；可空） */
+    budgetCents: integer('budget_cents'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -201,8 +210,14 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
 });
 
-/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现，capture=自动捕获低置信度补全。花费按用途分开统计，不混算。 */
-export type LLMUsageSource = 'nl' | 'report' | 'asset' | 'capture';
+/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现，capture=自动捕获低置信度补全，project_cluster=项目智能归集，project_review=项目复盘。花费按用途分开统计，不混算。 */
+export type LLMUsageSource =
+  | 'nl'
+  | 'report'
+  | 'asset'
+  | 'capture'
+  | 'project_cluster'
+  | 'project_review';
 
 /** One remote inference call. Cost is snapshotted so later price changes never rewrite history. */
 export const llmUsage = sqliteTable(
@@ -254,6 +269,30 @@ export const reports = sqliteTable(
     generatedAt: integer('generated_at').notNull(),
   },
   (t) => [uniqueIndex('uq_reports_period_key').on(t.period, t.periodKey)],
+);
+
+/**
+ * 项目 AI 复盘存档（派生数据，不进备份）。
+ * 每个项目最多一份：重新生成时覆盖；`snapshot` 为脱敏聚合，`analysis` 为模型返回的结构化复盘。
+ */
+export const projectReports = sqliteTable(
+  'project_reports',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** JSON ProjectReviewSnapshot（脱敏聚合：无备注、无账户名、无精确日期） */
+    snapshot: text('snapshot').notNull(),
+    /** JSON ProjectReviewAnalysis */
+    analysis: text('analysis').notNull(),
+    analysisVersion: integer('analysis_version').notNull().default(1),
+    model: text('model').notNull(),
+    /** 生成该次复盘的花费（微元），与 llm_usage 一样快照化 */
+    costMicros: integer('cost_micros').notNull().default(0),
+    generatedAt: integer('generated_at').notNull(),
+  },
+  (t) => [uniqueIndex('uq_project_reports_project_id').on(t.projectId)],
 );
 
 /**
@@ -340,6 +379,8 @@ export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
+export type ProjectReport = typeof projectReports.$inferSelect;
+export type NewProjectReport = typeof projectReports.$inferInsert;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type Budget = typeof budgets.$inferSelect;

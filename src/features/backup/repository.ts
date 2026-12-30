@@ -15,6 +15,7 @@ import {
   importBatches,
   importMappings,
   insights,
+  projectReports,
   projects,
   recurringRules,
   settings,
@@ -164,8 +165,9 @@ export async function restoreBackup(fileUri: string): Promise<RestoreResult> {
 
   db.transaction(() => {
     // 先删引用方，再删被引用方（transactions/budgets/recurring/rules 引用
-    // accounts/categories/projects）；insights 为派生数据，恢复后由 Runner 重建
+    // accounts/categories/projects）；insights 与 project_reports 为派生数据，恢复后重建/按需再生成
     db.delete(insights).run();
+    db.delete(projectReports).run();
     db.delete(transactions).run();
     db.delete(categorizationRules).run();
     db.delete(personalAssets).run();

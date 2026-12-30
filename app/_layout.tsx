@@ -227,6 +227,7 @@ function AppShell() {
 					<Stack.Screen name="accounts/edit" options={sheetOptions} />
 					<Stack.Screen name="categories/index" options={sheetOptions} />
 					<Stack.Screen name="projects/index" options={sheetOptions} />
+					<Stack.Screen name="projects/[id]" options={sheetOptions} />
 					<Stack.Screen name="budgets" options={sheetOptions} />
 					<Stack.Screen name="appearance" options={sheetOptions} />
 					<Stack.Screen name="rates" options={sheetOptions} />
