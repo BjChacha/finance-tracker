@@ -6,7 +6,7 @@
  * kernel so their confidence thresholds stay aligned.
  */
 
-export const BASELINE_VERSION = 3;
+export const BASELINE_VERSION = 4;
 export const BASELINE_WINDOW_DAYS = 183;
 export const MAX_AMOUNTS_PER_TARGET = 40;
 export const SIGMA = 0.18;
@@ -24,16 +24,28 @@ export type BaselineRow = {
   categoryId: string | null;
   accountId: string;
   toAccountId: string | null;
+  /** 本位币分：取 transactions.amountBaseCents；<=0 时退回原 amount */
   amount: number;
+  /** 交易币种（CNY/PEN/...） */
+  currency: string;
   dateKey: string;
+  /** Unix 毫秒 transactions.date */
+  date: number;
 };
 
 export type AmountStat = { cents: number; count: number; lastDateKey: string };
 
-type TargetStats = {
+export type TimeStats = {
+  hours: number[]; // length 24
+  weekdays: number[]; // length 7 (0=Sunday)
+  currencies: Record<string, number>;
+};
+
+export type TargetStats = {
   count: number;
   amounts: AmountStat[];
-};
+  lastDateKey: string;
+} & TimeStats;
 
 export type BaselineEntry = TargetStats & {
   categoryId: string;
@@ -48,6 +60,13 @@ export type TransferPairBaselineEntry = TargetStats & {
   toAccountId: string;
 };
 
+export type IdentityBaselineEntry = TargetStats & {
+  type: SuggestTransactionType;
+  categoryId: string | null;
+  accountId: string;
+  toAccountId: string | null;
+};
+
 export type TransferPairScore = {
   accountId: string;
   toAccountId: string;
@@ -59,6 +78,7 @@ export type Baseline = {
   entries: Record<CategorySuggestType, BaselineEntry[]>;
   accountEntries: Record<SuggestType, AccountBaselineEntry[]>;
   transferPairs: TransferPairBaselineEntry[];
+  identityEntries: IdentityBaselineEntry[];
 };
 
 export type TxSignature = { count: number; maxUpdatedAt: number };
@@ -68,25 +88,51 @@ export type StoredBaseline = {
   meta: { builtAt: number; txCount: number; maxUpdatedAt: number };
 };
 
+type IdentityTarget = Omit<IdentityBaselineEntry, keyof TargetStats>;
+
 type Aggregate<TTarget extends object> = {
   target: TTarget;
   count: number;
   amounts: Map<number, AmountStat>;
+  lastDateKey: string;
+  hours: number[];
+  weekdays: number[];
+  currencies: Record<string, number>;
 };
 
 function addRow<TTarget extends object>(
   aggregates: Map<string, Aggregate<TTarget>>,
   key: string,
   target: TTarget,
-  row: Pick<BaselineRow, 'amount' | 'dateKey'>,
+  row: Pick<BaselineRow, 'amount' | 'dateKey' | 'date' | 'currency'>,
 ): void {
   let aggregate = aggregates.get(key);
   if (!aggregate) {
-    aggregate = { target, count: 0, amounts: new Map() };
+    aggregate = {
+      target,
+      count: 0,
+      amounts: new Map(),
+      lastDateKey: row.dateKey,
+      hours: new Array<number>(24).fill(0),
+      weekdays: new Array<number>(7).fill(0),
+      currencies: {},
+    };
     aggregates.set(key, aggregate);
   }
 
   aggregate.count += 1;
+  if (row.dateKey > aggregate.lastDateKey) aggregate.lastDateKey = row.dateKey;
+
+  // 用交易本地时区的 hour/weekday 统计时段规律
+  const date = new Date(row.date);
+  if (!Number.isNaN(date.getTime())) {
+    aggregate.hours[date.getHours()] += 1;
+    aggregate.weekdays[date.getDay()] += 1;
+  }
+  if (row.currency) {
+    aggregate.currencies[row.currency] = (aggregate.currencies[row.currency] ?? 0) + 1;
+  }
+
   const stat = aggregate.amounts.get(row.amount);
   if (!stat) {
     aggregate.amounts.set(row.amount, {
@@ -107,6 +153,10 @@ function finalize<TTarget extends object>(
   return [...aggregates.values()].map((aggregate) => ({
     ...aggregate.target,
     count: aggregate.count,
+    lastDateKey: aggregate.lastDateKey,
+    hours: aggregate.hours,
+    weekdays: aggregate.weekdays,
+    currencies: { ...aggregate.currencies },
     amounts: [...aggregate.amounts.values()]
       .sort((a, b) => b.count - a.count || (a.lastDateKey < b.lastDateKey ? 1 : -1))
       .slice(0, MAX_AMOUNTS_PER_TARGET),
@@ -130,9 +180,27 @@ export function buildBaseline(rows: BaselineRow[]): Baseline {
     string,
     Aggregate<{ accountId: string; toAccountId: string }>
   >();
+  const identityAggregates = new Map<string, Aggregate<IdentityTarget>>();
 
   for (const row of rows) {
     if (row.categoryId) {
+      // 身份组：expense/income 按 type+分类+账户；transfer 额外带 toAccountId
+      const identityKey =
+        row.type === 'transfer'
+          ? `${row.type}\u0000${row.categoryId}\u0000${row.accountId}\u0000${row.toAccountId ?? ''}`
+          : `${row.type}\u0000${row.categoryId}\u0000${row.accountId}`;
+      addRow(
+        identityAggregates,
+        identityKey,
+        {
+          type: row.type,
+          categoryId: row.categoryId,
+          accountId: row.accountId,
+          toAccountId: row.type === 'transfer' ? row.toAccountId : null,
+        },
+        row,
+      );
+
       addRow(
         categoryAggregates[row.type],
         row.categoryId,
@@ -168,6 +236,7 @@ export function buildBaseline(rows: BaselineRow[]): Baseline {
       income: finalize(accountAggregates.income),
     },
     transferPairs: finalize(transferPairAggregates),
+    identityEntries: finalize(identityAggregates),
   };
 }
 

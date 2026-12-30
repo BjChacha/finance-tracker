@@ -40,6 +40,9 @@ async function fetchBaselineRows(): Promise<BaselineRow[]> {
       accountId: transactions.accountId,
       toAccountId: transactions.toAccountId,
       amount: transactions.amount,
+      amountBaseCents: transactions.amountBaseCents,
+      currency: transactions.currency,
+      date: transactions.date,
       dateKey: transactions.dateKey,
     })
     .from(transactions)
@@ -47,7 +50,11 @@ async function fetchBaselineRows(): Promise<BaselineRow[]> {
     .orderBy(desc(transactions.dateKey))
     .limit(MAX_BASELINE_ROWS);
 
-  return rows;
+  // 金额统一成本位币分（跨币种可比）；旧数据无本位币金额时退回原 amount
+  return rows.map(({ amountBaseCents, ...row }) => ({
+    ...row,
+    amount: amountBaseCents > 0 ? amountBaseCents : row.amount,
+  }));
 }
 
 /**
@@ -60,6 +67,7 @@ export async function ensureBaseline(): Promise<Baseline> {
     raw?.baseline?.entries &&
     raw.baseline.accountEntries &&
     Array.isArray(raw.baseline.transferPairs) &&
+    Array.isArray(raw.baseline.identityEntries) &&
     raw.meta
       ? raw
       : null;

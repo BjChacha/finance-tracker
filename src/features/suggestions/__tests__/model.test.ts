@@ -23,12 +23,24 @@ const TODAY = '2026-07-12';
 
 function row(
   type: 'expense' | 'income' | 'transfer',
-  categoryId: string,
+  categoryId: string | null,
   amount: number,
   dateKey: string,
   accountId = 'default-account',
+  date = new Date(`${dateKey}T12:00:00`),
+  currency = 'CNY',
+  toAccountId: string | null = null,
 ): BaselineRow {
-  return { type, categoryId, accountId, toAccountId: null, amount, dateKey };
+  return {
+    type,
+    categoryId,
+    accountId,
+    toAccountId,
+    amount,
+    currency,
+    dateKey,
+    date: date.getTime(),
+  };
 }
 
 describe('buildBaseline', () => {
@@ -38,6 +50,8 @@ describe('buildBaseline', () => {
     expect(b.entries.expense).toEqual([]);
     expect(b.entries.income).toEqual([]);
     expect(b.entries.transfer).toEqual([]);
+    expect(b.identityEntries).toEqual([]);
+    expect(b.accountEntries.expense).toEqual([]);
   });
 
   it('按 type 与分类聚合,金额去重计数,lastDateKey 取最近', () => {
@@ -82,22 +96,8 @@ describe('buildBaseline', () => {
     const baseline = buildBaseline([
       row('expense', 'coffee', 1500, '2026-07-10', 'wallet'),
       row('income', 'salary', 500000, '2026-07-10', 'bank'),
-      {
-        type: 'transfer',
-        categoryId: null,
-        accountId: 'wallet',
-        toAccountId: 'bank',
-        amount: 3000,
-        dateKey: '2026-07-11',
-      },
-      {
-        type: 'transfer',
-        categoryId: null,
-        accountId: 'bank',
-        toAccountId: 'wallet',
-        amount: 3000,
-        dateKey: '2026-07-11',
-      },
+      row('transfer', null, 3000, '2026-07-11', 'wallet', undefined, undefined, 'bank'),
+      row('transfer', null, 3000, '2026-07-11', 'bank', undefined, undefined, 'wallet'),
     ]);
 
     expect(baseline.accountEntries.expense[0]).toMatchObject({ accountId: 'wallet', count: 1 });
@@ -108,6 +108,143 @@ describe('buildBaseline', () => {
         expect.objectContaining({ accountId: 'bank', toAccountId: 'wallet' }),
       ]),
     );
+  });
+});
+
+describe('baseline v4: 时间/币种/身份组', () => {
+  it('按 date 的本地小时/星期与币种计数,条目级 lastDateKey 取最大', () => {
+    const d1 = new Date(2026, 6, 11, 12); // 2026-07-11 12:00 本地
+    const d2 = new Date(2026, 6, 10, 12);
+    const d3 = new Date(2026, 6, 9, 8);
+    const b = buildBaseline([
+      row('expense', 'coffee', 1500, '2026-07-11', 'wallet', d1, 'CNY'),
+      row('expense', 'coffee', 2000, '2026-07-10', 'wallet', d2, 'CNY'),
+      row('expense', 'coffee', 2500, '2026-07-09', 'wallet', d3, 'PEN'),
+    ]);
+
+    const entry = b.entries.expense[0];
+    expect(entry.count).toBe(3);
+    expect(entry.lastDateKey).toBe('2026-07-11');
+    expect(entry.hours).toHaveLength(24);
+    expect(entry.hours[12]).toBe(2);
+    expect(entry.hours[8]).toBe(1);
+    expect(entry.weekdays).toHaveLength(7);
+    expect(entry.weekdays[d1.getDay()]).toBe(1);
+    expect(entry.weekdays[d2.getDay()]).toBe(1);
+    expect(entry.weekdays[d3.getDay()]).toBe(1);
+    expect(entry.weekdays.reduce((a, b) => a + b, 0)).toBe(3);
+    expect(entry.currencies).toEqual({ CNY: 2, PEN: 1 });
+  });
+
+  it('hours 与 weekdays 用 0 填充且交易日为 0 时默认 24/7 长度', () => {
+    const b = buildBaseline([row('expense', 'coffee', 1500, '2026-07-11')]);
+    const entry = b.entries.expense[0];
+    expect(entry.hours).toEqual(expect.arrayContaining(new Array(24).fill(0)));
+    expect(entry.hours.filter((n) => n > 0)).toHaveLength(1);
+    expect(entry.weekdays).toEqual(expect.arrayContaining(new Array(7).fill(0)));
+    expect(entry.weekdays.filter((n) => n > 0)).toHaveLength(1);
+  });
+
+  it('identityEntries: expense/income 按 type+分类+账户聚合,transfer 额外含 toAccountId', () => {
+    const b = buildBaseline([
+      row('expense', 'coffee', 1500, '2026-07-11', 'wallet', new Date(2026, 6, 11, 12), 'CNY'),
+      row('expense', 'coffee', 1500, '2026-07-10', 'wallet', new Date(2026, 6, 10, 12), 'CNY'),
+      row('expense', 'coffee', 3000, '2026-07-11', 'bank', new Date(2026, 6, 11, 12), 'CNY'),
+      row('income', 'salary', 500000, '2026-07-11', 'bank', new Date(2026, 6, 11, 12), 'CNY'),
+      row('transfer', 'bill', 50000, '2026-07-11', 'bank', new Date(2026, 6, 11, 12), 'CNY', 'credit'),
+      row('transfer', 'bill', 50000, '2026-07-11', 'bank', new Date(2026, 6, 11, 12), 'CNY', 'wallet'),
+    ]);
+
+    expect(b.identityEntries).toHaveLength(5);
+    expect(b.identityEntries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'expense',
+          categoryId: 'coffee',
+          accountId: 'wallet',
+          toAccountId: null,
+          count: 2,
+          lastDateKey: '2026-07-11',
+        }),
+        expect.objectContaining({
+          type: 'expense',
+          categoryId: 'coffee',
+          accountId: 'bank',
+          toAccountId: null,
+          count: 1,
+        }),
+        expect.objectContaining({
+          type: 'income',
+          categoryId: 'salary',
+          accountId: 'bank',
+          toAccountId: null,
+          count: 1,
+        }),
+        expect.objectContaining({
+          type: 'transfer',
+          categoryId: 'bill',
+          accountId: 'bank',
+          toAccountId: 'credit',
+          count: 1,
+        }),
+        expect.objectContaining({
+          type: 'transfer',
+          categoryId: 'bill',
+          accountId: 'bank',
+          toAccountId: 'wallet',
+          count: 1,
+        }),
+      ]),
+    );
+
+    const coffeeWallet = b.identityEntries.find(
+      (e) => e.type === 'expense' && e.accountId === 'wallet',
+    )!;
+    expect(coffeeWallet.hours[12]).toBe(2);
+    expect(coffeeWallet.currencies).toEqual({ CNY: 2 });
+    expect(coffeeWallet.amounts).toEqual(
+      expect.arrayContaining([expect.objectContaining({ cents: 1500, count: 2 })]),
+    );
+  });
+
+  it('identityEntries 示例:单行 expense 身份组字段与 hours[12]', () => {
+    const b = buildBaseline([
+      row('expense', 'coffee', 1500, '2026-07-11', 'wallet', new Date(2026, 6, 11, 12), 'CNY'),
+    ]);
+    expect(b.identityEntries[0]).toMatchObject({
+      type: 'expense',
+      categoryId: 'coffee',
+      accountId: 'wallet',
+      toAccountId: null,
+      count: 1,
+      hours: expect.arrayContaining([0]),
+      weekdays: expect.arrayContaining([0]),
+      currencies: { CNY: 1 },
+      lastDateKey: '2026-07-11',
+    });
+    expect(b.identityEntries[0].hours[12]).toBe(1);
+    expect(b.identityEntries[0].weekdays[new Date(2026, 6, 11, 12).getDay()]).toBe(1);
+  });
+
+  it('categoryId === null 的行不进入 identityEntries', () => {
+    const b = buildBaseline([
+      row('transfer', null, 3000, '2026-07-11', 'wallet', new Date(2026, 6, 11, 12), 'CNY', 'bank'),
+      row('expense', null, 1000, '2026-07-11', 'wallet', new Date(2026, 6, 11, 12), 'CNY'),
+    ]);
+    expect(b.identityEntries).toEqual([]);
+  });
+
+  it('账号/分类等其它目标条目同样扩展时间/币种统计', () => {
+    const b = buildBaseline([
+      row('expense', 'coffee', 1500, '2026-07-11', 'wallet', new Date(2026, 6, 11, 12), 'PEN'),
+    ]);
+    expect(b.accountEntries.expense[0]).toMatchObject({
+      accountId: 'wallet',
+      count: 1,
+      lastDateKey: '2026-07-11',
+    });
+    expect(b.accountEntries.expense[0].hours[12]).toBe(1);
+    expect(b.accountEntries.expense[0].currencies).toEqual({ PEN: 1 });
   });
 });
 
@@ -164,14 +301,7 @@ describe('scoreCategories', () => {
 
   it('转账分类使用同一金额与新近度评分，且不影响账户对', () => {
     const baseline = buildBaseline([
-      {
-        type: 'transfer',
-        categoryId: 'bill-repayment',
-        accountId: 'bank',
-        toAccountId: 'credit-card',
-        amount: 50000,
-        dateKey: '2026-07-11',
-      },
+      row('transfer', 'bill-repayment', 50000, '2026-07-11', 'bank', undefined, undefined, 'credit-card'),
     ]);
 
     expect(scoreCategories(baseline, 'transfer', 50000, TODAY).get('bill-repayment')).toBeGreaterThanOrEqual(
@@ -188,22 +318,8 @@ describe('account suggestions', () => {
   const baseline = buildBaseline([
     row('expense', 'coffee', 1500, '2026-07-11', 'wallet'),
     row('expense', 'coffee', 3000, '2026-07-11', 'bank'),
-    {
-      type: 'transfer',
-      categoryId: null,
-      accountId: 'wallet',
-      toAccountId: 'bank',
-      amount: 5000,
-      dateKey: '2026-07-11',
-    },
-    {
-      type: 'transfer',
-      categoryId: null,
-      accountId: 'bank',
-      toAccountId: 'wallet',
-      amount: 9000,
-      dateKey: '2026-07-11',
-    },
+    row('transfer', null, 5000, '2026-07-11', 'wallet', undefined, undefined, 'bank'),
+    row('transfer', null, 9000, '2026-07-11', 'bank', undefined, undefined, 'wallet'),
   ]);
 
   it('scores single accounts with the shared amount kernel', () => {
@@ -290,6 +406,7 @@ describe('shouldRebuild', () => {
     entries: { expense: [], income: [], transfer: [] },
     accountEntries: { expense: [], income: [] },
     transferPairs: [],
+    identityEntries: [],
   };
   const stored: StoredBaseline = {
     baseline,
@@ -300,6 +417,18 @@ describe('shouldRebuild', () => {
     expect(shouldRebuild(null, { count: 10, maxUpdatedAt: 99 })).toBe(true);
     const oldVersion: StoredBaseline = { ...stored, baseline: { ...baseline, v: 0 as never } };
     expect(shouldRebuild(oldVersion, { count: 10, maxUpdatedAt: 99 })).toBe(true);
+  });
+
+  it('v: 3 的旧基线(无 identityEntries/时间币种统计)需要重建', () => {
+    const v3Baseline = {
+      v: 3,
+      entries: baseline.entries,
+      accountEntries: baseline.accountEntries,
+      transferPairs: baseline.transferPairs,
+    } as unknown as Baseline;
+    const v3Stored: StoredBaseline = { ...stored, baseline: v3Baseline };
+    expect(shouldRebuild(v3Stored, { count: 10, maxUpdatedAt: 99 })).toBe(true);
+    expect(BASELINE_VERSION).toBe(4);
   });
 
   it('交易签名(笔数或最后更新时间)变化时需要重建', () => {
