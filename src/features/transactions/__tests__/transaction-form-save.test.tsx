@@ -3,7 +3,7 @@ import { createRef } from "react";
 import { Keyboard, Platform } from "react-native";
 import { zh } from "@/i18n/zh";
 import { formLabels } from "@/components/form/labels";
-import { isTapOnSaveBar } from "@/components/form/missed-save-tap";
+import { isTapOnSaveBar, shouldRescueMissedSaveTap } from "@/components/form/missed-save-tap";
 import { pickAutoSelect } from "@/features/suggestions";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree } from "@/features/categories";
@@ -234,6 +234,37 @@ describe("Transaction editor submission", () => {
       expect(isTapOnSaveBar({ x: 200, y: 20, at: 1000 }, rect, origin, 1500)).toBe(false);
       expect(isTapOnSaveBar({ x: 450, y: 80, at: 1000 }, rect, origin, 1500)).toBe(false);
       expect(isTapOnSaveBar({ x: 200, y: 80, at: 1000 }, rect, origin, 5000)).toBe(false);
+    });
+
+    it("allows the draft action tap even when the form is incomplete", () => {
+      expect(
+        shouldRescueMissedSaveTap({
+          hasAction: true,
+          canSave: false,
+          typeTransitioning: false,
+        }),
+      ).toBe(true);
+      expect(
+        shouldRescueMissedSaveTap({
+          hasAction: true,
+          canSave: false,
+          typeTransitioning: true,
+        }),
+      ).toBe(false);
+      expect(
+        shouldRescueMissedSaveTap({
+          hasAction: false,
+          canSave: false,
+          typeTransitioning: false,
+        }),
+      ).toBe(false);
+      expect(
+        shouldRescueMissedSaveTap({
+          hasAction: false,
+          canSave: true,
+          typeTransitioning: false,
+        }),
+      ).toBe(true);
     });
 
     it("does not save twice when the press itself already saved", async () => {

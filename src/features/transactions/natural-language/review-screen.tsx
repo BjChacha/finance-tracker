@@ -15,6 +15,7 @@ import {
   View,
   useWindowDimensions,
   type ColorValue,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/Icon";
@@ -132,7 +133,12 @@ function ReviewScreenComponent(
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   // 本地提交锁：父级 submitting 生效前的同一帧内也阻止双击重复提交
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const formRef = useRef<TransactionFormHandle>(null);
+  const listRef = useRef<ScrollView>(null);
+  // 卡片在列表内容坐标中的 y；展开时等布局更新后再滚，保证头部/表单可见
+  const cardYRef = useRef<Map<string, number>>(new Map());
+  const pendingScrollKeyRef = useRef<string | null>(null);
   // 返回键处理经 ref 读取最新展开状态，避免 handle 随状态重挂
   const expandedKeyRef = useRef(expandedKey);
   expandedKeyRef.current = expandedKey;
@@ -172,11 +178,34 @@ function ReviewScreenComponent(
     [],
   );
 
-  const collapse = useCallback(() => setExpandedKey(null), []);
+  const collapse = useCallback(() => {
+    pendingScrollKeyRef.current = null;
+    setExpandedKey(null);
+  }, []);
 
   const toggle = useCallback((key: string) => {
-    setExpandedKey((prev) => (prev === key ? null : key));
+    if (expandedKeyRef.current === key) {
+      pendingScrollKeyRef.current = null;
+      setExpandedKey(null);
+      return;
+    }
+    pendingScrollKeyRef.current = key;
+    setExpandedKey(key);
   }, []);
+
+  // 展开会同时收起上一张卡并改变布局；等本卡新布局回调到达后再按其最新 y 滚动，
+  // 避免用旧坐标把卡片滚出视口。
+  const rememberCardY = useCallback(
+    (key: string, event: LayoutChangeEvent) => {
+      const y = event.nativeEvent.layout.y;
+      cardYRef.current.set(key, y);
+      if (pendingScrollKeyRef.current === key && expandedKeyRef.current === key) {
+        pendingScrollKeyRef.current = null;
+        listRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+      }
+    },
+    [],
+  );
 
   const removeItem = useCallback((key: string) => {
     setItems((prev) => prev.filter((item) => item.key !== key));
@@ -217,13 +246,18 @@ function ReviewScreenComponent(
   const saveLabel = `${copy.save} ${items.length} ${copy.saveUnit}`;
 
   const handleSave = useCallback(async () => {
-    if (saveDisabled) return;
+    // 同步 ref 拦截同一帧内的连续点击（saving state 要等下一帧才生效）
+    if (savingRef.current || saveDisabled) return;
     const built = buildReviewSave(items, rates);
     if (!built.ok) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await onSave({ inputs: built.inputs, outcomes: built.outcomes });
+    } catch {
+      // 父级 onSave 负责展示失败原因；这里防御性吞掉拒绝，保持清单可重试
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [saveDisabled, items, rates, onSave]);
@@ -264,9 +298,11 @@ function ReviewScreenComponent(
             {text}
           </Text>
         </View>
-        <Text style={[styles.reviewHint, { color: colors.textSecondary }]}>
-          {copy.reviewHint}
-        </Text>
+        {items.length > 0 ? (
+          <Text style={[styles.reviewHint, { color: colors.textSecondary }]}>
+            {copy.reviewHint.replace("{count}", String(items.length))}
+          </Text>
+        ) : null}
       </View>
 
       {items.length === 0 ? (
@@ -321,6 +357,7 @@ function ReviewScreenComponent(
       ) : (
         <>
           <ScrollView
+            ref={listRef}
             testID="review-list"
             nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
@@ -350,9 +387,10 @@ function ReviewScreenComponent(
                   : `${categoryName ?? copy.categoryUnset} · ${
                       accountName ?? copy.accountUnset
                     }`;
-              const when = flags.dateNeedsConfirmation
-                ? copy.datePending
-                : `${draft.dateText} ${draft.timeText}`;
+              const when =
+                flags.dateNeedsConfirmation && !draft.dateSelected
+                  ? copy.datePending
+                  : `${draft.dateText} ${draft.timeText}`;
 
               const tags: string[] = [];
               if (
@@ -410,6 +448,7 @@ function ReviewScreenComponent(
                 <View
                   key={item.key}
                   testID={`review-item-${item.key}`}
+                  onLayout={(event) => rememberCardY(item.key, event)}
                   style={[
                     styles.card,
                     {
@@ -498,31 +537,34 @@ function ReviewScreenComponent(
                         </View>
                       ) : null}
                     </View>
-                    </Pressable>
-                    <View style={styles.headerRight}>
+                    <View
+                      testID={`review-item-chevron-${item.key}`}
+                      style={styles.chevron}
+                    >
                       <Icon
                         name={isExpanded ? "chevron-down" : "chevron-up"}
                         size={18}
                         color={colors.textSecondary}
                       />
-                      <Pressable
-                        testID={`review-item-remove-${item.key}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={copy.remove}
-                        hitSlop={8}
-                        onPress={() => requestRemove(item.key)}
-                        style={({ pressed }) => [
-                          styles.removeButton,
-                          { opacity: pressed ? 0.6 : 1 },
-                        ]}
-                      >
-                        <Icon
-                          name="trash-2"
-                          size={16}
-                          color={colors.textSecondary}
-                        />
-                      </Pressable>
                     </View>
+                    </Pressable>
+                    <Pressable
+                      testID={`review-item-remove-${item.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={copy.remove}
+                      hitSlop={8}
+                      onPress={() => requestRemove(item.key)}
+                      style={({ pressed }) => [
+                        styles.removeButton,
+                        { opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <Icon
+                        name="trash-2"
+                        size={16}
+                        color={colors.textSecondary}
+                      />
+                    </Pressable>
                   </View>
                   {isExpanded ? (
                     <View
@@ -662,7 +704,7 @@ const styles = StyleSheet.create({
   },
   issueRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 },
   issue: { fontSize: 12, lineHeight: 18, fontWeight: "600" },
-  headerRight: { alignItems: "center", gap: 6 },
+  chevron: { paddingTop: 2, alignItems: "center", justifyContent: "center" },
   removeButton: {
     width: 40,
     height: 40,

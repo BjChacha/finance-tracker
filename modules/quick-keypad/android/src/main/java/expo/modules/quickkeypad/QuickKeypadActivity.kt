@@ -411,12 +411,15 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
                     handoffId = handoffId,
                 ),
             )
-            val uri = Uri.Builder()
+            val uriBuilder = Uri.Builder()
                 .scheme("finance-tracker")
                 .authority("quick-add-transaction")
                 .appendQueryParameter("amount", amount.toString())
                 .appendQueryParameter("currency", currency)
-                .appendQueryParameter("type", type)
+            // Positive keypad amounts default to expense and must stay predictable in the form;
+            // only a negative (+/- income) amount is passed as an explicit type, matching JS.
+            if (cents < 0) uriBuilder.appendQueryParameter("type", type)
+            val uri = uriBuilder
                 .appendQueryParameter("handoffId", handoffId)
                 .build()
             val intent = Intent(Intent.ACTION_VIEW, uri).apply {

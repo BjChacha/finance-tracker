@@ -112,7 +112,22 @@ describe("useQuickActionsBootstrap (android)", () => {
       params: {
         amount: "1234",
         currency: "CNY",
-        type: "expense",
+        handoffId: "handoff-1",
+      },
+    });
+  });
+
+  it("includes an explicit income type only for negative keypad launches", () => {
+    mockPendingLaunch = { ...LAUNCH, amountCents: 5000, type: "income" };
+
+    render(<Harness />);
+
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/quick-add-transaction",
+      params: {
+        amount: "5000",
+        currency: "CNY",
+        type: "income",
         handoffId: "handoff-1",
       },
     });

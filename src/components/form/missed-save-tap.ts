@@ -22,3 +22,18 @@ export function isTapOnSaveBar(
   return x >= rect.left && x <= rect.left + rect.width
     && y >= rect.top && y <= rect.top + rect.height;
 }
+
+/**
+ * 是否应尝试补救被键盘收起吞掉的保存栏点击：
+ * - 类型切换动画进行中不响应；
+ * - 草稿模式（onAction）只收起草稿，不要求表单可保存；
+ * - 普通保存仍需表单校验通过（canSave）。
+ */
+export function shouldRescueMissedSaveTap(input: {
+  hasAction: boolean;
+  canSave: boolean;
+  typeTransitioning: boolean;
+}): boolean {
+  if (input.typeTransitioning) return false;
+  return input.hasAction || input.canSave;
+}

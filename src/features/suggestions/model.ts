@@ -909,7 +909,12 @@ function normalizeRawMap(
       result.set(id, 1);
     } else {
       const normalized = score / denom;
-      result.set(id, selectedId !== null ? Math.min(0.999, normalized) : Math.min(1, normalized));
+      if (selectedId !== null) {
+        result.set(id, Math.min(0.999, normalized));
+      } else {
+        // 未选出目标时归一化分数只用于排序，不能越过 pickAutoSelect 的自动预选门槛
+        result.set(id, Math.min(AUTO_SELECT_MIN_SCORE - 1e-6, normalized));
+      }
     }
   }
   if (selectedId !== null && !result.has(selectedId)) result.set(selectedId, 1);

@@ -24,5 +24,12 @@ export {
   useSetRuleEnabled,
   useUpsertRule,
 } from './hooks';
-export { getCategoryStats, hitRate, recordCategoryOutcome, type CategoryStats } from './stats';
+export {
+  getCategoryStats,
+  hitRate,
+  recordCategoryOutcome,
+  recordCategoryOutcomes,
+  type CategoryOutcome,
+  type CategoryStats,
+} from './stats';
 export { rulesText } from './labels';

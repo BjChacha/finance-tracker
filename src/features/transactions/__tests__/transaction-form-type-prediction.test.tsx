@@ -495,6 +495,78 @@ describe("TransactionForm type/category/account prediction", () => {
     );
   });
 
+  it("still predicts the source account after a manual destination account pick", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    const ref = createRef<TransactionFormHandle>();
+    const initialValues = { type: "transfer" as const, amount: 5000, typeLocked: true };
+
+    const { rerender } = render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    // 用户先手选转入账户（默认兜底转出为 bank，卡片可选 cash/card）；转出不得固定为 null
+    fireEvent.press(screen.getByTestId("destination-account-chip-card"));
+    await flush();
+
+    const before = mockSuggestion.mock.calls[mockSuggestion.mock.calls.length - 1][0];
+    expect(before.fixed).toEqual({
+      categoryId: undefined,
+      accountId: undefined,
+      toAccountId: "card",
+    });
+
+    mockSuggestion.mockReturnValue(
+      makeSuggestion({
+        type: "transfer",
+        categoryId: "transfer-fee",
+        accountId: "cash",
+        toAccountId: "card",
+        categoryScores: new Map([["transfer-fee", 1]]),
+        accountScores: new Map([["cash", 1]]),
+        transferPairs: [{ accountId: "cash", toAccountId: "card", score: 1 }],
+      }),
+    );
+    rerender(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    expect(
+      screen.getByTestId("source-account-chip-cash").props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(
+      screen.getByTestId("destination-account-chip-card").props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(screen.getByRole("radio", { name: "还款" }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true);
+    });
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "transfer",
+        categoryId: "transfer-fee",
+        accountId: "cash",
+        toAccountId: "card",
+      }),
+    );
+  });
+
   it("still predicts the destination account after a manual source account pick", async () => {
     const submit = jest.fn().mockResolvedValue(undefined);
     const ref = createRef<TransactionFormHandle>();

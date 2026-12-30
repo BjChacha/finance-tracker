@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { showDialog } from "@/components/dialog";
 import type { DialogButton } from "@/components/dialog";
 import copy from "../labels.json";
@@ -82,6 +82,14 @@ jest.mock("../../components/TransactionForm", () => {
               ...props.initialDraft,
               categoryId: "cat-food",
               categorySource: "manual",
+            }),
+        }),
+        ReactActual.createElement(RN.Pressable, {
+          testID: "mock-select-date",
+          onPress: () =>
+            props.onDraftChange?.({
+              ...props.initialDraft,
+              dateSelected: true,
             }),
         }),
         ReactActual.createElement(RN.Pressable, {
@@ -255,6 +263,7 @@ describe("ReviewScreen", () => {
     expect(header.props.accessibilityLabel).toContain("-¥28.00");
     expect(header.props.accessibilityLabel).toContain("餐饮 · 现金");
     expect(header.props.accessibilityLabel).toContain("2026-12-30 12:00");
+    expect(within(header).getByTestId("review-item-chevron-p1:0")).toBeTruthy();
     expect(within(header).queryByTestId("review-item-remove-p1:0")).toBeNull();
     expect(
       screen.getByTestId("review-item-header-p1:1").props.accessibilityLabel,
@@ -262,6 +271,9 @@ describe("ReviewScreen", () => {
     expect(
       screen.getByTestId("review-item-header-p1:1").props.accessibilityState,
     ).toEqual({ expanded: false });
+    expect(
+      screen.getByText(copy.reviewHint.replace("{count}", "3")),
+    ).toBeTruthy();
     expect(screen.getByText("共 3 笔 · 支出 ¥43.00")).toBeTruthy();
     expect(screen.getByText("保存 3 笔")).toBeTruthy();
   });
@@ -421,10 +433,83 @@ describe("ReviewScreen", () => {
     renderScreen({ initialItems: [pending] });
 
     expect(screen.getAllByText(copy.datePending).length).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId("review-item-header-p1:0").props.accessibilityLabel,
+    ).toContain(copy.datePending);
     fireEvent.press(screen.getByTestId("review-item-header-p1:0"));
     expect(lastFormProps().dateSelectionRequiredMessage).toBe(
       copy.datePendingHint,
     );
+
+    fireEvent.press(screen.getByTestId("mock-select-date"));
+    expect(screen.queryByText(copy.datePending)).toBeNull();
+    const label = screen.getByTestId("review-item-header-p1:0").props
+      .accessibilityLabel;
+    expect(label).not.toContain(copy.datePending);
+    expect(label).toContain("2026-12-30 12:00");
+  });
+
+  it("scrolls the expanded card header into view when a card is opened", () => {
+    renderScreen();
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+
+    fireEvent.press(screen.getByTestId("review-item-header-p1:1"));
+    // 展开后布局回调给出卡片新 y（上一张收起可能改变其位置）
+    fireEvent(screen.getByTestId("review-item-p1:1"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 320, width: 360, height: 432 } },
+    });
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 312, animated: true });
+    scrollTo.mockClear();
+    // 再次布局不应重复滚动
+    fireEvent(screen.getByTestId("review-item-p1:1"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 320, width: 360, height: 432 } },
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("ignores rapid double taps on save while the first submission is pending", async () => {
+    let complete!: () => void;
+    const onSave = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve;
+        }),
+    );
+    renderScreen({
+      initialItems: [defaultItems()[0]!],
+      onSave,
+    });
+
+    act(() => {
+      fireEvent.press(screen.getByTestId("review-save"));
+      fireEvent.press(screen.getByTestId("review-save"));
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      complete();
+    });
+  });
+
+  it("keeps the review list usable if onSave rejects", async () => {
+    const onSave = jest.fn().mockRejectedValueOnce(new Error("写入失败"));
+    renderScreen({
+      initialItems: [defaultItems()[0]!],
+      onSave,
+    });
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("review-save"));
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("review-save")).toBeEnabled();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("review-save"));
+    });
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 
   it("renders transfer destination and blue amount", () => {

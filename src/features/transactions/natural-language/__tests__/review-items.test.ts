@@ -327,7 +327,10 @@ describe("buildReviewItems", () => {
     expect(item!.draft.accountId).toBeNull();
     expect(item!.draft.toAccountId).toBeNull();
     expect(item!.inferred).toEqual({ account: false, toAccount: false });
-    expect(reviewItemIssues(item!)).toEqual(["destination_required"]);
+    expect(reviewItemIssues(item!)).toEqual([
+      "destination_required",
+      "account_required",
+    ]);
   });
 
   it("分类类型不匹配时清空识别分类", () => {
@@ -451,6 +454,19 @@ describe("reviewItemIssues", () => {
       toAccountId: null,
     });
     expect(reviewItemIssues(item)).toEqual(["destination_required"]);
+  });
+
+  it("转账两端账户都缺时按固定顺序分别报告 destination_required 和 account_required", () => {
+    const item = withDraft(completeItem(), {
+      type: "transfer",
+      categoryId: "repay",
+      accountId: null,
+      toAccountId: null,
+    });
+    expect(reviewItemIssues(item)).toEqual([
+      "destination_required",
+      "account_required",
+    ]);
   });
 
   it("转账两账户相同映射为 same_transfer_account", () => {

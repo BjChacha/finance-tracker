@@ -90,13 +90,15 @@ export function AddTransactionButton() {
     try {
       const result = await openKeypad();
       if (!result) return;
+      // 正数默认支出不锁定类型（仍可被预测）；负数（按 +/- 切收入）显式传入 type
+      const params: { amount: string; currency: string; type?: "income" } = {
+        amount: String(Math.abs(result.amountCents)),
+        currency: result.currency,
+      };
+      if (result.amountCents < 0) params.type = "income";
       router.push({
         pathname: "/add-transaction",
-        params: {
-          amount: String(Math.abs(result.amountCents)),
-          currency: result.currency,
-          type: result.amountCents < 0 ? "income" : "expense",
-        },
+        params,
       });
     } catch {
       router.push("/add-transaction");

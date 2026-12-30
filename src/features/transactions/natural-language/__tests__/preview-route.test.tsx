@@ -3,7 +3,7 @@ import { showDialog, showToast } from "@/components/dialog";
 import { getRatesSync } from "@/features/currency";
 import {
   listRules,
-  recordCategoryOutcome,
+  recordCategoryOutcomes,
   touchRuleMatch,
 } from "@/features/rules";
 import { ensureBaseline } from "@/features/suggestions";
@@ -94,7 +94,7 @@ jest.mock("../remote-parser", () => ({ parseTransactionText: jest.fn() }));
 jest.mock("@/features/suggestions", () => ({ ensureBaseline: jest.fn() }));
 jest.mock("@/features/rules", () => ({
   listRules: jest.fn(),
-  recordCategoryOutcome: jest.fn(async () => undefined),
+  recordCategoryOutcomes: jest.fn(async () => undefined),
   touchRuleMatch: jest.fn(async () => undefined),
 }));
 jest.mock("@/features/currency", () => ({
@@ -268,6 +268,20 @@ it("shows a clarification when nothing usable was parsed", async () => {
   expect(mockReview).not.toHaveBeenCalled();
 });
 
+it("shows a clarification for a valid empty items array", async () => {
+  jest
+    .mocked(parseTransactionText)
+    .mockResolvedValue(
+      parsed([]) as never,
+    );
+  render(<NaturalLanguageTransactionScreen />);
+  type("今天天气不错");
+  await submit();
+  expect(screen.getByText(copy.clarifyTitle)).toBeTruthy();
+  expect(screen.getByText(copy.clarify)).toBeTruthy();
+  expect(mockReview).not.toHaveBeenCalled();
+});
+
 it("maps a transport failure to actionable copy and retries the same text", async () => {
   jest
     .mocked(parseTransactionText)
@@ -346,19 +360,21 @@ it("saves via batch hook, records outcomes and rule touches, toasts and exits", 
     await lastReviewProps().onSave(payload);
   });
   expect(mockMutateAsync).toHaveBeenCalledWith(payload.inputs);
-  expect(recordCategoryOutcome).toHaveBeenCalledTimes(2);
-  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(1, {
-    suggestionOffered: true,
-    suggestionAccepted: false,
-    nlOffered: true,
-    nlAccepted: true,
-  });
-  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(2, {
-    suggestionOffered: true,
-    suggestionAccepted: true,
-    nlOffered: false,
-    nlAccepted: false,
-  });
+  expect(recordCategoryOutcomes).toHaveBeenCalledTimes(1);
+  expect(recordCategoryOutcomes).toHaveBeenCalledWith([
+    {
+      suggestionOffered: true,
+      suggestionAccepted: false,
+      nlOffered: true,
+      nlAccepted: true,
+    },
+    {
+      suggestionOffered: true,
+      suggestionAccepted: true,
+      nlOffered: false,
+      nlAccepted: false,
+    },
+  ]);
   expect(touchRuleMatch).toHaveBeenCalledTimes(1);
   expect(touchRuleMatch).toHaveBeenCalledWith("rule-1");
   expect(showToast).toHaveBeenCalledWith(
@@ -377,7 +393,7 @@ it("keeps the review screen and shows an error dialog when saving fails", async 
     await lastReviewProps().onSave(savePayload());
   });
   expect(showDialog).toHaveBeenCalledWith(zh.common.error, "写入失败");
-  expect(recordCategoryOutcome).not.toHaveBeenCalled();
+  expect(recordCategoryOutcomes).not.toHaveBeenCalled();
   expect(touchRuleMatch).not.toHaveBeenCalled();
   expect(showToast).not.toHaveBeenCalled();
   expect(mockRouterBack).not.toHaveBeenCalled();

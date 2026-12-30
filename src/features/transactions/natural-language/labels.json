@@ -14,7 +14,7 @@
   "retry": "重试",
   "editText": "修改原文",
   "manual": "手动记账",
-  "reviewHint": "点卡片展开修改，逐笔确认后统一保存",
+  "reviewHint": "识别到 {count} 笔，点卡片展开修改",
   "finishEditing": "完成，收起",
   "draftOnlyHint": "只更新这一笔的草稿",
   "untitledItem": "未命名",
@@ -49,7 +49,6 @@
   "savedToastPrefix": "已保存",
   "savedToastSuffix": "笔",
   "entryHint": "点按输入金额，长按输入一句话记账",
-  "entryFailed": "无法打开一句话记账，请使用记一笔输入金额。",
   "failures": {
     "missing_key": "识别服务未配置，请使用手动记账。",
     "unauthorized": "识别服务鉴权失败，请检查 API Key 后重试。",

@@ -252,6 +252,17 @@ describe('account suggestions', () => {
     expect(transferDestinationScores(pairs, 'bank').has('wallet')).toBe(false);
   });
 
+  it('keeps the highest score when a transfer source appears in multiple pairs', () => {
+    const pairs = [
+      { accountId: 'wallet', toAccountId: 'bank', score: 0.2 },
+      { accountId: 'wallet', toAccountId: 'credit', score: 0.7 },
+      { accountId: 'bank', toAccountId: 'cash', score: 0.9 },
+    ];
+    const scores = transferSourceScores(pairs);
+    expect(scores.get('wallet')).toBe(0.7);
+    expect(scores.get('bank')).toBe(0.9);
+  });
+
   it('stably orders accounts by score', () => {
     const accounts = [{ id: 'cash' }, { id: 'wallet' }, { id: 'bank' }];
     const scores = new Map([
@@ -543,6 +554,27 @@ describe('recommendTransaction', () => {
     expect(result.accountSource).toBe('recent');
     expect(result.categoryScores.get('shopping')).toBe(1);
     expect(result.accountScores.get('alipay')).toBe(1);
+  });
+
+  it('未选出目标时的归一化分数低于自动预选门槛', () => {
+    const baseline = buildBaseline([
+      row('expense', 'food', 1500, '2026-07-11', 'wallet'),
+      row('expense', 'food', 1500, '2026-07-11', 'wallet'),
+      row('expense', 'food', 1500, '2026-07-11', 'wallet'),
+    ]);
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({
+        type: 'expense',
+        amountBaseCents: 1500,
+        fixed: { categoryId: null },
+      }),
+    );
+    expect(result.categoryId).toBeNull();
+    const top = Math.max(...result.categoryScores.values());
+    expect(top).toBeGreaterThan(0);
+    expect(top).toBeLessThan(AUTO_SELECT_MIN_SCORE);
+    expect(pickAutoSelect([node('food')], result.categoryScores)).toBeNull();
   });
 
   it('完全空基线: 默认 expense/null/全 none', () => {

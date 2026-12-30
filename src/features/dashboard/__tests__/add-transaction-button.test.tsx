@@ -72,6 +72,47 @@ it("long press opens only the text entry route; the next short press still opens
   }
 });
 
+it("omits type for positive keypad results and only locks income for negative amounts", async () => {
+  const originalOS = Platform.OS;
+  Object.defineProperty(Platform, "OS", {
+    configurable: true,
+    value: "android",
+  });
+  const push = jest.fn();
+  jest
+    .mocked(useRouter)
+    .mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
+  jest
+    .mocked(openKeypad)
+    .mockResolvedValueOnce({ amountCents: 1500, currency: "CNY" })
+    .mockResolvedValueOnce({ amountCents: -5000, currency: "USD" });
+  try {
+    render(<AddTransactionButton />);
+    const button = screen.getByRole("button");
+    fireEvent(button, "pressIn");
+    await act(async () => {
+      fireEvent.press(button);
+    });
+    fireEvent(button, "pressIn");
+    await act(async () => {
+      fireEvent.press(button);
+    });
+    expect(push).toHaveBeenNthCalledWith(1, {
+      pathname: "/add-transaction",
+      params: { amount: "1500", currency: "CNY" },
+    });
+    expect(push).toHaveBeenNthCalledWith(2, {
+      pathname: "/add-transaction",
+      params: { amount: "5000", currency: "USD", type: "income" },
+    });
+  } finally {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: originalOS,
+    });
+  }
+});
+
 it("shows the natural-language hint after hold grace and clears it on early release", async () => {
   jest.useFakeTimers();
   const originalOS = Platform.OS;

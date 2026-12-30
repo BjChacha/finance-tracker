@@ -33,6 +33,15 @@ describe('parseAddTransactionLaunch', () => {
     });
   });
 
+  it('keeps an amount-only launch on the default expense type without locking it', () => {
+    expect(parseAddTransactionLaunch({ amount: '1500', currency: 'CNY' })).toEqual({
+      initialAmountCents: 1500,
+      initialCurrency: 'CNY',
+      initialType: 'expense',
+      initialTypeExplicit: false,
+    });
+  });
+
   it('marks explicit expense/income types as locked and ignores other values', () => {
     expect(parseAddTransactionLaunch({ type: 'expense' })).toMatchObject({
       initialType: 'expense',

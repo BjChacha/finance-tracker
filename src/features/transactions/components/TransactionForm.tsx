@@ -44,7 +44,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { FormActionBar, type ActionBarRect } from "@/components/form/form-action-bar";
-import { isTapOnSaveBar } from "@/components/form/missed-save-tap";
+import { isTapOnSaveBar, shouldRescueMissedSaveTap } from "@/components/form/missed-save-tap";
 import { scrollInputIntoView } from "@/components/form/scroll-input-into-view";
 import { confirmDiscard } from "@/components/form/confirm-discard";
 import { formLabels } from "@/components/form/labels";
@@ -655,12 +655,22 @@ function TransactionFormComponent(
 		saveBarRectRef.current = null;
 		const touch = lastTouchRef.current;
 		lastTouchRef.current = null;
-		if (!rect || !touch || !canSaveRef.current) return;
+		const action = onActionRef.current;
+		if (
+			!rect ||
+			!touch ||
+			!shouldRescueMissedSaveTap({
+				hasAction: action !== undefined,
+				canSave: canSaveRef.current,
+				typeTransitioning: typeTransitionRef.current !== null,
+			})
+		) {
+			return;
+		}
 		rootRef.current?.measureInWindow((rootX, rootY) => {
 			if (!isTapOnSaveBar(touch, rect, { x: rootX, y: rootY }, Date.now())) return;
-			const action = onActionRef.current;
 			if (action) action();
-			else void handleSave();
+			else void handleSaveRef.current();
 		});
 	}, []);
 
@@ -732,8 +742,10 @@ function TransactionFormComponent(
 	// fixed 字段语义：undefined = 未固定（可预测）；null = 显式固定为空。
 	// 仅在用户真正手选过对应字段时才传入，避免把「未手选」误传为固定空值。
 	// 转账转入只有在用户确实手选了转入账户时才固定，否则保持可预测。
+	const fixedAccountId =
+		accountTouched && accountId != null ? accountId : undefined;
 	const fixedToAccountId =
-		type === "transfer" && accountTouched && toAccountId != null
+		type === "transfer" && toAccountTouched && toAccountId != null
 			? toAccountId
 			: undefined;
 	// 类型未定（新建且用户未手选类型）时不要用当前默认类型的分类树过滤，
@@ -743,7 +755,7 @@ function TransactionFormComponent(
 		type: suggestEnabled && !typeTouched ? null : type,
 		fixed: {
 			categoryId: categoryTouched ? categoryId : undefined,
-			accountId: accountTouched ? accountId : undefined,
+			accountId: fixedAccountId,
 			toAccountId: fixedToAccountId,
 		},
 		amountBaseCents,
@@ -773,7 +785,7 @@ function TransactionFormComponent(
 		type: suggestEnabled && !typeTouched ? null : type,
 		fixed: {
 			categoryId: categoryTouched ? categoryId : rulePick?.categoryId ?? undefined,
-			accountId: accountTouched ? accountId : undefined,
+			accountId: fixedAccountId,
 			toAccountId: fixedToAccountId,
 		},
 		amountBaseCents,
@@ -842,7 +854,7 @@ function TransactionFormComponent(
 	// （走与手动切换相同的重置逻辑，但不标记 typeTouched）；
 	// typeSource==='none' 表示无历史，保留默认 expense 不切换。
 	useEffect(() => {
-		if (!suggestEnabled || typeTouched || categoryTouched || accountTouched) return;
+		if (!suggestEnabled || typeTouched || categoryTouched || accountTouched || toAccountTouched) return;
 		if (!suggestion) return;
 		if (suggestion.type === type) return;
 		if (suggestion.typeSource === "none") return;
@@ -852,6 +864,7 @@ function TransactionFormComponent(
 		typeTouched,
 		categoryTouched,
 		accountTouched,
+		toAccountTouched,
 		suggestion,
 		type,
 	]);
@@ -915,13 +928,23 @@ function TransactionFormComponent(
 			const source = suggestion.accountId;
 			const destination = suggestion.toAccountId;
 			if (!accountTouched) {
-				// 两端都未手选：成对应用（任一非法或相同则跳过）
-				if (!source || !destination || source === destination) return;
-				if (!validAccountIds.has(source) || !validAccountIds.has(destination)) {
+				// 转出未手选：成对应用（转入已手选时保留手选值，仅预测转出）
+				const resolvedDestination = toAccountTouched ? toAccountId : destination;
+				if (
+					!source ||
+					!resolvedDestination ||
+					source === resolvedDestination
+				) {
+					return;
+				}
+				if (
+					!validAccountIds.has(source) ||
+					!validAccountIds.has(resolvedDestination)
+				) {
 					return;
 				}
 				setAccountId(source);
-				if (!toAccountTouched) setToAccountId(destination);
+				if (!toAccountTouched) setToAccountId(resolvedDestination);
 				return;
 			}
 			// 转出账户已手选时仍可预测转入账户（手选过转入则不再覆盖）
@@ -948,6 +971,7 @@ function TransactionFormComponent(
 		accountTouched,
 		toAccountTouched,
 		accountId,
+		toAccountId,
 		type,
 		suggestion,
 		typeSettled,
@@ -1027,6 +1051,7 @@ function TransactionFormComponent(
 	const rootRef = useRef<View>(null);
 	const canSaveRef = useRef(canSave);
 	canSaveRef.current = canSave;
+	const handleSaveRef = useRef<() => Promise<void>>(async () => {});
 	const lastTouchRef = useRef<{ x: number; y: number; at: number } | null>(null);
 	const saveBarRectRef = useRef<ActionBarRect | null>(null);
 	const saveDismissedKeyboardRef = useRef(false);
@@ -1358,6 +1383,7 @@ function TransactionFormComponent(
 			onSaved?.();
 		}
 	}
+	handleSaveRef.current = handleSave;
 
 	useImperativeHandle(
 		ref,
@@ -1659,6 +1685,7 @@ function TransactionFormComponent(
 			>
 				<ScrollView
 					ref={scrollRef}
+					nestedScrollEnabled
 					onLayout={() => requestAnimationFrame(revealFocusedInput)}
 					removeClippedSubviews={Platform.OS === "android"}
 					style={{ flex: 1 }}
@@ -1835,7 +1862,7 @@ function TransactionFormComponent(
 									onExpandedChange={setDestAccountExpanded}
 									onQueryChange={setDestAccountQuery}
 									onSelect={(id) => {
-										setAccountTouched(true);
+										// 只标记转入手选，转出仍可继续预测
 										setToAccountTouched(true);
 										setToAccountId(id);
 									}}
@@ -2018,6 +2045,9 @@ function TransactionFormComponent(
 								: !canSave || typeTransition !== null
 						}
 						keyboardAware={Platform.OS === "android"}
+						onKeyboardRect={(rect) => {
+							saveBarRectRef.current = rect;
+						}}
 					/>
 				)}
 				{keypadVisible && (

@@ -17,7 +17,7 @@ import { showDialog, showToast } from "@/components/dialog";
 import { GeometricLoader } from "@/components/motion/geometric-loader";
 import { SecondarySheetScreen } from "@/components/navigation/secondary-sheet-screen";
 import { getRatesSync } from "@/features/currency";
-import { listRules, recordCategoryOutcome, touchRuleMatch } from "@/features/rules";
+import { listRules, recordCategoryOutcomes, touchRuleMatch } from "@/features/rules";
 import { ensureBaseline } from "@/features/suggestions";
 import { useCreateTransactions } from "@/features/transactions/hooks";
 import { ParseError, type ParseFailure } from "@/features/transactions/natural-language/deepseek";
@@ -173,14 +173,17 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         );
         return;
       }
-      for (const outcome of payload.outcomes) {
-        void recordCategoryOutcome({
+      // 批量聚合单次读-改-写：并发逐笔读改写会让 N 笔只计入 1 笔；失败不影响保存结果
+      void recordCategoryOutcomes(
+        payload.outcomes.map((outcome) => ({
           suggestionOffered: outcome.suggestionOffered,
           suggestionAccepted: outcome.suggestionAccepted,
           nlOffered: outcome.nlOffered,
           nlAccepted: outcome.nlAccepted,
-        });
-        if (outcome.ruleId) void touchRuleMatch(outcome.ruleId);
+        })),
+      ).catch(() => {});
+      for (const outcome of payload.outcomes) {
+        if (outcome.ruleId) void touchRuleMatch(outcome.ruleId).catch(() => {});
       }
       showToast(
         `${copy.savedToastPrefix} ${payload.inputs.length} ${copy.savedToastSuffix}`,
