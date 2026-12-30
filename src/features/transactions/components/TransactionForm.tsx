@@ -104,6 +104,7 @@ import {
 	type TypeTransitionState,
 } from "../transaction-type-transition";
 import type { TxInput } from "../repository";
+import type { TransactionFormDraft } from "../transaction-draft";
 import {
 	keywordFromNote,
 	recordCategoryOutcome,
@@ -142,6 +143,19 @@ export type TxFormInitialValues = {
 type Props = {
 	/** 预填初值。快捷记账等「带预填金额的新建」必须同时显式传 mode="create"。 */
 	initialValues?: Partial<TxFormInitialValues>;
+	/**
+	 * 嵌入式草稿快照初值（审批页内嵌表单）：挂载与会话 hydration 均优先于 initialValues，
+	 * 保留金额表达式等原始文本；存在时可省略 initialValues。
+	 */
+	initialDraft?: TransactionFormDraft;
+	/** 草稿快照上报：相关状态（含挂载/会话 hydration）变化后调用 */
+	onDraftChange?: (draft: TransactionFormDraft) => void;
+	/** 覆盖底部按钮文案（配合 onAction 使用） */
+	actionLabel?: string;
+	/** 覆盖底部无 reviewBlock 时的提示（配合 onAction 使用） */
+	actionHint?: string;
+	/** 提供时底部按钮点击改为调用它：不校验、不 onSubmit、不 toast */
+	onAction?: () => void;
 	/** create：启用分类兜底与智能推荐；edit：两者关闭。缺省按 initialValues ? 'edit' : 'create' 推断。 */
 	mode?: "create" | "edit";
 	/** Explicit previews never fill missing fields from history or fallback choices. */
@@ -190,9 +204,20 @@ const VISIBLE_COUNT = 12;
 const EMPTY_SCORES: ReadonlyMap<string, number> = new Map();
 const EMPTY_TRANSFER_PAIRS: readonly TransferPairScore[] = [];
 
+/** 草稿日期时间解析为 Date（非法时回落当前时间），用于时间选择器初值 */
+function draftDateTime(draft: TransactionFormDraft): Date {
+	const parsed = dayjs(`${draft.dateText} ${draft.timeText}`);
+	return parsed.isValid() ? parsed.toDate() : new Date();
+}
+
 function TransactionFormComponent(
 	{
 		initialValues,
+		initialDraft,
+		onDraftChange,
+		actionLabel,
+		actionHint,
+		onAction,
 		mode: modeProp,
 		prefillPolicy = "suggest",
 		saveBlockedReason,
@@ -217,12 +242,19 @@ function TransactionFormComponent(
 	const reduceMotion = useReducedMotion();
 	const mode = modeProp ?? (initialValues ? "edit" : "create");
 	const submissionLock = useRef(false);
-	const [dateSelected, setDateSelected] = useState(false);
+	// 键盘收起吞掉保存栏点击时的补救动作：草稿模式下应走 onAction 而非校验保存
+	const onActionRef = useRef(onAction);
+	onActionRef.current = onAction;
+	const [dateSelected, setDateSelected] = useState(
+		initialDraft?.dateSelected ?? false,
+	);
 	const reviewBlock = saveBlockedReason ?? (!dateSelected ? dateSelectionRequiredMessage : undefined);
 	const baselineRef = useRef<string | null>(null);
 	// 原始交易类型/分类（仅编辑模式有意义）：切换类型切回原类型时恢复原分类。
-	const originalType = initialValues?.type;
-	const originalCategoryId = initialValues?.categoryId ?? null;
+	const originalType = initialDraft?.type ?? initialValues?.type;
+	const originalCategoryId = initialDraft
+		? initialDraft.categoryId
+		: (initialValues?.categoryId ?? null);
 	const progressiveEditorStage = useProgressiveMount(
 		renderMode === "staged-editor",
 		15,
@@ -236,11 +268,13 @@ function TransactionFormComponent(
 				: 15;
 
 	const [type, setType] = useState<TransactionType>(
-		initialValues?.type ?? "expense",
+		initialDraft?.type ?? initialValues?.type ?? "expense",
 	);
-	// 用户是否已显式指定类型（初始来自 typeLocked 或编辑态；手动切换类型后置 true）
+	// 用户是否已显式指定类型（初始来自 typeLocked、编辑态或草稿快照；手动切换类型后置 true）
 	const [typeTouched, setTypeTouched] = useState(
-		initialValues?.typeLocked === true || mode === "edit",
+		initialDraft != null ||
+			initialValues?.typeLocked === true ||
+			mode === "edit",
 	);
 	const [typeTransition, setTypeTransition] =
 		useState<TypeTransitionState | null>(null);
@@ -250,23 +284,31 @@ function TransactionFormComponent(
 	const typePageHeightRef = useRef(0);
 	const amountShake = useShakeAnimation();
 	const typeVisualPosition = useSharedValue(
-		TRANSACTION_TYPE_INDEX[initialValues?.type ?? "expense"],
+		TRANSACTION_TYPE_INDEX[initialDraft?.type ?? initialValues?.type ?? "expense"],
 	);
 	const [amountText, setAmountText] = useState(
-		initialValues?.amount != null
-			? formatCents(initialValues.amount, { grouping: false })
-			: "",
+		initialDraft
+			? initialDraft.amountText
+			: initialValues?.amount != null
+				? formatCents(initialValues.amount, { grouping: false })
+				: "",
 	);
 	const [feeText, setFeeText] = useState(
-		initialValues?.fee != null && initialValues.fee > 0
-			? formatCents(initialValues.fee, { grouping: false })
-			: "",
+		initialDraft
+			? initialDraft.feeText
+			: initialValues?.fee != null && initialValues.fee > 0
+				? formatCents(initialValues.fee, { grouping: false })
+				: "",
 	);
 	const [accountId, setAccountId] = useState<string | null>(
-		initialValues?.accountId ?? null,
+		initialDraft
+			? initialDraft.accountId
+			: (initialValues?.accountId ?? null),
 	);
 	const [toAccountId, setToAccountId] = useState<string | null>(
-		initialValues?.toAccountId ?? null,
+		initialDraft
+			? initialDraft.toAccountId
+			: (initialValues?.toAccountId ?? null),
 	);
 	const [sourceAccountExpanded, setSourceAccountExpanded] = useState(false);
 	const [sourceAccountQuery, setSourceAccountQuery] = useState("");
@@ -279,27 +321,39 @@ function TransactionFormComponent(
 		setDestAccountQuery("");
 	}, []);
 	const [categoryId, setCategoryId] = useState<string | null>(
-		initialValues?.categoryId ?? null,
+		initialDraft
+			? initialDraft.categoryId
+			: (initialValues?.categoryId ?? null),
 	);
 	const [projectId, setProjectId] = useState<string | null>(
-		initialValues?.projectId ?? null,
+		initialDraft
+			? initialDraft.projectId
+			: (initialValues?.projectId ?? null),
 	);
 	const [dateText, setDateText] = useState(() => {
+		if (initialDraft) return initialDraft.dateText;
 		if (initialValues?.dateMs != null)
 			return dayjs(initialValues.dateMs).format("YYYY-MM-DD");
 		return initialValues?.dateKey ?? todayKey();
 	});
-	const [timeText, setTimeText] = useState(() =>
-		initialValues?.dateMs != null
+	const [timeText, setTimeText] = useState(() => {
+		if (initialDraft) return initialDraft.timeText;
+		return initialValues?.dateMs != null
 			? dayjs(initialValues.dateMs).format("HH:mm")
-			: dayjs().format("HH:mm"),
-	);
+			: dayjs().format("HH:mm");
+	});
 	const [datePickerOpen, setDatePickerOpen] = useState(false);
 	const [timePickerOpen, setTimePickerOpen] = useState(false);
-	const [tempTime, setTempTime] = useState<Date>(() => new Date());
-	const [note, setNote] = useState(initialValues?.note ?? "");
+	const [tempTime, setTempTime] = useState<Date>(() =>
+		initialDraft ? draftDateTime(initialDraft) : new Date(),
+	);
+	const [note, setNote] = useState(
+		initialDraft ? initialDraft.note : (initialValues?.note ?? ""),
+	);
 	// 标签是交易的既有属性（如「智能」表示一句话识别生成），表单不提供编辑，原样带回去。
-	const [tags, setTags] = useState<string[]>(initialValues?.tags ?? []);
+	const [tags, setTags] = useState<string[]>(
+		initialDraft ? initialDraft.tags : (initialValues?.tags ?? []),
+	);
 	const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
 	const [submenu, setSubmenu] = useState<{
 		node: CategoryNode;
@@ -316,10 +370,12 @@ function TransactionFormComponent(
 	// form and exit the quick-add flow; ignore save taps for a beat after a keypad close.
 	const nativeKeypadClosedAtRef = useRef(0);
 	const [keypadVisible, setKeypadVisible] = useState(
-		Platform.OS !== "android" && !initialValues,
+		Platform.OS !== "android" && !initialValues && !initialDraft,
 	);
 	// 交易币种（默认 CNY）+ 币种选择器开关
-	const [currency, setCurrency] = useState(initialValues?.currency ?? "CNY");
+	const [currency, setCurrency] = useState(
+		initialDraft ? initialDraft.currency : (initialValues?.currency ?? "CNY"),
+	);
 	const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
 	const [keyboardVisible, setKeyboardVisible] = useState(false);
 	const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -332,7 +388,9 @@ function TransactionFormComponent(
 		number | null
 	>(null);
 	const [categoryTouched, setCategoryTouched] = useState(
-		initialValues?.categoryId != null,
+		initialDraft
+			? initialDraft.categoryId != null
+			: initialValues?.categoryId != null,
 	);
 	// 当前分类的来源（用于 categorySource 统计与规则提示条）：
 	// nl=一句话识别回填、rule=自动规则、suggestion=统计建议、manual=手选/兜底。
@@ -342,22 +400,28 @@ function TransactionFormComponent(
 		clientTag.startsWith("natural-language:");
 	const [categoryOrigin, setCategoryOrigin] = useState<CategorySource | null>(
 		() =>
-			initialValues?.categoryId != null
-				? isNaturalLanguagePrefill
-					? "nl"
-					: "manual"
-				: null,
+			initialDraft
+				? initialDraft.categorySource
+				: initialValues?.categoryId != null
+					? isNaturalLanguagePrefill
+						? "nl"
+						: "manual"
+					: null,
 	);
 	// 统计建议是否在本会话自动选中过分类（保存时上报采纳率；切类型/回填时重置）
 	const suggestionOfferedRef = useRef(false);
 	// 最近一次规则预填命中的规则 id（保存时累加命中数；note 改后规则换发也能对上）
 	const appliedRuleIdRef = useRef<string | null>(null);
 	const [accountTouched, setAccountTouched] = useState(
-		initialValues?.accountId != null || initialValues?.toAccountId != null,
+		initialDraft
+			? initialDraft.accountId != null || initialDraft.toAccountId != null
+			: initialValues?.accountId != null || initialValues?.toAccountId != null,
 	);
 	// 转入账户是否手选（转账时转出手选后仍可自动预测转入，反之亦然）
 	const [toAccountTouched, setToAccountTouched] = useState(
-		initialValues?.toAccountId != null,
+		initialDraft
+			? initialDraft.toAccountId != null
+			: initialValues?.toAccountId != null,
 	);
 	const scrollRef = useRef<ScrollView>(null);
 	const hydratedSessionKeyRef = useRef<string | number | null>(null);
@@ -393,42 +457,66 @@ function TransactionFormComponent(
 		hydratedSessionKeyRef.current = sessionKey;
 		baselineRef.current = null;
 		reportedSessionKeyRef.current = null;
-		const nextDate =
-			initialValues?.dateMs != null
-				? dayjs(initialValues.dateMs)
-				: dayjs(initialValues?.dateKey ?? todayKey(), "YYYY-MM-DD");
-		const nextType = initialValues?.type ?? "expense";
+		const draft = initialDraft;
+		const nextDate = draft
+			? draftDateTime(draft)
+			: initialValues?.dateMs != null
+				? dayjs(initialValues.dateMs).toDate()
+				: dayjs(initialValues?.dateKey ?? todayKey(), "YYYY-MM-DD").toDate();
+		const nextType = draft?.type ?? initialValues?.type ?? "expense";
 		typeTransitionIdRef.current += 1;
 		typeTransitionRef.current = null;
 		setTypeTransition(null);
 		typeVisualPosition.set(TRANSACTION_TYPE_INDEX[nextType]);
 		setType(nextType);
-		setTypeTouched(initialValues?.typeLocked === true || mode === "edit");
+		setTypeTouched(
+			draft != null ||
+				initialValues?.typeLocked === true ||
+				mode === "edit",
+		);
 		setAmountText(
-			initialValues?.amount != null
-				? formatCents(initialValues.amount, { grouping: false })
-				: "",
+			draft
+				? draft.amountText
+				: initialValues?.amount != null
+					? formatCents(initialValues.amount, { grouping: false })
+					: "",
 		);
 		setFeeText(
-			initialValues?.fee != null && initialValues.fee > 0
-				? formatCents(initialValues.fee, { grouping: false })
-				: "",
+			draft
+				? draft.feeText
+				: initialValues?.fee != null && initialValues.fee > 0
+					? formatCents(initialValues.fee, { grouping: false })
+					: "",
 		);
-		setAccountId(initialValues?.accountId ?? null);
-		setToAccountId(initialValues?.toAccountId ?? null);
-		setCategoryId(initialValues?.categoryId ?? null);
-		setProjectId(initialValues?.projectId ?? null);
-		setDateText(nextDate.format("YYYY-MM-DD"));
-		setDateSelected(false);
+		setAccountId(
+			draft ? draft.accountId : (initialValues?.accountId ?? null),
+		);
+		setToAccountId(
+			draft ? draft.toAccountId : (initialValues?.toAccountId ?? null),
+		);
+		setCategoryId(
+			draft ? draft.categoryId : (initialValues?.categoryId ?? null),
+		);
+		setProjectId(
+			draft ? draft.projectId : (initialValues?.projectId ?? null),
+		);
+		setDateText(
+			draft ? draft.dateText : dayjs(nextDate).format("YYYY-MM-DD"),
+		);
+		setDateSelected(draft ? draft.dateSelected : false);
 		setTimeText(
-			initialValues?.dateMs != null
-				? nextDate.format("HH:mm")
-				: dayjs().format("HH:mm"),
+			draft
+				? draft.timeText
+				: initialValues?.dateMs != null
+					? dayjs(nextDate).format("HH:mm")
+					: dayjs().format("HH:mm"),
 		);
-		setTempTime(nextDate.toDate());
-		setNote(initialValues?.note ?? "");
-		setTags(initialValues?.tags ?? []);
-		setCurrency(initialValues?.currency ?? "CNY");
+		setTempTime(nextDate);
+		setNote(draft ? draft.note : (initialValues?.note ?? ""));
+		setTags(draft ? draft.tags : (initialValues?.tags ?? []));
+		setCurrency(
+			draft ? draft.currency : (initialValues?.currency ?? "CNY"),
+		);
 		setDatePickerOpen(false);
 		setTimePickerOpen(false);
 		setCategoryPickerOpen(false);
@@ -437,28 +525,40 @@ function TransactionFormComponent(
 		setKeypadVisible(false);
 		setKeyboardVisible(false);
 		setConfirmedAmountCents(null);
-		setCategoryTouched(initialValues?.categoryId != null);
+		setCategoryTouched(
+			draft
+				? draft.categoryId != null
+				: initialValues?.categoryId != null,
+		);
 		setCategoryOrigin(
-			initialValues?.categoryId != null
-				? initialValues?.categoryId != null &&
-				  typeof clientTag === "string" &&
-				  clientTag.startsWith("natural-language:")
-					? "nl"
-					: "manual"
-				: null,
+			draft
+				? draft.categorySource
+				: initialValues?.categoryId != null
+					? initialValues?.categoryId != null &&
+					  typeof clientTag === "string" &&
+					  clientTag.startsWith("natural-language:")
+						? "nl"
+						: "manual"
+					: null,
 		);
 		suggestionOfferedRef.current = false;
 		appliedRuleIdRef.current = null;
 		setAccountTouched(
-			initialValues?.accountId != null || initialValues?.toAccountId != null,
+			draft
+				? draft.accountId != null || draft.toAccountId != null
+				: initialValues?.accountId != null || initialValues?.toAccountId != null,
 		);
-		setToAccountTouched(initialValues?.toAccountId != null);
+		setToAccountTouched(
+			draft
+				? draft.toAccountId != null
+				: initialValues?.toAccountId != null,
+		);
 		resetAccountPickers();
 		replaceAmountOnNextNumericRef.current = false;
 		Keyboard.dismiss();
 		scrollRef.current?.scrollTo({ y: 0, animated: false });
 		setHydratedSessionKey(sessionKey);
-	}, [initialValues, sessionKey]);
+	}, [initialDraft, initialValues, sessionKey]);
 
 	useLayoutEffect(() => {
 		if (
@@ -477,6 +577,48 @@ function TransactionFormComponent(
 		editorReadyReportedRef.current = true;
 		onEditorReady?.();
 	}, [editorStage, onEditorReady]);
+
+	// 草稿快照：相关状态变化（含日期/时间选择、dateSelected、分类来源）后上报；
+	// 首次 mount / session hydration 后也会触发一次。
+	const draftSnapshot = useMemo<TransactionFormDraft>(
+		() => ({
+			type,
+			amountText,
+			feeText,
+			accountId,
+			toAccountId,
+			categoryId,
+			projectId,
+			dateText,
+			timeText,
+			dateSelected,
+			note,
+			tags,
+			currency,
+			categorySource: categoryOrigin,
+		}),
+		[
+			type,
+			amountText,
+			feeText,
+			accountId,
+			toAccountId,
+			categoryId,
+			projectId,
+			dateText,
+			timeText,
+			dateSelected,
+			note,
+			tags,
+			currency,
+			categoryOrigin,
+		],
+	);
+	const onDraftChangeRef = useRef(onDraftChange);
+	onDraftChangeRef.current = onDraftChange;
+	useEffect(() => {
+		onDraftChangeRef.current?.(draftSnapshot);
+	}, [draftSnapshot]);
 
 	// 小键盘/币种选择器弹出时，返回键（硬件返回 / header 返回 / modal 滑动）仅收起当前弹层；收起后恢复默认返回。
 	usePreventRemove(keypadVisible || currencyPickerOpen, () => {
@@ -515,7 +657,10 @@ function TransactionFormComponent(
 		lastTouchRef.current = null;
 		if (!rect || !touch || !canSaveRef.current) return;
 		rootRef.current?.measureInWindow((rootX, rootY) => {
-			if (isTapOnSaveBar(touch, rect, { x: rootX, y: rootY }, Date.now())) void handleSave();
+			if (!isTapOnSaveBar(touch, rect, { x: rootX, y: rootY }, Date.now())) return;
+			const action = onActionRef.current;
+			if (action) action();
+			else void handleSave();
 		});
 	}, []);
 
@@ -1851,11 +1996,27 @@ function TransactionFormComponent(
 				{editorStage >= saveStage && (
 					<FormActionBar
 						testID="transaction-save"
-						label={mode === "edit" ? formLabels.saveChanges : zh.common.save}
-						hint={reviewBlock ?? validationMessage ?? (mode === "edit" && dirty ? formLabels.unsaved : undefined)}
-						onPress={handleSave}
+						label={
+							onAction
+								? (actionLabel ?? zh.common.save)
+								: mode === "edit"
+									? formLabels.saveChanges
+									: zh.common.save
+						}
+						hint={
+							onAction
+								? (reviewBlock ?? actionHint)
+								: reviewBlock ??
+									validationMessage ??
+									(mode === "edit" && dirty ? formLabels.unsaved : undefined)
+						}
+						onPress={onAction ?? handleSave}
 						pending={submitting}
-						disabled={!canSave || typeTransition !== null}
+						disabled={
+							onAction
+								? typeTransition !== null || submitting === true
+								: !canSave || typeTransition !== null
+						}
 						keyboardAware={Platform.OS === "android"}
 					/>
 				)}
