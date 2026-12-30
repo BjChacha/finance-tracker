@@ -1,9 +1,24 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { LineChart } from 'react-native-gifted-charts';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { useChartDrawAnimation } from '@/components/motion/use-chart-draw-animation';
-import { useTheme } from '@/theme';
+import { fireSelectionHaptic } from '@/lib/haptics';
+import { motion, useTheme } from '@/theme';
 import { formatCompactYuan, formatCentsWithSymbol } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
 import { dashboardChartLayout } from './chart-layout';
@@ -25,7 +40,7 @@ export type LinePoint = {
   secondary?: number;
 };
 
-type Props = {
+export type TrendLineChartProps = {
   points: LinePoint[];
   primaryColor: string;
   primaryLabel: string;
@@ -36,6 +51,12 @@ type Props = {
   compact?: boolean;
   secondaryDashed?: boolean;
   fillPrimary?: boolean;
+  /** 选择点变化（点按/拖动/默认末点）时回调，供页面头部实时读数 */
+  onActivePointChange?: (point: LinePoint, index: number) => void;
+  /** 隐藏图表下方的默认读数区（自行渲染实时头部时使用） */
+  hideReadout?: boolean;
+  /** 幽灵曲线：上一周期阴影对照（与 points 对齐，单位分） */
+  ghost?: { values: number[]; color?: string };
 };
 
 export function TrendLineChart({
@@ -49,7 +70,10 @@ export function TrendLineChart({
   compact,
   secondaryDashed = false,
   fillPrimary = false,
-}: Props) {
+  onActivePointChange,
+  hideReadout = false,
+  ghost,
+}: TrendLineChartProps) {
   const theme = useTheme();
   const drawAnimation = useChartDrawAnimation();
   const { width: windowW } = useWindowDimensions();
@@ -59,10 +83,45 @@ export function TrendLineChart({
     signature: string;
     index: number;
   } | null>(null);
-  if (points.length === 0) return <ChartEmpty />;
+  const activeCallbackRef = useRef(onActivePointChange);
+  activeCallbackRef.current = onActivePointChange;
+  const transition = useSharedValue(1);
+  const previousSignatureRef = useRef(signature);
+  const transitionStyle = useAnimatedStyle(() => ({
+    opacity: 0.45 + 0.55 * transition.value,
+    transform: [{ translateY: (1 - transition.value) * 3 }],
+  }));
+
   const selectedIndex =
-    selection?.signature === signature ? selection.index : points.length - 1;
-  const selected = points[selectedIndex]!;
+    points.length === 0
+      ? 0
+      : selection?.signature === signature
+        ? Math.min(Math.max(selection.index, 0), points.length - 1)
+        : points.length - 1;
+  const selected = points[selectedIndex];
+  const currentIndexRef = useRef(selectedIndex);
+  currentIndexRef.current = selectedIndex;
+
+  useEffect(() => {
+    if (previousSignatureRef.current === signature) return;
+    previousSignatureRef.current = signature;
+    transition.value = 0;
+    transition.value = withTiming(1, {
+      duration: motion.base * 1.5,
+      easing: Easing.out(Easing.cubic),
+      reduceMotion: ReduceMotion.System,
+    });
+  }, [signature, transition]);
+
+  useEffect(() => {
+    const point = points[selectedIndex];
+    if (point) activeCallbackRef.current?.(point, selectedIndex);
+    // signature 已覆盖数据/周期变化；避免 inline points 数组引发的无谓回调
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIndex, signature]);
+
+  if (points.length === 0) return <ChartEmpty />;
+  const activeSelected = selected ?? points[selectedIndex] ?? points[0]!;
 
   const axisStyle = { color: theme.colors.textSecondary, fontSize: 10 };
 
@@ -70,9 +129,11 @@ export function TrendLineChart({
   // （典型如净资产累计线，值都很大且彼此接近）时用 yAxisOffset 抬下限，
   // 折线充满图表高度；否则维持 0 锚（收支趋势按日补零 → min=0）。
   const vals: number[] = [];
-  for (const p of points) {
+  for (let index = 0; index < points.length; index += 1) {
+    const p = points[index]!;
     vals.push(p.primary / 100);
     if (p.secondary != null) vals.push(p.secondary / 100);
+    if (ghost) vals.push((ghost.values[index] ?? 0) / 100);
   }
   if (fillPrimary) vals.push(0);
   const hasSecondary = points.some((p) => p.secondary !== undefined);
@@ -86,6 +147,12 @@ export function TrendLineChart({
   const secondaryDense = hasSecondary
     ? smoothSamples(
         points.map((p) => (p.secondary ?? 0) / 100),
+        seriesCount,
+      )
+    : null;
+  const ghostDense = ghost
+    ? smoothSamples(
+        points.map((_, index) => (ghost.values[index] ?? 0) / 100),
         seriesCount,
       )
     : null;
@@ -144,16 +211,55 @@ export function TrendLineChart({
         source: points[sampleToPointIndex(index, points.length, factor)]!,
       }))
     : undefined;
+  const data3 = ghostDense ? ghostDense.map((value) => ({ value })) : undefined;
   const axis = lineAxis(vals);
   // The chart library adds the negative area below its configured positive height.
   const positiveHeight =
     ((height ?? 200) * axis.noOfSections) /
     (axis.noOfSections + axis.noOfSectionsBelowXAxis);
 
+  const selectIndex = (next: number, haptic = true) => {
+    const clamped = Math.min(points.length - 1, Math.max(0, next));
+    if (clamped !== currentIndexRef.current) {
+      currentIndexRef.current = clamped;
+      if (haptic) fireSelectionHaptic();
+    }
+    setSelection({ signature, index: clamped });
+  };
+
+  const scrubToX = (x: number) => {
+    if (points.length <= 1) return;
+    const ratio =
+      (x - yAxisLabelWidth - sideSpacing) / Math.max(1e-6, pointSpacing);
+    selectIndex(Math.round(ratio));
+  };
+
+  const scrubPan = Gesture.Pan()
+    .enabled(!compact && points.length > 1)
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-10, 10])
+    .onStart((event) => {
+      scheduleOnRN(scrubToX, event.x);
+    })
+    .onUpdate((event) => {
+      scheduleOnRN(scrubToX, event.x);
+    });
+  const scrubTap = Gesture.Tap()
+    .enabled(!compact && points.length > 1)
+    .onEnd((event, success) => {
+      if (success) scheduleOnRN(scrubToX, event.x);
+    });
+  const scrubGesture = Gesture.Exclusive(scrubPan, scrubTap);
+
+  const stepPoint = (delta: number) => {
+    selectIndex(selectedIndex + delta);
+  };
+
   return (
     <ChartStage variant="rise">
-      <View
+      <Animated.View
         onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
+        style={transitionStyle}
       >
         {!compact && (
           <View style={styles.legend}>
@@ -190,86 +296,113 @@ export function TrendLineChart({
             ) : null}
           </View>
         )}
-        <LineChart
-          key={signature}
-          height={positiveHeight}
-          width={plotWidth}
-          disableScroll
-          data={data}
-          data2={data2}
-          color1={primaryColor}
-          color2={secondaryColor}
-          strokeDashArray2={secondaryDashed ? [5, 4] : undefined}
-          thickness={2}
-          curved={false}
-          hideDataPoints
-          spacing={spacing}
-          initialSpacing={sideSpacing}
-          endSpacing={sideSpacing}
-          {...axis}
-          focusEnabled={!compact}
-          focusTogether
-          showStripOnFocus
-          showDataPointOnFocus
-          unFocusOnPressOut={false}
-          focusedDataPointIndex={compact ? undefined : selectedIndex * factor}
-          onFocus={(_item: unknown, index: number) =>
-            setSelection({
-              signature,
-              index: sampleToPointIndex(index, points.length, factor),
-            })
-          }
-          stripColor={theme.colors.textSecondary}
-          stripOpacity={0.25}
-          rulesLength={plotWidth}
-          xAxisLength={plotWidth}
-          hideRules={compact}
-          hideYAxisText={compact}
-          hideOrigin={compact}
-          yAxisTextStyle={axisStyle}
-          yAxisColor="transparent"
-          xAxisColor={compact ? 'transparent' : theme.colors.border}
-          rulesColor={theme.colors.border}
-          rulesType="dashed"
-          yAxisLabelWidth={yAxisLabelWidth}
-          areaChart={compact}
-          areaChart1={fillPrimary || compact}
-          areaChart2={false}
-          startFillColor1={primaryColor}
-          endFillColor1={primaryColor}
-          startOpacity1={0.14}
-          endOpacity1={0.01}
-          startFillColor={primaryColor}
-          endFillColor={primaryColor}
-          startOpacity={0.22}
-          endOpacity={0}
-          isAnimated={drawAnimation.isAnimated}
-          animationDuration={drawAnimation.animationDuration}
-          formatYLabel={(v) => formatCompactYuan(Number(v))}
-        />
-        {!compact && (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{ paddingTop: 10, gap: 4 }}
-          >
+        <View style={{ position: 'relative', width: plotWidth }}>
+          <LineChart
+            height={positiveHeight}
+            width={plotWidth}
+            disableScroll
+            data={data}
+            data2={data2}
+            data3={data3}
+            color1={primaryColor}
+            color2={secondaryColor}
+            color3={ghost?.color ?? theme.colors.textSecondary}
+            thickness3={1.5}
+            strokeDashArray2={secondaryDashed ? [5, 4] : undefined}
+            strokeDashArray3={[4, 4]}
+            hideDataPoints3
+            areaChart3={false}
+            thickness={2}
+            curved={false}
+            hideDataPoints
+            spacing={spacing}
+            initialSpacing={sideSpacing}
+            endSpacing={sideSpacing}
+            {...axis}
+            focusEnabled={!compact}
+            focusTogether
+            showStripOnFocus
+            showDataPointOnFocus
+            focusedDataPointRadius={5}
+            unFocusOnPressOut={false}
+            focusedDataPointIndex={compact ? undefined : selectedIndex * factor}
+            onFocus={(_item: unknown, index: number) =>
+              selectIndex(sampleToPointIndex(index, points.length, factor))
+            }
+            stripColor={theme.colors.textSecondary}
+            stripOpacity={0.35}
+            rulesLength={plotWidth}
+            xAxisLength={plotWidth}
+            hideRules={compact}
+            hideYAxisText={compact}
+            hideOrigin={compact}
+            yAxisTextStyle={axisStyle}
+            yAxisColor="transparent"
+            xAxisColor={compact ? 'transparent' : theme.colors.border}
+            rulesColor={theme.colors.border}
+            rulesType="dashed"
+            yAxisLabelWidth={yAxisLabelWidth}
+            areaChart={compact}
+            areaChart1={fillPrimary || compact}
+            areaChart2={false}
+            startFillColor1={primaryColor}
+            endFillColor1={primaryColor}
+            startOpacity1={0.14}
+            endOpacity1={0.01}
+            startFillColor={primaryColor}
+            endFillColor={primaryColor}
+            startOpacity={0.22}
+            endOpacity={0}
+            isAnimated={drawAnimation.isAnimated}
+            animationDuration={drawAnimation.animationDuration}
+            animateOnDataChange={drawAnimation.isAnimated}
+            onDataChangeAnimationDuration={motion.base * 2}
+            formatYLabel={(v) => formatCompactYuan(Number(v))}
+          />
+          {!compact && points.length > 1 ? (
+            <GestureDetector gesture={scrubGesture}>
+              <View
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={`${primaryLabel} 趋势图，拖动查看各周期金额`}
+                accessibilityValue={{
+                  text: `${activeSelected.detailLabel ?? activeSelected.label} ${formatCentsWithSymbol(activeSelected.primary)}`,
+                }}
+                accessibilityActions={[
+                  { name: 'increment' },
+                  { name: 'decrement' },
+                ]}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === 'increment') stepPoint(1);
+                  if (event.nativeEvent.actionName === 'decrement')
+                    stepPoint(-1);
+                }}
+                style={StyleSheet.absoluteFill}
+              />
+            </GestureDetector>
+          ) : null}
+        </View>
+        {!compact && !hideReadout && (
+          <View accessibilityLiveRegion="polite" style={{ paddingTop: 10, gap: 4 }}>
             <Text style={{ color: theme.colors.textSecondary, fontSize: 11 }}>
-              {selected.secondaryDetailLabel
-                ? `${primaryLabel} ${selected.detailLabel ?? selected.label} · ${secondaryLabel} ${selected.secondaryDetailLabel}`
-                : `${selected.detailLabel ?? selected.label} · ${copy.choosePoint}`}
+              {activeSelected.secondaryDetailLabel
+                ? `${primaryLabel} ${activeSelected.detailLabel ?? activeSelected.label} · ${secondaryLabel} ${activeSelected.secondaryDetailLabel}`
+                : `${activeSelected.detailLabel ?? activeSelected.label} · ${copy.choosePoint}`}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               <Text style={{ color: primaryColor, fontSize: 12 }}>
-                {primaryLabel} {formatCentsWithSymbol(selected.primary)}
+                {primaryLabel} {formatCentsWithSymbol(activeSelected.primary)}
               </Text>
-              {selected.secondary != null && (
+              {activeSelected.secondary != null && (
                 <Text style={{ color: secondaryColor, fontSize: 12 }}>
-                  {secondaryLabel} {formatCentsWithSymbol(selected.secondary)}
+                  {secondaryLabel}{' '}
+                  {formatCentsWithSymbol(activeSelected.secondary)}
                 </Text>
               )}
             </View>
           </View>
         )}
-      </View>
+      </Animated.View>
     </ChartStage>
   );
 }

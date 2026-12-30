@@ -7,6 +7,9 @@ import {
   DonutChart,
   TrendLineChart,
 } from '@/features/stats';
+import { ScalePressable } from '@/components/motion/scale-pressable';
+import { SlidingIndicator } from '@/components/motion/sliding-indicator';
+import { CategoryTreemap } from '@/features/stats/charts/CategoryTreemap';
 import {
   useCalendarHeatmap,
   useCategoryBreakdown,
@@ -15,6 +18,7 @@ import {
 } from '@/features/stats/hooks';
 import { CategoryDetailCard } from '@/features/stats/cards/CategoryDetailCard';
 import { SpendingFlowCard } from '@/features/stats/cards/SpendingFlowCard';
+import { SunburstBreakdown } from '@/features/stats/cards/SunburstBreakdown';
 import { WeekdayBars } from '@/features/stats/charts/WeekdayBars';
 import { weekdaySummary } from '@/features/stats/weekday-model';
 import { transactionParams } from '@/features/transactions/filters';
@@ -31,12 +35,22 @@ import {
 import { dashboardText as copy } from './labels';
 import { usePeriod } from './use-period';
 
+type BreakdownView = 'donut' | 'sunburst' | 'treemap';
+
+const BREAKDOWN_VIEWS: { id: BreakdownView; label: string }[] = [
+  { id: 'donut', label: copy.viewDonut },
+  { id: 'sunburst', label: copy.viewSunburst },
+  { id: 'treemap', label: copy.viewTreemap },
+];
+
 export function StatsScreen() {
   const period = usePeriod(useLocalSearchParams(), { withAll: true });
   const router = useRouter();
   const { colors } = useTheme();
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [calendarMonth, setCalendarMonth] = useState('');
+  const [breakdownView, setBreakdownView] = useState<BreakdownView>('donut');
+  const [breakdownTabWidth, setBreakdownTabWidth] = useState(0);
   const { range, comparison, granularity, comparisonClamped } = period;
   const firstMonth = range.start.slice(0, 7);
   const lastMonth = range.end.slice(0, 7);
@@ -67,6 +81,59 @@ export function StatsScreen() {
         pct: item.pct,
       })),
     [categories.data],
+  );
+  const breakdownGap = 14;
+  const breakdownItemWidth =
+    breakdownTabWidth > 0
+      ? Math.max(
+          0,
+          (breakdownTabWidth - breakdownGap * (BREAKDOWN_VIEWS.length - 1)) /
+            BREAKDOWN_VIEWS.length,
+        )
+      : 0;
+  const breakdownTabs = (
+    <View
+      onLayout={(event) =>
+        setBreakdownTabWidth(event.nativeEvent.layout.width)
+      }
+      style={{ flexDirection: 'row', gap: breakdownGap }}
+    >
+      <SlidingIndicator
+        index={Math.max(
+          0,
+          BREAKDOWN_VIEWS.findIndex((item) => item.id === breakdownView),
+        )}
+        trackWidth={breakdownTabWidth}
+        itemWidth={breakdownItemWidth}
+        gap={breakdownGap}
+        height={2}
+        radius={1}
+        color={colors.primary}
+        style={{ bottom: 0, top: undefined }}
+      />
+      {BREAKDOWN_VIEWS.map((item) => {
+        const active = item.id === breakdownView;
+        return (
+          <ScalePressable
+            key={item.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => setBreakdownView(item.id)}
+            style={{ paddingBottom: 5 }}
+          >
+            <Text
+              style={{
+                color: active ? colors.text : colors.textSecondary,
+                fontSize: 12,
+                fontWeight: active ? '600' : '400',
+              }}
+            >
+              {item.label}
+            </Text>
+          </ScalePressable>
+        );
+      })}
+    </View>
   );
   const openCategory = (id: string) => {
     const category = categories.data?.find((item) => item.categoryId === id);
@@ -118,13 +185,27 @@ export function StatsScreen() {
               </Pressable>
             ))}
           </View>
-          <Card title={copy.categoryAnalysis}>
+          <Card title={copy.categoryAnalysis} action={breakdownTabs}>
             <QueryNotice queries={[categories]} />
-            {categories.data && (
+            {categories.data && breakdownView === 'donut' && (
               <DonutChart
                 data={donut}
                 centerLabel={copy[type]}
                 onDetails={openCategory}
+              />
+            )}
+            {breakdownView === 'sunburst' && (
+              <SunburstBreakdown
+                range={range}
+                type={type}
+                onOpenCategory={openCategory}
+              />
+            )}
+            {categories.data && breakdownView === 'treemap' && (
+              <CategoryTreemap
+                items={categories.data}
+                onPress={(item) => openCategory(item.categoryId)}
+                onShowAll={() => setBreakdownView('donut')}
               />
             )}
           </Card>

@@ -1,11 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { ScalePressable } from '@/components/motion/scale-pressable';
 import { zh } from '@/i18n/zh';
 import { dayjs } from '@/lib/date';
+import { fireSelectionHaptic } from '@/lib/haptics';
 import { formatCentsWithSymbol, formatCompactCents } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { motion, useTheme } from '@/theme';
 import { heatLevel } from '../transform';
 import { dashboardChartLayout } from './chart-layout';
 
@@ -15,7 +29,7 @@ export type HeatDay = {
   income: number;
 };
 
-type Props = {
+export type CalendarHeatProps = {
   monthKey: string;
   cells: HeatDay[];
 };
@@ -25,12 +39,95 @@ const TOOLTIP_WIDTH = 168;
 const TOOLTIP_HEIGHT = 68;
 const TOOLTIP_OFFSET = 6;
 
-export function CalendarHeat({ monthKey, cells }: Props) {
+function HeatCellView({
+  dateKey,
+  day,
+  expense,
+  income,
+  levelColor,
+  size,
+  selected,
+  onPress,
+}: {
+  dateKey: string;
+  day: number;
+  expense: number;
+  income: number;
+  levelColor: string;
+  size: number;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const focus = useSharedValue(selected ? 1 : 0);
+  useEffect(() => {
+    focus.value = withSpring(selected ? 1 : 0, motion.spring.snappy);
+  }, [focus, selected]);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + 0.07 * focus.value }],
+    zIndex: selected ? 2 : 0,
+  }));
+
+  return (
+    <Animated.View style={animatedStyle}>
+      <ScalePressable
+        accessibilityLabel={`${dateKey}, ${zh.tx.expense} ${formatCentsWithSymbol(expense)}, ${zh.tx.income} ${formatCentsWithSymbol(income)}`}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        android_ripple={{ color: `${theme.colors.primary}20`, borderless: false }}
+        onPress={onPress}
+        pressedScale={0.94}
+        style={[
+          styles.cell,
+          {
+            backgroundColor: levelColor,
+            borderColor: selected ? theme.colors.primary : theme.colors.border,
+            height: size,
+            width: size,
+          },
+        ]}
+      >
+        <Text
+          allowFontScaling={false}
+          style={[styles.day, { color: theme.colors.text }]}
+        >
+          {day}
+        </Text>
+        <Text
+          adjustsFontSizeToFit
+          allowFontScaling={false}
+          minimumFontScale={0.72}
+          numberOfLines={1}
+          style={[styles.amount, { color: theme.colors.expense }]}
+        >
+          {expense > 0 ? `-${formatCompactCents(expense)}` : ' '}
+        </Text>
+        <Text
+          adjustsFontSizeToFit
+          allowFontScaling={false}
+          minimumFontScale={0.72}
+          numberOfLines={1}
+          style={[styles.amount, { color: theme.colors.income }]}
+        >
+          {income > 0 ? `+${formatCompactCents(income)}` : ' '}
+        </Text>
+      </ScalePressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * 消费日历热力图：点按或横向滑动扫过日期查看当月每日金额；
+ * 选中格弹簧聚焦，浮层胶囊显示精确日期与金额。
+ */
+export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
   const theme = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const [selected, setSelected] = useState<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
 
   useEffect(() => {
+    selectedRef.current = null;
     setSelected(null);
   }, [monthKey]);
 
@@ -60,6 +157,32 @@ export function CalendarHeat({ monthKey, cells }: Props) {
     `${theme.colors.expense}40`,
   ];
 
+  const selectDay = (next: string | null, haptic: boolean) => {
+    if (selectedRef.current === next) return;
+    selectedRef.current = next;
+    setSelected(next);
+    if (haptic) fireSelectionHaptic();
+  };
+
+  const scrubTo = (x: number, y: number) => {
+    const col = Math.floor(x / (cellSize + gap));
+    const row = Math.floor(y / (cellSize + gap));
+    if (col < 0 || col > 6 || row < 0) return;
+    const day = row * 7 + col - offset + 1;
+    if (day < 1 || day > daysInMonth) return;
+    selectDay(first.date(day).format('YYYY-MM-DD'), true);
+  };
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-10, 10])
+    .onStart((event) => {
+      scheduleOnRN(scrubTo, event.x, event.y);
+    })
+    .onUpdate((event) => {
+      scheduleOnRN(scrubTo, event.x, event.y);
+    });
+
   const selectedCell = selected
     ? (activityByDay.get(selected) ?? { dateKey: selected, expense: 0, income: 0 })
     : null;
@@ -85,109 +208,93 @@ export function CalendarHeat({ monthKey, cells }: Props) {
             <Text
               key={weekday}
               allowFontScaling={false}
-              style={[styles.weekday, { color: theme.colors.textSecondary, width: cellSize }]}
+              style={[
+                styles.weekday,
+                { color: theme.colors.textSecondary, width: cellSize },
+              ]}
             >
               {weekday}
             </Text>
           ))}
         </View>
 
-        <View style={[styles.grid, { gap, width }]}>
-          {Array.from({ length: offset }, (_, index) => (
-            <View key={`empty-${index}`} style={{ height: cellSize, width: cellSize }} />
-          ))}
+        <GestureDetector gesture={pan}>
+          <View style={[styles.grid, { gap, width }]}>
+            {Array.from({ length: offset }, (_, index) => (
+              <View
+                key={`empty-${index}`}
+                style={{ height: cellSize, width: cellSize }}
+              />
+            ))}
 
-          {Array.from({ length: daysInMonth }, (_, index) => {
-            const day = index + 1;
-            const dateKey = first.date(day).format('YYYY-MM-DD');
-            const activity = activityByDay.get(dateKey);
-            const expense = activity?.expense ?? 0;
-            const income = activity?.income ?? 0;
-            const level = heatLevel(expense, maxExpense);
-            const isSelected = selected === dateKey;
+            {Array.from({ length: daysInMonth }, (_, index) => {
+              const day = index + 1;
+              const dateKey = first.date(day).format('YYYY-MM-DD');
+              const activity = activityByDay.get(dateKey);
+              const expense = activity?.expense ?? 0;
+              const income = activity?.income ?? 0;
+              const level = heatLevel(expense, maxExpense);
+              const isSelected = selected === dateKey;
 
-            return (
-              <ScalePressable
-                key={dateKey}
-                accessibilityLabel={`${dateKey}, ${zh.tx.expense} ${formatCentsWithSymbol(expense)}, ${zh.tx.income} ${formatCentsWithSymbol(income)}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                android_ripple={{ color: `${theme.colors.primary}20`, borderless: false }}
-                onPress={() => setSelected((current) => (current === dateKey ? null : dateKey))}
-                pressedScale={0.94}
+              return (
+                <HeatCellView
+                  key={dateKey}
+                  dateKey={dateKey}
+                  day={day}
+                  expense={expense}
+                  income={income}
+                  levelColor={levelColors[level]}
+                  size={cellSize}
+                  selected={isSelected}
+                  onPress={() => selectDay(isSelected ? null : dateKey, true)}
+                />
+              );
+            })}
+
+            {selectedCell ? (
+              <Pressable
+                pointerEvents="none"
                 style={[
-                  styles.cell,
+                  styles.tooltip,
                   {
-                    backgroundColor: levelColors[level],
-                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                    height: cellSize,
-                    width: cellSize,
+                    backgroundColor: theme.colors.card,
+                    borderColor: theme.colors.border,
+                    left: tooltipLeft,
+                    top: tooltipTop,
                   },
                 ]}
               >
-                <Text
-                  allowFontScaling={false}
-                  style={[styles.day, { color: theme.colors.text }]}
-                >
-                  {day}
+                <Text style={[styles.tooltipDate, { color: theme.colors.text }]}>
+                  {dayjs(selectedCell.dateKey).format('M月D日')}
                 </Text>
-                <Text
-                  adjustsFontSizeToFit
-                  allowFontScaling={false}
-                  minimumFontScale={0.72}
-                  numberOfLines={1}
-                  style={[styles.amount, { color: theme.colors.expense }]}
-                >
-                  {expense > 0 ? `-${formatCompactCents(expense)}` : ' '}
-                </Text>
-                <Text
-                  adjustsFontSizeToFit
-                  allowFontScaling={false}
-                  minimumFontScale={0.72}
-                  numberOfLines={1}
-                  style={[styles.amount, { color: theme.colors.income }]}
-                >
-                  {income > 0 ? `+${formatCompactCents(income)}` : ' '}
-                </Text>
-              </ScalePressable>
-            );
-          })}
-
-          {selectedCell ? (
-            <Pressable
-              pointerEvents="none"
-              style={[
-                styles.tooltip,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderColor: theme.colors.border,
-                  left: tooltipLeft,
-                  top: tooltipTop,
-                },
-              ]}
-            >
-              <Text style={[styles.tooltipDate, { color: theme.colors.text }]}>
-                {dayjs(selectedCell.dateKey).format('M月D日')}
-              </Text>
-              <View style={styles.tooltipRow}>
-                <Text style={[styles.tooltipLabel, { color: theme.colors.expense }]}>
-                  {zh.tx.expense}
-                </Text>
-                <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
-                  {formatCentsWithSymbol(selectedCell.expense)}
-                </Text>
-              </View>
-              <View style={styles.tooltipRow}>
-                <Text style={[styles.tooltipLabel, { color: theme.colors.income }]}>
-                  {zh.tx.income}
-                </Text>
-                <Text style={[styles.tooltipAmount, { color: theme.colors.text }]}>
-                  {formatCentsWithSymbol(selectedCell.income)}
-                </Text>
-              </View>
-            </Pressable>
-          ) : null}
-        </View>
+                <View style={styles.tooltipRow}>
+                  <Text
+                    style={[styles.tooltipLabel, { color: theme.colors.expense }]}
+                  >
+                    {zh.tx.expense}
+                  </Text>
+                  <Text
+                    style={[styles.tooltipAmount, { color: theme.colors.text }]}
+                  >
+                    {formatCentsWithSymbol(selectedCell.expense)}
+                  </Text>
+                </View>
+                <View style={styles.tooltipRow}>
+                  <Text
+                    style={[styles.tooltipLabel, { color: theme.colors.income }]}
+                  >
+                    {zh.tx.income}
+                  </Text>
+                  <Text
+                    style={[styles.tooltipAmount, { color: theme.colors.text }]}
+                  >
+                    {formatCentsWithSymbol(selectedCell.income)}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+          </View>
+        </GestureDetector>
       </View>
     </ChartStage>
   );

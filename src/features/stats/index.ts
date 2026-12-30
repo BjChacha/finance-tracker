@@ -3,16 +3,20 @@ export {
 	useCalendarHeatmap,
 	useCategoryBreakdown,
 	useCategoryRank,
+	useCategorySunburst,
 	useMonthlyCompare,
 	useNetWorthTrend,
 	useTransactionDateRange,
 	useTransactionSummary,
 	useTrend,
+	useWeekdayTotals,
 } from "./hooks";
 export type {
 	AccountSlice,
 	BreakdownType,
 	CategorySlice,
+	CategorySunburstGroup,
+	CategorySunburstLeaf,
 	HeatCell,
 	MonthCompare,
 	StatsRange,
@@ -20,9 +24,51 @@ export type {
 } from "./repository";
 export { axisLabel } from "./transform";
 export type { NetWorthPoint, TrendGranularity, TrendPoint } from "./transform";
-export { CalendarHeat } from "./charts/CalendarHeat";
 export { dashboardChartLayout } from "./charts/chart-layout";
-export { CompareBarChart } from "./charts/CompareBarChart";
-export { DonutChart, type DonutSlice } from "./charts/DonutChart";
-export { HBarList, type HBarItem } from "./charts/HBarList";
-export { TrendLineChart, type LinePoint } from "./charts/TrendLineChart";
+export {
+	ActivityRingsChart,
+	CalendarHeat,
+	CategoryTreemap,
+	ChartEmpty,
+	CompareBarChart,
+	DialGaugeChart,
+	DonutChart,
+	HBarList,
+	MultiSeriesLineChart,
+	SankeyChart,
+	ShareBarChart,
+	SunburstChart,
+	TrendLineChart,
+	VerticalBars,
+	WeekdayBars,
+} from "./charts";
+export type {
+	ActivityRing,
+	ActivityRingsChartProps,
+	CalendarHeatProps,
+	CategoryTreemapProps,
+	CompareBarChartProps,
+	CompareGroup,
+	DialGaugeChartProps,
+	DonutChartProps,
+	DonutSlice,
+	HBarItem,
+	HBarListProps,
+	HeatDay,
+	LinePoint,
+	MultiSeries,
+	MultiSeriesLineChartProps,
+	MultiSeriesPoint,
+	SankeyChartProps,
+	ShareBarChartItem,
+	ShareBarChartProps,
+	SunburstChartProps,
+	SunburstChild,
+	SunburstNode,
+	TrendLineChartProps,
+	VerticalBarsGroup,
+	VerticalBarsProps,
+	VerticalBarsSeries,
+	WeekdayBar,
+	WeekdayBarsProps,
+} from "./charts";

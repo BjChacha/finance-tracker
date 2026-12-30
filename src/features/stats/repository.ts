@@ -146,6 +146,155 @@ export async function categoryBreakdown(
   return withPercent(rows.sort((a, b) => b.total - a.total));
 }
 
+export type CategorySunburstLeaf = {
+  id: string;
+  label: string;
+  color: string;
+  total: number;
+  /** 占该类型总额的百分比（一位小数） */
+  pct: number;
+};
+
+export type CategorySunburstGroup = {
+  id: string;
+  label: string;
+  color: string;
+  total: number;
+  children: CategorySunburstLeaf[];
+};
+
+/**
+ * 两级分类（一级 → 二级）汇总，供旭日图使用。
+ * 没有子分类的一级分类会以自身作为唯一子节点；未分类归到一个兜底父节点。
+ */
+export async function categorySunburst(
+  range: StatsRange,
+  type: BreakdownType,
+): Promise<CategorySunburstGroup[]> {
+  const sunburstParent = alias(categories, 'sunburst_parent');
+  const totalExpr = sql<number>`SUM(${transactions.amountBaseCents})`.mapWith(
+    Number,
+  );
+  const parentIdExpr = sql<string>`COALESCE(${sunburstParent.id}, ${categories.id}, ${UNCATEGORIZED_ID})`;
+  const parentNameExpr = sql<string>`COALESCE(${sunburstParent.name}, ${categories.name}, '未分类')`;
+  const parentColorExpr = sql<string>`COALESCE(${sunburstParent.color}, ${categories.color}, '#9CA3AF')`;
+  const childIdExpr = sql<string>`COALESCE(${categories.id}, ${UNCATEGORIZED_ID})`;
+  const childNameExpr = sql<string>`COALESCE(${categories.name}, '未分类')`;
+  const childColorExpr = sql<string>`COALESCE(${categories.color}, '#9CA3AF')`;
+
+  const rows = await asyncDb
+    .select({
+      parentId: parentIdExpr,
+      parentName: parentNameExpr,
+      parentColor: parentColorExpr,
+      childId: childIdExpr,
+      childName: childNameExpr,
+      childColor: childColorExpr,
+      total: totalExpr,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(sunburstParent, eq(categories.parentId, sunburstParent.id))
+    .where(and(inRange(range), eq(transactions.type, type)))
+    .groupBy(
+      parentIdExpr,
+      parentNameExpr,
+      parentColorExpr,
+      childIdExpr,
+      childNameExpr,
+      childColorExpr,
+    );
+
+  const groups = new Map<
+    string,
+    {
+      id: string;
+      label: string;
+      color: string;
+      children: Map<string, { id: string; label: string; color: string; total: number }>;
+    }
+  >();
+  for (const row of rows) {
+    if (!(row.total > 0)) continue;
+    let group = groups.get(row.parentId);
+    if (!group) {
+      group = {
+        id: row.parentId,
+        label: row.parentName,
+        color: row.parentColor,
+        children: new Map(),
+      };
+      groups.set(row.parentId, group);
+    }
+    const childKey = `${row.parentId}:${row.childId}`;
+    const existing = group.children.get(childKey);
+    if (existing) existing.total += row.total;
+    else {
+      group.children.set(childKey, {
+        id: row.childId,
+        label: row.childName,
+        color: row.childColor,
+        total: row.total,
+      });
+    }
+  }
+
+  const built: CategorySunburstGroup[] = [...groups.values()].map((group) => {
+    const children = [...group.children.values()]
+      .map((child) => ({ ...child, pct: 0 }))
+      .sort((a, b) => b.total - a.total);
+    const total = children.reduce((sum, child) => sum + child.total, 0);
+    return {
+      id: group.id,
+      label: group.label,
+      color: group.color,
+      total,
+      children,
+    };
+  });
+
+  if (type === 'expense') {
+    const [fees] = await asyncDb
+      .select({
+        total: sql<number>`COALESCE(SUM(${transferFeeAmount()}), 0)`.mapWith(
+          Number,
+        ),
+      })
+      .from(transactions)
+      .where(and(inRange(range), eq(transactions.type, 'transfer')));
+    if (fees && fees.total > 0) {
+      built.push({
+        id: TRANSFER_FEES_ID,
+        label: '转账手续费',
+        color: '#64748B',
+        total: fees.total,
+        children: [
+          {
+            id: `${TRANSFER_FEES_ID}__self`,
+            label: '转账手续费',
+            color: '#64748B',
+            total: fees.total,
+            pct: 0,
+          },
+        ],
+      });
+    }
+  }
+
+  built.sort((a, b) => b.total - a.total);
+  const grandTotal = built.reduce((sum, group) => sum + group.total, 0);
+  return built.map((group) => ({
+    ...group,
+    children: group.children.map((child) => ({
+      ...child,
+      pct:
+        grandTotal > 0
+          ? Math.round((child.total / grandTotal) * 1000) / 10
+          : 0,
+    })),
+  }));
+}
+
 /** 收支趋势：SQL 按日聚合后在内存按粒度分组补零（周起始由 dayjs zh-cn 计算） */
 export async function trend(
 	granularity: TrendGranularity,

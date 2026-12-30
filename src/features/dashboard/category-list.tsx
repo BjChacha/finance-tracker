@@ -1,14 +1,149 @@
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { Icon } from '@/components/Icon';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import type { CategorySlice } from '@/features/stats/repository';
+import { ShareBarChart } from '@/features/stats/charts/ShareBarChart';
 import { CategoryTreemap } from '@/features/stats/charts/CategoryTreemap';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { trendColor } from '@/lib/trend';
-import { useTheme } from '@/theme';
+import { motion, useTheme, withAlpha } from '@/theme';
 import { CategorySheet } from './category-sheet';
 import { dashboardStyles, TextAction } from './components';
 import { dashboardText as copy } from './labels';
+
+function CategoryRow({
+  item,
+  total,
+  delta,
+  previous,
+  showComposition,
+  selected,
+  dimmed,
+  onPress,
+}: {
+  item: CategorySlice;
+  total: number;
+  delta: number;
+  previous?: CategorySlice[];
+  showComposition: boolean;
+  selected: boolean;
+  dimmed: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const focus = useSharedValue(selected ? 1 : 0);
+  const dim = useSharedValue(dimmed ? 1 : 0);
+
+  useEffect(() => {
+    focus.value = withSpring(selected ? 1 : 0, motion.spring.snappy);
+    dim.value = withSpring(dimmed ? 1 : 0, motion.spring.snappy);
+  }, [dim, dimmed, focus, selected]);
+
+  const rowStyle = useAnimatedStyle(() => ({
+    opacity: 1 - 0.5 * dim.value,
+  }));
+  const highlightStyle = useAnimatedStyle(() => ({
+    opacity: focus.value,
+  }));
+
+  return (
+    <Animated.View style={[styles.rowWrap, rowStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          styles.rowHighlight,
+          { backgroundColor: withAlpha(item.color, 0.12) },
+          highlightStyle,
+        ]}
+      />
+      <ScalePressable
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={`${item.name} ${formatCentsWithSymbol(item.total)} ${item.pct}% ${copy.details}`}
+        onPress={onPress}
+        style={{ minHeight: 48, paddingVertical: 8, gap: 5 }}
+      >
+        <View style={dashboardStyles.between}>
+          <View
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: item.color,
+              }}
+            />
+            <Text style={{ color: colors.text, fontSize: 14, flex: 1 }}>
+              {item.name}
+            </Text>
+          </View>
+          <Text
+            style={[
+              dashboardStyles.number,
+              { color: colors.text, fontSize: 14 },
+            ]}
+          >
+            {formatCentsWithSymbol(item.total)}
+          </Text>
+          <Icon
+            name="chevron-right"
+            size={14}
+            color={colors.textSecondary}
+          />
+        </View>
+        {!showComposition && (
+          <View
+            style={{
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: colors.border,
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                height: 5,
+                borderRadius: 3,
+                width: `${(item.total / total) * 100}%`,
+                backgroundColor: item.color,
+              }}
+            />
+          </View>
+        )}
+        <View style={dashboardStyles.between}>
+          <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+            {copy.percent} {item.pct}%
+          </Text>
+          {previous && (
+            <Text
+              style={{
+                fontSize: 11,
+                color: trendColor(delta, false, colors),
+              }}
+            >
+              {copy.versus} {delta > 0 ? '+' : ''}
+              {formatCentsWithSymbol(delta)}
+            </Text>
+          )}
+        </View>
+      </ScalePressable>
+    </Animated.View>
+  );
+}
 
 export function CategoryList({
   items,
@@ -29,6 +164,7 @@ export function CategoryList({
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const before = new Map(
     previous?.map((item) => [item.categoryId, item.total]),
   );
@@ -42,96 +178,53 @@ export function CategoryList({
         {copy.emptySpending}
       </Text>
     );
+  const activeExists =
+    selectedId != null && items.some((item) => item.categoryId === selectedId);
+  const visibleItems = expanded || !expandable ? items : items.slice(0, 5);
   return (
     <View style={{ gap: 6 }}>
+      {items.length > 1 && (
+        <ShareBarChart
+          items={items.map((item) => ({
+            id: item.categoryId,
+            label: item.name,
+            value: item.total,
+            color: item.color,
+          }))}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          height={12}
+        />
+      )}
       {showComposition && (
         <CategoryTreemap
           items={items}
-          onPress={onPress}
+          onPress={(item) => {
+            setSelectedId(item.categoryId);
+            onPress(item);
+          }}
           onShowAll={() => setSheetOpen(true)}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
         />
       )}
-      {(expanded || !expandable ? items : items.slice(0, 5)).map((item) => {
+      {visibleItems.map((item) => {
         const delta = item.total - (before.get(item.categoryId) ?? 0);
         return (
-          <Pressable
+          <CategoryRow
             key={item.categoryId}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name} ${formatCentsWithSymbol(item.total)} ${item.pct}% ${copy.details}`}
-            onPress={() => onPress(item)}
-            style={{ minHeight: 48, paddingVertical: 8, gap: 5 }}
-          >
-            <View style={dashboardStyles.between}>
-              <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: item.color,
-                  }}
-                />
-                <Text style={{ color: colors.text, fontSize: 14, flex: 1 }}>
-                  {item.name}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  dashboardStyles.number,
-                  { color: colors.text, fontSize: 14 },
-                ]}
-              >
-                {formatCentsWithSymbol(item.total)}
-              </Text>
-              <Icon
-                name="chevron-right"
-                size={14}
-                color={colors.textSecondary}
-              />
-            </View>
-            {!showComposition && (
-              <View
-                style={{
-                  height: 5,
-                  borderRadius: 3,
-                  backgroundColor: colors.border,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  style={{
-                    height: 5,
-                    borderRadius: 3,
-                    width: `${(item.total / total) * 100}%`,
-                    backgroundColor: item.color,
-                  }}
-                />
-              </View>
-            )}
-            <View style={dashboardStyles.between}>
-              <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                {copy.percent} {item.pct}%
-              </Text>
-              {previous && (
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: trendColor(delta, false, colors),
-                  }}
-                >
-                  {copy.versus} {delta > 0 ? '+' : ''}
-                  {formatCentsWithSymbol(delta)}
-                </Text>
-              )}
-            </View>
-          </Pressable>
+            item={item}
+            total={total}
+            delta={delta}
+            previous={previous}
+            showComposition={showComposition}
+            selected={selectedId === item.categoryId}
+            dimmed={activeExists && selectedId !== item.categoryId}
+            onPress={() => {
+              setSelectedId(item.categoryId);
+              onPress(item);
+            }}
+          />
         );
       })}
       {expandable && items.length > 5 && (
@@ -150,3 +243,8 @@ export function CategoryList({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  rowWrap: { position: 'relative', borderRadius: 10 },
+  rowHighlight: { borderRadius: 10 },
+});

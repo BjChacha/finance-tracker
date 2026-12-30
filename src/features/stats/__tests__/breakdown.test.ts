@@ -1,4 +1,4 @@
-import { categoryBreakdown } from '../repository';
+import { categoryBreakdown, categorySunburst } from '../repository';
 import { sqlite } from '@/db/client';
 
 jest.mock('@/features/accounts', () => ({ listAccountsWithBalance: jest.fn() }));
@@ -54,4 +54,25 @@ it('includes unclassified expenses and converted fees without counting transfer 
 it('keeps income and category drill-down scoped to the selected type and parent', async () => {
   expect((await categoryBreakdown(range, 'income')).map((row) => row.total)).toEqual([30000]);
   expect((await categoryBreakdown(range, 'expense', 'parent')).map((row) => row.total)).toEqual([5000, 2500]);
+});
+
+it('groups two-level categories for the sunburst while keeping fees and uncategorized', async () => {
+  const rows = await categorySunburst(range, 'expense');
+  expect(rows.map((row) => [row.id, row.total])).toEqual([
+    ['parent', 7500],
+    ['__uncategorized__', 1000],
+    ['__transfer_fees__', 20],
+  ]);
+  const parent = rows[0]!;
+  expect(parent.label).toBe('Transport');
+  expect(parent.color).toBe('#123456');
+  expect(parent.children.map((child) => [child.id, child.label, child.total])).toEqual([
+    ['parent', 'Transport', 5000],
+    ['child', 'Taxi', 2500],
+  ]);
+  expect(parent.children[1]!.pct).toBe(29.3);
+  // 无子分类的一级分类会以自身作为唯一子节点
+  const uncategorized = rows[1]!;
+  expect(uncategorized.children).toHaveLength(1);
+  expect(uncategorized.children[0]!.id).toBe('__uncategorized__');
 });

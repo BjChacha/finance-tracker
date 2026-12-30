@@ -1,4 +1,4 @@
-import { sankeyLayout } from '../sankey-layout';
+import { ribbonIdFor, sankeyLayout, traceSankeyFlow } from '../sankey-layout';
 import type { FlowLink, FlowNode } from '../../sankey-model';
 
 const node = (id: string, total: number): FlowNode => ({
@@ -135,5 +135,64 @@ describe('sankeyLayout', () => {
     );
     const { ribbons } = sankeyLayout(input, 300, 200);
     expect(ribbons).toHaveLength(1);
+  });
+});
+
+
+describe('traceSankeyFlow', () => {
+  const traced = flow(
+    [node('cash', 300), node('card', 100), node('alipay', 200)],
+    [node('food', 250), node('traffic', 150), node('shop', 200)],
+    [
+      { source: 'cash', target: 'food', value: 200 },
+      { source: 'cash', target: 'traffic', value: 100 },
+      { source: 'card', target: 'food', value: 50 },
+      { source: 'card', target: 'traffic', value: 50 },
+      { source: 'alipay', target: 'shop', value: 200 },
+    ],
+  );
+
+  it('traces all downstream ribbons and nodes from a left node', () => {
+    const trace = traceSankeyFlow(traced, { kind: 'node', side: 'left', id: 'cash' });
+    expect([...trace.ribbonIds].sort()).toEqual(
+      [ribbonIdFor('cash', 'food'), ribbonIdFor('cash', 'traffic')].sort(),
+    );
+    expect(trace.nodeKeys).toEqual(
+      new Set(['left:cash', 'right:food', 'right:traffic']),
+    );
+    expect(trace.total).toBe(300);
+  });
+
+  it('traces all upstream ribbons and nodes from a right node', () => {
+    const trace = traceSankeyFlow(traced, { kind: 'node', side: 'right', id: 'food' });
+    expect(trace.ribbonIds.size).toBe(2);
+    expect(trace.ribbonIds.has(ribbonIdFor('cash', 'food'))).toBe(true);
+    expect(trace.ribbonIds.has(ribbonIdFor('card', 'food'))).toBe(true);
+    expect(trace.nodeKeys).toEqual(
+      new Set(['right:food', 'left:cash', 'left:card']),
+    );
+    expect(trace.total).toBe(250);
+  });
+
+  it('traces a single ribbon end-to-end and handles empty selection', () => {
+    const trace = traceSankeyFlow(traced, {
+      kind: 'ribbon',
+      id: ribbonIdFor('alipay', 'shop'),
+    });
+    expect([...trace.ribbonIds]).toEqual([ribbonIdFor('alipay', 'shop')]);
+    expect(trace.nodeKeys).toEqual(new Set(['left:alipay', 'right:shop']));
+    expect(trace.total).toBe(200);
+
+    const empty = traceSankeyFlow(traced, null);
+    expect(empty.ribbonIds.size).toBe(0);
+    expect(empty.nodeKeys.size).toBe(0);
+    expect(empty.total).toBe(0);
+    const missing = traceSankeyFlow(traced, {
+      kind: 'node',
+      side: 'left',
+      id: 'nope',
+    });
+    expect(missing.total).toBe(0);
+    expect(missing.ribbonIds.size).toBe(0);
   });
 });

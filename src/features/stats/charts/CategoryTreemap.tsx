@@ -1,12 +1,18 @@
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { Icon } from '@/components/Icon';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { ScalePressable } from '@/components/motion/scale-pressable';
 import { StaggerItem } from '@/components/motion/stagger-item';
 import type { CategorySlice } from '../repository';
+import { fireSelectionHaptic } from '@/lib/haptics';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { motion, useTheme } from '@/theme';
 import { dashboardText as copy } from '@/features/dashboard/labels';
 import { treemapLayout } from './treemap-layout';
 
@@ -18,17 +24,175 @@ type Tile = {
   category?: CategorySlice;
 };
 
+type TreemapTileProps = {
+  item: Tile;
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  total: number;
+  selected: boolean;
+  dimmed: boolean;
+  onPress: () => void;
+};
+
+function TreemapTile({
+  item,
+  index,
+  x,
+  y,
+  width: w,
+  height: h,
+  total,
+  selected,
+  dimmed,
+  onPress,
+}: TreemapTileProps) {
+  const { colors, dark } = useTheme();
+  const focus = useSharedValue(selected ? 1 : 0);
+  const dim = useSharedValue(dimmed ? 1 : 0);
+
+  useEffect(() => {
+    focus.value = withSpring(selected ? 1 : 0, motion.spring.snappy);
+    dim.value = withSpring(dimmed ? 1 : 0, motion.spring.snappy);
+  }, [dim, dimmed, focus, selected]);
+
+  const dimStyle = useAnimatedStyle(() => ({
+    opacity: 1 - 0.58 * dim.value,
+  }));
+  const focusStyle = useAnimatedStyle(() => ({
+    opacity: focus.value,
+  }));
+
+  const showName = w >= 34 && h >= 20;
+  const showPct = w >= 52 && h >= 56;
+  const interactive = w >= 44 && h >= 44;
+  const padding = showName
+    ? Math.min(10, Math.max(3, Math.round(w / 10)))
+    : 0;
+  const pct = Math.round((item.value / total) * 1000) / 10;
+
+  const tileStyle = {
+    position: 'absolute' as const,
+    left: x,
+    top: y,
+    width: w,
+    height: h,
+    borderWidth: 1.5,
+    borderColor: colors.background,
+    borderRadius: 7,
+    overflow: 'hidden' as const,
+    backgroundColor: colors.card,
+  };
+
+  const content = (
+    <View
+      pointerEvents="none"
+      style={{
+        flex: 1,
+        justifyContent: 'center',
+        padding,
+      }}
+    >
+      {showName && (
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={{
+            fontSize: w >= 90 ? 12 : 10,
+            color: colors.text,
+            fontWeight: '600',
+          }}
+        >
+          {item.name}
+        </Text>
+      )}
+      {showPct && (
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: w > 100 ? 22 : 15,
+            color: colors.text,
+            fontWeight: '600',
+            fontVariant: ['tabular-nums'],
+            marginTop: 3,
+          }}
+        >
+          {pct}%
+        </Text>
+      )}
+    </View>
+  );
+
+  return (
+    <StaggerItem index={index} stagger={45} maxDelay={270}>
+      <Animated.View style={[tileStyle, dimStyle]}>
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: item.color, opacity: dark ? 0.28 : 0.18 },
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderWidth: 2,
+              borderColor: colors.primary,
+              borderRadius: 5,
+            },
+            focusStyle,
+          ]}
+        />
+        {interactive ? (
+          <ScalePressable
+            accessible
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`${item.name} ${formatCentsWithSymbol(item.value)} ${pct}%`}
+            onPress={onPress}
+            style={StyleSheet.absoluteFill}
+          >
+            {content}
+          </ScalePressable>
+        ) : (
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            style={{ flex: 1 }}
+          >
+            {content}
+          </View>
+        )}
+      </Animated.View>
+    </StaggerItem>
+  );
+}
+
+export type CategoryTreemapProps = {
+  items: CategorySlice[];
+  onPress: (item: CategorySlice) => void;
+  onShowAll: () => void;
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
+};
+
 export function CategoryTreemap({
   items,
   onPress,
   onShowAll,
-}: {
-  items: CategorySlice[];
-  onPress: (item: CategorySlice) => void;
-  onShowAll: () => void;
-}) {
-  const { colors, dark } = useTheme();
+  selectedId,
+  onSelect,
+}: CategoryTreemapProps) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
+  const [innerSelected, setInnerSelected] = useState<string | null>(null);
+  const controlled = selectedId !== undefined;
+  const activeKey = controlled ? selectedId : innerSelected;
   const sorted = items
     .filter((item) => item.total > 0)
     .slice()
@@ -53,6 +217,16 @@ export function CategoryTreemap({
   const height = 132;
   const cornerWidth = 48;
   const cornerHeight = 32;
+  const activeExists =
+    activeKey != null && tiles.some((tile) => tile.key === activeKey);
+
+  const selectKey = (key: string) => {
+    const next = activeKey === key ? null : key;
+    if (!controlled) setInnerSelected(next);
+    fireSelectionHaptic();
+    onSelect?.(next === 'remainder' ? null : next);
+  };
+
   return (
     <ChartStage variant="fade">
       <View>
@@ -62,97 +236,25 @@ export function CategoryTreemap({
           style={{ height, width: '100%' }}
         >
           {treemapLayout(tiles, width, height).map(
-            ({ item, x, y, width: w, height: h }, index) => {
-              // 小色块也要能认出是什么：只按容纳一行小字的最低尺寸判断，
-              // 字号随宽度收缩，超宽内容省略号截断（以前整块空白＝看不出分类）。
-              const showName = w >= 34 && h >= 20;
-              const showPct = w >= 52 && h >= 56;
-              const interactive = w >= 44 && h >= 44;
-              const padding = showName
-                ? Math.min(10, Math.max(3, Math.round(w / 10)))
-                : 0;
-              const pct = Math.round((item.value / total) * 1000) / 10;
-              const tileBody = (
-                <>
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      backgroundColor: item.color,
-                      opacity: dark ? 0.28 : 0.18,
-                    }}
-                  />
-                  {showName && (
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      style={{
-                        fontSize: w >= 90 ? 12 : 10,
-                        color: colors.text,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {item.name}
-                    </Text>
-                  )}
-                  {showPct && (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        fontSize: w > 100 ? 22 : 15,
-                        color: colors.text,
-                        fontWeight: '600',
-                        fontVariant: ['tabular-nums'],
-                        marginTop: 3,
-                      }}
-                    >
-                      {pct}%
-                    </Text>
-                  )}
-                </>
-              );
-              const tileStyle = {
-                position: 'absolute' as const,
-                left: x,
-                top: y,
-                width: w,
-                height: h,
-                borderWidth: 1.5,
-                borderColor: colors.background,
-                borderRadius: 7,
-                overflow: 'hidden' as const,
-                justifyContent: 'center' as const,
-                padding,
-                backgroundColor: colors.card,
-              };
-              return (
-                <StaggerItem key={item.key} index={index} stagger={45} maxDelay={270}>
-                  {interactive ? (
-                    <ScalePressable
-                      accessible
-                      accessibilityRole="button"
-                      accessibilityLabel={`${item.name} ${formatCentsWithSymbol(item.value)} ${pct}%`}
-                      onPress={() =>
-                        item.category ? onPress(item.category) : onShowAll()
-                      }
-                      style={tileStyle}
-                    >
-                      {tileBody}
-                    </ScalePressable>
-                  ) : (
-                    <View
-                      accessible={false}
-                      importantForAccessibility="no-hide-descendants"
-                      accessibilityElementsHidden
-                      style={tileStyle}
-                    >
-                      {tileBody}
-                    </View>
-                  )}
-                </StaggerItem>
-              );
-            },
+            ({ item, x, y, width: w, height: h }, index) => (
+              <TreemapTile
+                key={item.key}
+                item={item}
+                index={index}
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                total={total}
+                selected={activeKey === item.key}
+                dimmed={activeExists && activeKey !== item.key}
+                onPress={() => {
+                  selectKey(item.key);
+                  if (item.category) onPress(item.category);
+                  else onShowAll();
+                }}
+              />
+            ),
           )}
           {/* 右下角常驻入口：面积图放不下的小分类在这里能看全 */}
           <Pressable

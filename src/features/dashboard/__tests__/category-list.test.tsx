@@ -69,3 +69,19 @@ it('lists every category from the treemap corner entry', () => {
   expect(onPress).toHaveBeenCalledWith(items[6]);
   expect(screen.queryByText(copy.sheetTotal)).toBeNull();
 });
+
+it('links share-bar segments with category rows and dims siblings', () => {
+  render(<CategoryList items={items} onPress={jest.fn()} />);
+  // 总和 2800，Category 0 占 25%
+  fireEvent.press(screen.getByLabelText('占比条：Category 0 25%'));
+  expect(
+    screen.getByLabelText(
+      `Category 0 ¥7.00 10% ${copy.details}`,
+    ).props.accessibilityState,
+  ).toMatchObject({ selected: true });
+  expect(
+    screen.getByLabelText(
+      `Category 1 ¥6.00 10% ${copy.details}`,
+    ).props.accessibilityState,
+  ).toMatchObject({ selected: false });
+});

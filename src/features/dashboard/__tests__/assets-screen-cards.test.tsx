@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AssetsScreen } from '../assets-screen';
 
 /**
@@ -75,7 +75,17 @@ it('资产页渲染账户构成卡片，并把总额交给环形图', () => {
   expect(screen.getByLabelText(/资产 ¥10,000\.00/)).toBeTruthy();
 });
 
-it('资产页渲染近 12 个月净值卡片', () => {
+it('资产页渲染近 12 个月净值卡片，并显示所选月份实时读数', () => {
   render(<AssetsScreen />);
   expect(screen.getByText('近 12 个月净值')).toBeTruthy();
+  expect(screen.getByText('2026年11月')).toBeTruthy();
+  expect(screen.getAllByText('¥12,345.00').length).toBeGreaterThanOrEqual(1);
+});
+
+it('账户构成的占比条与环形图双向联动选中态', () => {
+  render(<AssetsScreen />);
+  fireEvent.press(screen.getByLabelText('占比条：现金 20%'));
+  expect(
+    screen.getByLabelText('现金 ¥2,000.00 20%').props.accessibilityState,
+  ).toMatchObject({ selected: true });
 });

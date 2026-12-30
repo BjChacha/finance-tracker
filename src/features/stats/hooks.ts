@@ -12,6 +12,7 @@ import {
 	calendarHeatmap,
 	categoryBreakdown,
 	categoryRank,
+	categorySunburst,
 	monthlyCompare,
 	netWorthTrend,
 	transactionDateRange,
@@ -187,6 +188,21 @@ export function useCategoryRank(
 	return useQuery({
 		queryKey: ["stats", "rank", { range, type, limit }],
 		queryFn: () => categoryRank(range, type, limit),
+		staleTime: STATS_STALE_TIME,
+		gcTime: STATS_GC_TIME,
+		enabled,
+	});
+}
+
+/** key: ['stats','sunburst', ...] —— 两级分类（旭日图） */
+export function useCategorySunburst(
+	range: StatsRange,
+	type: BreakdownType,
+	enabled = true,
+) {
+	return useQuery({
+		queryKey: ["stats", "sunburst", { range, type }],
+		queryFn: () => categorySunburst(range, type),
 		staleTime: STATS_STALE_TIME,
 		gcTime: STATS_GC_TIME,
 		enabled,

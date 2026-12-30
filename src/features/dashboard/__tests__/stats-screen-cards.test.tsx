@@ -72,6 +72,19 @@ const mockFlow = aggregateMoneyFlow([
   flowRow('card', '招商银行', 'social', '人情', 300000),
 ]);
 
+const mockSunburst = [
+  {
+    id: 'food',
+    label: '餐饮',
+    color: '#F97316',
+    total: 8061000,
+    children: [
+      { id: 'lunch', label: '午餐', color: '#FDBA74', total: 5000000, pct: 26.5 },
+      { id: 'dinner', label: '晚餐', color: '#FB923C', total: 3061000, pct: 16.2 },
+    ],
+  },
+];
+
 const mockTrend = {
   keys: ['2026-09', '2026-10', '2026-11'],
   labels: ['9', '10', '11'],
@@ -100,6 +113,7 @@ jest.mock('@/features/stats/hooks', () => ({
   useAssetHistoryStart: () => mockQuery(undefined),
   useCalendarHeatmap: () => mockQuery([]),
   useCategoryRank: () => mockQuery(mockRank),
+  useCategorySunburst: () => mockQuery(mockSunburst),
   useWeekdayTotals: () => mockQuery(mockWeekday),
 }));
 jest.mock('@/features/stats/sankey', () => ({
@@ -142,4 +156,14 @@ it('资金流向渲染出账户与分类两侧的节点名', () => {
   render(<StatsScreen />);
   expect(screen.getByText('现金')).toBeTruthy();
   expect(screen.getByText('招商银行')).toBeTruthy();
+});
+
+it('分类分析卡可切换旭日图（两级分类）与矩形图', () => {
+  render(<StatsScreen />);
+  fireEvent.press(screen.getByText('旭日'));
+  expect(screen.getByText(/内圈一级分类/)).toBeTruthy();
+  expect(screen.getByLabelText('餐饮 ¥80,610.00')).toBeTruthy();
+  expect(screen.getByLabelText('午餐 ¥50,000.00')).toBeTruthy();
+  fireEvent.press(screen.getByText('矩形'));
+  expect(screen.getByTestId('category-treemap')).toBeTruthy();
 });

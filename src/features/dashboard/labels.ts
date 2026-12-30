@@ -134,4 +134,13 @@ export const dashboardText = {
   accountMixHint: '仅含余额为正的账户',
   accountMix: '账户构成',
   netWorthRecent: '近 12 个月净值',
+  viewGauge: '节奏',
+  paceGaugeHint: '相对上期同期进度 · 目标 100%',
+  paceRatio: '较上期同期',
+  viewDonut: '环形',
+  viewSunburst: '旭日',
+  viewTreemap: '矩形',
+  sunburstHint: '内圈一级分类 · 点内圈放大到子分类 · 外圈查看明细',
+  scrubHint: '拖动曲线查看每月净值',
+  viewAllHistory: '查看全部',
 } as const;

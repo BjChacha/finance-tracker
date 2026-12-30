@@ -29,6 +29,66 @@ export type SankeyRibbon = {
   opacity: number;
 };
 
+export type SankeyTraceSelection =
+  | { kind: 'node'; side: 'left' | 'right'; id: string }
+  | { kind: 'ribbon'; id: string }
+  | null;
+
+export type SankeyTrace = {
+  ribbonIds: Set<string>;
+  nodeKeys: Set<string>;
+  total: number;
+};
+
+type TraceFlow = Pick<MoneyFlow, 'left' | 'right' | 'links'>;
+
+export function ribbonIdFor(source: string, target: string): string {
+  return `${source}->${target}`;
+}
+
+/**
+ * 追踪选中项：点节点则点亮其全部上下游缎带与对侧节点；
+ * 点缎带则点亮该条流及其两端节点。返回高亮集合与追踪合计（分）。
+ */
+export function traceSankeyFlow(
+  flow: TraceFlow,
+  selection: SankeyTraceSelection,
+): SankeyTrace {
+  const ribbonIds = new Set<string>();
+  const nodeKeys = new Set<string>();
+  let total = 0;
+  if (selection == null) return { ribbonIds, nodeKeys, total };
+
+  if (selection.kind === 'node') {
+    const nodeKey = `${selection.side}:${selection.id}`;
+    nodeKeys.add(nodeKey);
+    for (const link of flow.links) {
+      if (!(link.value > 0)) continue;
+      const matches =
+        selection.side === 'left'
+          ? link.source === selection.id
+          : link.target === selection.id;
+      if (!matches) continue;
+      ribbonIds.add(ribbonIdFor(link.source, link.target));
+      nodeKeys.add(`left:${link.source}`);
+      nodeKeys.add(`right:${link.target}`);
+      total += link.value;
+    }
+    return { ribbonIds, nodeKeys, total };
+  }
+
+  for (const link of flow.links) {
+    if (!(link.value > 0)) continue;
+    const id = ribbonIdFor(link.source, link.target);
+    if (id !== selection.id) continue;
+    ribbonIds.add(id);
+    nodeKeys.add(`left:${link.source}`);
+    nodeKeys.add(`right:${link.target}`);
+    total += link.value;
+  }
+  return { ribbonIds, nodeKeys, total };
+}
+
 /** 节点最小可见高度：低于这个值名称与缎带都无从辨认 */
 const MIN_NODE_HEIGHT = 3;
 const RIBBON_OPACITY = 0.28;

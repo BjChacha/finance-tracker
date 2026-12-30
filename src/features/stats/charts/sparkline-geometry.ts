@@ -20,10 +20,18 @@ export function sparklineGeometry(
         : 3 + (index / (values.length - 1)) * (width - 6),
     y: y(value),
   }));
+  const line = monotonePath(points);
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
   return {
     // 单调三次插值：迷你曲线同样不允许被平滑到相邻点之外（0 附近尤其明显）
-    path: monotonePath(points),
-    last: points[points.length - 1]!,
+    path: line,
+    /** 曲线下方填充区域（用于柔和面积光晕） */
+    areaPath:
+      points.length > 1
+        ? `${line} L ${last.x},${height} L ${first.x},${height} Z`
+        : '',
+    last,
     zeroY: min < 0 && max > 0 ? y(0) : null,
   };
 }

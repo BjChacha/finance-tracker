@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
@@ -6,6 +7,7 @@ import { RollingNumber } from '@/components/motion/rolling-number';
 import { useBudgetStatus } from '@/features/budgets';
 import { useCategoryBreakdown } from '@/features/stats/hooks';
 import type { CategorySlice } from '@/features/stats/repository';
+import { ShareBarChart } from '@/features/stats/charts/ShareBarChart';
 import { spendingDriver } from '@/features/stats/spending-comparison';
 import { useTransactionTotals } from '@/features/transactions/hooks';
 import { amountChange, type DateRange, type PeriodSelection } from '@/lib/analytics-range';
@@ -35,6 +37,9 @@ export function SpendingOverview({
 }) {
   const { colors } = useTheme();
   const router = useRouter();
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
+    null,
+  );
   const comparable = comparison !== null;
   const totals = useTransactionTotals({ range });
   const previous = useTransactionTotals(
@@ -57,6 +62,9 @@ export function SpendingOverview({
     comparable && totals.data && previous.data
       ? amountChange(totals.data.expense, previous.data.expense)
       : null;
+  const selectedCategory =
+    categories.data?.find((item) => item.categoryId === selectedCategoryId) ??
+    null;
   const totalBudget = budget.data?.total;
   const remaining = totalBudget ? totalBudget.amount - totalBudget.spent : null;
   const comparisonStart = comparison
@@ -190,6 +198,58 @@ export function SpendingOverview({
         </Pressable>
       )}
       <QueryNotice queries={[categories, previousCategories]} />
+      {categories.data && categories.data.length > 1 && (
+        <View style={{ gap: 8 }}>
+          <ShareBarChart
+            items={categories.data.map((item) => ({
+              id: item.categoryId,
+              label: item.name,
+              value: item.total,
+              color: item.color,
+            }))}
+            selectedId={selectedCategoryId}
+            onSelect={setSelectedCategoryId}
+            height={12}
+          />
+          {selectedCategory && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${selectedCategory.name} ${formatCentsWithSymbol(selectedCategory.total)} ${selectedCategory.pct}% ${copy.details}`}
+              onPress={() => onCategory(selectedCategory)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                minHeight: 44,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                backgroundColor: colors.card,
+                borderRadius: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: selectedCategory.color,
+                }}
+              />
+              <Text
+                numberOfLines={1}
+                style={{ flex: 1, color: colors.text, fontSize: 12 }}
+              >
+                {selectedCategory.name} ·{' '}
+                {formatCentsWithSymbol(selectedCategory.total)} ·{' '}
+                {selectedCategory.pct}%
+              </Text>
+              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600' }}>
+                {copy.details}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {driver && (
         <Pressable
           accessibilityRole="button"

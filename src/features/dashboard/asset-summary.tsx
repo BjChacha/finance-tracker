@@ -1,5 +1,12 @@
 import { Text, View } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
 import { Icon } from '@/components/Icon';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { ScalePressable } from '@/components/motion/scale-pressable';
@@ -33,6 +40,7 @@ export function AssetSummary({
         38,
       )
     : null;
+  const gradientId = 'asset-sparkline-fill';
   return (
     <View
       style={{
@@ -87,6 +95,20 @@ export function AssetSummary({
           {geometry && data.accounts.length > 0 && (
             <View pointerEvents="none" accessible={false}>
               <Svg width={88} height={38}>
+                <Defs>
+                  <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <Stop
+                      offset="0"
+                      stopColor={colors.primary}
+                      stopOpacity={0.28}
+                    />
+                    <Stop
+                      offset="1"
+                      stopColor={colors.primary}
+                      stopOpacity={0}
+                    />
+                  </LinearGradient>
+                </Defs>
                 {geometry.zeroY !== null && (
                   <Line
                     x1={0}
@@ -98,11 +120,25 @@ export function AssetSummary({
                     strokeDasharray="3 3"
                   />
                 )}
+                {geometry.areaPath ? (
+                  <Path
+                    d={geometry.areaPath}
+                    fill={`url(#${gradientId})`}
+                    stroke="none"
+                  />
+                ) : null}
                 <Path
                   d={geometry.path}
                   stroke={colors.primary}
                   strokeWidth={2}
                   fill="none"
+                />
+                <Circle
+                  cx={geometry.last.x}
+                  cy={geometry.last.y}
+                  r={6}
+                  fill={colors.primary}
+                  fillOpacity={0.18}
                 />
                 <Circle
                   cx={geometry.last.x}
