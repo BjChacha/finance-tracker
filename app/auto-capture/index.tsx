@@ -104,7 +104,9 @@ export default function AutoCaptureHubScreen() {
               value={Boolean(config?.enabled)}
               disabled={!isAndroid || !config || updateConfig.isPending}
               onValueChange={onToggleMaster}
-              trackColor={{ false: colors.border, true: colors.primary }}
+              trackColor={{ false: colors.border, true: colors.primary + '55' }}
+              thumbColor={config?.enabled ? colors.primary : colors.card}
+              ios_backgroundColor={colors.border}
             />
           </View>
         </View>
@@ -120,7 +122,7 @@ export default function AutoCaptureHubScreen() {
               { backgroundColor: colors.card, borderColor: colors.expense },
             ]}
           >
-            <Icon name="circle-question-mark" size={20} color={colors.expense} />
+            <Icon name="circle-alert" size={20} color={colors.expense} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.rowTitle, { color: colors.expense }]}>
                 {copy.permissionWarningTitle}
@@ -227,7 +229,9 @@ export default function AutoCaptureHubScreen() {
                           enabledPackages: toggleGroupPackages(config.enabledPackages, group, value),
                         });
                       }}
-                      trackColor={{ false: colors.border, true: colors.primary }}
+                      trackColor={{ false: colors.border, true: colors.primary + '55' }}
+                      thumbColor={checked ? colors.primary : colors.card}
+                      ios_backgroundColor={colors.border}
                     />
                   </View>
                 </View>
@@ -257,7 +261,9 @@ export default function AutoCaptureHubScreen() {
                 onValueChange={(value) =>
                   void updateConfig.mutateAsync({ aiFallbackEnabled: value })
                 }
-                trackColor={{ false: colors.border, true: colors.primary }}
+                trackColor={{ false: colors.border, true: colors.primary + '55' }}
+                thumbColor={config?.aiFallbackEnabled ? colors.primary : colors.card}
+                ios_backgroundColor={colors.border}
               />
             </View>
 
@@ -278,7 +284,9 @@ export default function AutoCaptureHubScreen() {
                 onValueChange={(value) =>
                   void updateConfig.mutateAsync({ notificationQuickConfirm: value })
                 }
-                trackColor={{ false: colors.border, true: colors.primary }}
+                trackColor={{ false: colors.border, true: colors.primary + '55' }}
+                thumbColor={config?.notificationQuickConfirm ? colors.primary : colors.card}
+                ios_backgroundColor={colors.border}
               />
             </View>
           </View>

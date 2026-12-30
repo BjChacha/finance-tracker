@@ -231,6 +231,8 @@ function AppShell() {
 					<Stack.Screen name="budgets" options={sheetOptions} />
 					<Stack.Screen name="appearance" options={sheetOptions} />
 					<Stack.Screen name="rates" options={sheetOptions} />
+					<Stack.Screen name="rules" options={sheetOptions} />
+					<Stack.Screen name="voice-model" options={sheetOptions} />
 					<Stack.Screen name="update" options={sheetOptions} />
 					<Stack.Screen name="backup/index" options={sheetOptions} />
 					<Stack.Screen name="import/index" options={{ title: zh.imp.title }} />

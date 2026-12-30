@@ -174,7 +174,15 @@ export function TrendLineChart({
         : Math.round((index * (points.length - 1)) / (labelCount - 1)),
     ),
   );
+  const axis = lineAxis(vals);
+  const hasNegative = axis.noOfSectionsBelowXAxis > 0;
+  const totalHeight = height ?? 200;
+  // The chart library adds the negative area below its configured positive height.
+  const positiveHeight =
+    (totalHeight * axis.noOfSections) /
+    (axis.noOfSections + axis.noOfSectionsBelowXAxis);
   const xAxisLabelWidth = 38;
+  const labelPositions = [...labelIndexes].sort((a, b) => a - b);
   const data = primaryDense.map((value, index) => {
     const pointIndex = index / factor;
     const isRealPoint = Number.isInteger(pointIndex);
@@ -186,22 +194,24 @@ export function TrendLineChart({
       source: point,
       label: '',
       labelComponent: showLabel
-        ? () => (
-            <Text
-              allowFontScaling={false}
-              numberOfLines={1}
-              style={[
-                axisStyle,
-                styles.xAxisLabel,
-                {
-                  marginLeft: (pointSpacing - xAxisLabelWidth) / 2,
-                  width: xAxisLabelWidth,
-                },
-              ]}
-            >
-              {point.label}
-            </Text>
-          )
+        ? hasNegative
+          ? () => null
+          : () => (
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={[
+                  axisStyle,
+                  styles.xAxisLabel,
+                  {
+                    marginLeft: (pointSpacing - xAxisLabelWidth) / 2,
+                    width: xAxisLabelWidth,
+                  },
+                ]}
+              >
+                {point.label}
+              </Text>
+            )
         : undefined,
     };
   });
@@ -212,11 +222,6 @@ export function TrendLineChart({
       }))
     : undefined;
   const data3 = ghostDense ? ghostDense.map((value) => ({ value })) : undefined;
-  const axis = lineAxis(vals);
-  // The chart library adds the negative area below its configured positive height.
-  const positiveHeight =
-    ((height ?? 200) * axis.noOfSections) /
-    (axis.noOfSections + axis.noOfSectionsBelowXAxis);
 
   const selectIndex = (next: number, haptic = true) => {
     const clamped = Math.min(points.length - 1, Math.max(0, next));
@@ -321,7 +326,7 @@ export function TrendLineChart({
             {...axis}
             focusEnabled={!compact}
             focusTogether
-            showStripOnFocus
+            showStripOnFocus={!compact && !hasNegative}
             showDataPointOnFocus
             focusedDataPointRadius={5}
             unFocusOnPressOut={false}
@@ -359,6 +364,20 @@ export function TrendLineChart({
             onDataChangeAnimationDuration={motion.base * 2}
             formatYLabel={(v) => formatCompactYuan(Number(v))}
           />
+          {!compact && hasNegative && points.length > 1 ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.crosshair,
+                {
+                  left: yAxisLabelWidth + sideSpacing + selectedIndex * pointSpacing,
+                  top: 10,
+                  height: totalHeight,
+                  backgroundColor: theme.colors.textSecondary,
+                },
+              ]}
+            />
+          ) : null}
           {!compact && points.length > 1 ? (
             <GestureDetector gesture={scrubGesture}>
               <View
@@ -382,6 +401,36 @@ export function TrendLineChart({
             </GestureDetector>
           ) : null}
         </View>
+        {!compact && hasNegative && (
+          <View style={[styles.xAxisRow, { width: containerWidth }]}>
+            {labelPositions.map((pointIndex) => {
+              const point = points[pointIndex];
+              if (!point) return null;
+              return (
+                <Text
+                  key={`${pointIndex}-${point.label}`}
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  style={[
+                    axisStyle,
+                    styles.xAxisLabel,
+                    {
+                      position: 'absolute',
+                      left:
+                        yAxisLabelWidth +
+                        sideSpacing +
+                        pointIndex * pointSpacing -
+                        xAxisLabelWidth / 2,
+                      width: xAxisLabelWidth,
+                    },
+                  ]}
+                >
+                  {point.label}
+                </Text>
+              );
+            })}
+          </View>
+        )}
         {!compact && !hideReadout && (
           <View accessibilityLiveRegion="polite" style={{ paddingTop: 10, gap: 4 }}>
             <Text style={{ color: theme.colors.textSecondary, fontSize: 11 }}>
@@ -417,4 +466,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, marginLeft: 8 },
   legendText: { fontSize: 12 },
   xAxisLabel: { textAlign: 'center', fontVariant: ['tabular-nums'] },
+  xAxisRow: { height: 18, marginTop: 4, position: 'relative' },
+  crosshair: { position: 'absolute', width: 1, opacity: 0.35 },
 });

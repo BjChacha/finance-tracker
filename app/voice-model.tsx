@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Stack } from "expo-router";
 import {
   ActivityIndicator,
   Platform,
@@ -10,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { SecondarySheetScreen } from "@/components/navigation/secondary-sheet-screen";
 import { showDialog, showToast } from "@/components/dialog";
 import {
   DEFAULT_MODEL_MIRRORS,
@@ -153,17 +153,11 @@ export default function VoiceModelScreen() {
     downloadState.phase === "verifying";
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Stack.Screen
-        options={{
-          title: voiceLabels.modelScreenTitle,
-          headerStyle: { backgroundColor: colors.card },
-          headerTintColor: colors.text,
-        }}
-      />
+    <SecondarySheetScreen title={voiceLabels.modelScreenTitle}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.background }}
+        contentContainerStyle={styles.content}
+      >
 
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.infoRow}>
@@ -208,7 +202,9 @@ export default function VoiceModelScreen() {
             accessibilityLabel={voiceLabels.autoParseTitle}
             value={autoParse}
             onValueChange={handleToggleAutoParse}
-            trackColor={{ false: colors.border, true: colors.primary }}
+            trackColor={{ false: colors.border, true: colors.primary + "55" }}
+            thumbColor={autoParse ? colors.primary : colors.card}
+            ios_backgroundColor={colors.border}
           />
         </View>
       </View>
@@ -325,7 +321,8 @@ export default function VoiceModelScreen() {
           ))
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </SecondarySheetScreen>
   );
 }
 

@@ -412,9 +412,7 @@ export default function RulesScreen() {
             <>
               {suggestionRate !== null && (
                 <View style={styles.statsRow}>
-                  <Text style={styles.statsLabel}>
-                    {rulesText.suggestionRate('')}
-                  </Text>
+                  <Text style={styles.statsLabel}>统计建议</Text>
                   <Text style={styles.statsValue}>
                     {Math.round(suggestionRate * 100)}%
                   </Text>
@@ -422,7 +420,7 @@ export default function RulesScreen() {
               )}
               {nlRate !== null && (
                 <View style={styles.statsRow}>
-                  <Text style={styles.statsLabel}>{rulesText.nlRate('')}</Text>
+                  <Text style={styles.statsLabel}>一句话识别</Text>
                   <Text style={styles.statsValue}>
                     {Math.round(nlRate * 100)}%
                   </Text>

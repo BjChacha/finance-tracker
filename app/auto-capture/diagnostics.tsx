@@ -29,7 +29,7 @@ function StatusRow({
   return (
     <View style={styles.row}>
       <Icon
-        name={ok ? 'circle-check-big' : 'circle-question-mark'}
+        name={ok ? 'circle-check-big' : 'circle-alert'}
         size={18}
         color={ok ? colors.income : colors.expense}
       />
