@@ -26,4 +26,9 @@ export const rulesText = {
   suggestionRate: (pct: string) => `统计建议 · ${pct}`,
   nlRate: (pct: string) => `一句话识别 · ${pct}`,
   noStats: '记几笔后这里会显示智能分类的采纳率',
+  suggestedRulesTitle: '建议添加的自动规则',
+  suggestedRulesMeta: (hitCount: number, pct: number) =>
+    `已记录 ${hitCount} 笔 · 一致率 ${pct}%`,
+  adopt: '采纳',
+  ignore: '忽略',
 } as const;

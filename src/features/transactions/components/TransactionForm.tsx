@@ -62,6 +62,7 @@ import {
 	useTransactionSuggestion,
 	type TransferPairScore,
 } from "@/features/suggestions";
+import { amountBucketOf, noteKeyFromNote } from "@/features/suggestions/note-tokens";
 import { zh } from "@/i18n/zh";
 import { applyCalcInput, evalMoneyExpr } from "@/lib/calc";
 import { dayjs, todayKey } from "@/lib/date";
@@ -113,6 +114,7 @@ import {
 	useRuleSuggestion,
 	useUpsertRule,
 } from "@/features/rules";
+import { recordSuggestionCorrection } from "@/features/rules/stats";
 import type { CategorySource } from "@/db/schema";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -412,6 +414,15 @@ function TransactionFormComponent(
 	const suggestionOfferedRef = useRef(false);
 	// 最近一次规则预填命中的规则 id（保存时累加命中数；note 改后规则换发也能对上）
 	const appliedRuleIdRef = useRef<string | null>(null);
+	// 最近一次自动给出的分类预测（规则 / 统计建议 / 一句话识别），保存时写纠偏事件
+	const predictionRef = useRef<{
+		origin: "rule" | "suggestion" | "nl";
+		categoryId: string;
+	} | null>(
+		isNaturalLanguagePrefill && initialValues?.categoryId
+			? { origin: "nl", categoryId: initialValues.categoryId }
+			: null,
+	);
 	const [accountTouched, setAccountTouched] = useState(
 		initialDraft
 			? initialDraft.accountId != null || initialDraft.toAccountId != null
@@ -543,6 +554,15 @@ function TransactionFormComponent(
 		);
 		suggestionOfferedRef.current = false;
 		appliedRuleIdRef.current = null;
+		predictionRef.current = draft
+			? draft.categorySource === "nl" && draft.categoryId
+				? { origin: "nl", categoryId: draft.categoryId }
+				: null
+			: initialValues?.categoryId != null &&
+				  typeof clientTag === "string" &&
+				  clientTag.startsWith("natural-language:")
+				? { origin: "nl", categoryId: initialValues.categoryId }
+				: null;
 		setAccountTouched(
 			draft
 				? draft.accountId != null || draft.toAccountId != null
@@ -739,6 +759,7 @@ function TransactionFormComponent(
 	// 类型未定（新建且用户未手选类型）时不要用当前默认类型的分类树过滤，
 	// 否则收入/转账身份组会被过滤掉，类型永远无法被预测。
 	const baseAllowedCategoryIds = typeTouched ? allowedCategoryIds : undefined;
+	const suggestionNote = note.trim() || undefined;
 	const baseSuggestion = useTransactionSuggestion({
 		type: suggestEnabled && !typeTouched ? null : type,
 		fixed: {
@@ -748,6 +769,7 @@ function TransactionFormComponent(
 		},
 		amountBaseCents,
 		currency,
+		note: suggestionNote,
 		allowedCategoryIds: baseAllowedCategoryIds,
 		allowedAccountIds: validAccountIds,
 		enabled: categorySuggestEnabled,
@@ -778,6 +800,7 @@ function TransactionFormComponent(
 		},
 		amountBaseCents,
 		currency,
+		note: suggestionNote,
 		allowedCategoryIds: typeSettled ? allowedCategoryIds : undefined,
 		allowedAccountIds: validAccountIds,
 		enabled: categorySuggestEnabled,
@@ -880,6 +903,7 @@ function TransactionFormComponent(
 		setCategoryId(rulePick.categoryId);
 		setCategoryOrigin("rule");
 		appliedRuleIdRef.current = rulePick.id;
+		predictionRef.current = { origin: "rule", categoryId: rulePick.categoryId };
 	}, [categorySuggestEnabled, typeSettled, categoryTouched, rulePick]);
 
 	// 静默预选最高分分类(含展开子分类);无命中或手动选过时不动,保留上方「其他」兜底。
@@ -895,11 +919,16 @@ function TransactionFormComponent(
 		) {
 			return;
 		}
-		const pick = pickAutoSelect(categoryTree, suggestion.categoryScores);
+		const pick = pickAutoSelect(
+			categoryTree,
+			suggestion.categoryScores,
+			suggestion.autoSelectMinScore,
+		);
 		if (!pick) return;
 		setCategoryId(pick.categoryId);
 		setCategoryOrigin("suggestion");
 		suggestionOfferedRef.current = true;
+		predictionRef.current = { origin: "suggestion", categoryId: pick.categoryId };
 	}, [
 		categorySuggestEnabled,
 		typeSettled,
@@ -1141,6 +1170,7 @@ function TransactionFormComponent(
 		}
 		suggestionOfferedRef.current = false;
 		appliedRuleIdRef.current = null;
+		predictionRef.current = null;
 	}
 
 	function switchType(next: TransactionType) {
@@ -1331,6 +1361,7 @@ function TransactionFormComponent(
 				categoryId === nlInitialCategoryId
 					? "nl"
 					: (categoryOrigin ?? "manual");
+			const prediction = predictionRef.current;
 			await onSubmit({ ...inputResult.input, categorySource: source });
 			// 命中统计与规则计数：保存成功后 fire-and-forget，不阻塞、失败不影响保存
 			void recordCategoryOutcome({
@@ -1341,6 +1372,21 @@ function TransactionFormComponent(
 			});
 			if (source === "rule" && appliedRuleIdRef.current) {
 				void touchRuleMatch(appliedRuleIdRef.current);
+			}
+			if (prediction) {
+				void recordSuggestionCorrection({
+					noteKey: noteKeyFromNote(note) ?? "",
+					amountBucket: amountBucketOf(
+						amountBaseCents ?? confirmedAmountCents ?? 0,
+					),
+					currency,
+					hour: new Date().getHours(),
+					predictedCategoryId: prediction.categoryId,
+					chosenCategoryId: categoryId,
+					origin: prediction.origin,
+					accepted: prediction.categoryId === categoryId,
+					at: Date.now(),
+				});
 			}
 			baselineRef.current = snapshot;
 			return true;

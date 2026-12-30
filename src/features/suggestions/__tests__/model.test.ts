@@ -315,6 +315,7 @@ describe('shouldRebuild', () => {
     accountEntries: { expense: [], income: [] },
     transferPairs: [],
     identityEntries: [],
+    noteTokenEntries: [],
   };
   const stored: StoredBaseline = {
     baseline,
@@ -336,7 +337,7 @@ describe('shouldRebuild', () => {
     } as unknown as Baseline;
     const v3Stored: StoredBaseline = { ...stored, baseline: v3Baseline };
     expect(shouldRebuild(v3Stored, { count: 10, maxUpdatedAt: 99 })).toBe(true);
-    expect(BASELINE_VERSION).toBe(4);
+    expect(BASELINE_VERSION).toBe(5);
   });
 
   it('交易签名(笔数或最后更新时间)变化时需要重建', () => {

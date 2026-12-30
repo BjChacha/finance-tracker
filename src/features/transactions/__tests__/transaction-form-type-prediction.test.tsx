@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree } from "@/features/categories";
 import { useRuleSuggestion } from "@/features/rules";
+import { recordSuggestionCorrection } from "@/features/rules/stats";
 import { useTransactionSuggestion } from "@/features/suggestions";
 import { showDialog } from "@/components/dialog";
 import { zh } from "@/i18n/zh";
@@ -53,6 +54,10 @@ jest.mock("@/features/rules", () => ({
   touchRuleMatch: jest.fn(async () => undefined),
   useRuleSuggestion: jest.fn(() => null),
   useUpsertRule: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
+jest.mock("@/features/rules/stats", () => ({
+  recordSuggestionCorrection: jest.fn(async () => undefined),
 }));
 
 jest.mock("@/features/suggestions", () => ({
@@ -185,6 +190,7 @@ describe("TransactionForm type/category/account prediction", () => {
     mockSuggestion.mockReturnValue(null);
     mockRuleSuggestion.mockReset();
     mockRuleSuggestion.mockReturnValue(null);
+    (recordSuggestionCorrection as jest.Mock).mockClear();
     jest.mocked(showDialog).mockReset();
     setupQueries();
   });
@@ -779,5 +785,94 @@ describe("TransactionForm type/category/account prediction", () => {
     expect(mockSuggestion).toHaveBeenCalledWith(
       expect.objectContaining({ type: "income", enabled: true }),
     );
+  });
+
+  it("records an accepted suggestion correction when saving with the predicted category", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    const ref = createRef<TransactionFormHandle>();
+    mockSuggestion.mockReturnValue(
+      makeSuggestion({
+        type: "expense",
+        categoryId: "food",
+        accountId: "bank",
+        categoryScores: new Map([["food", 1]]),
+        accountScores: new Map([["bank", 1]]),
+      }),
+    );
+
+    render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={{ amount: 5000, note: "瑞幸咖啡" }}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    expect(screen.getByRole("radio", { name: "餐饮" }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true);
+    });
+
+    expect(recordSuggestionCorrection).toHaveBeenCalledWith({
+      noteKey: "瑞幸咖啡",
+      amountBucket: "30-100",
+      currency: "CNY",
+      hour: expect.any(Number),
+      predictedCategoryId: "food",
+      chosenCategoryId: "food",
+      origin: "suggestion",
+      accepted: true,
+      at: expect.any(Number),
+    });
+  });
+
+  it("records a rejected suggestion correction when the user picks another category", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    const ref = createRef<TransactionFormHandle>();
+    mockSuggestion.mockReturnValue(
+      makeSuggestion({
+        type: "expense",
+        categoryId: "food",
+        accountId: "bank",
+        categoryScores: new Map([["food", 1]]),
+        accountScores: new Map([["bank", 1]]),
+      }),
+    );
+
+    render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={{ amount: 5000, note: "瑞幸咖啡" }}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    fireEvent.press(screen.getByRole("radio", { name: "其他支出" }));
+    await flush();
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true);
+    });
+
+    expect(recordSuggestionCorrection).toHaveBeenCalledWith({
+      noteKey: "瑞幸咖啡",
+      amountBucket: "30-100",
+      currency: "CNY",
+      hour: expect.any(Number),
+      predictedCategoryId: "food",
+      chosenCategoryId: "other-expense",
+      origin: "suggestion",
+      accepted: false,
+      at: expect.any(Number),
+    });
   });
 });

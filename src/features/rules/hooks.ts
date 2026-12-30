@@ -46,7 +46,11 @@ export function useRuleSuggestion(input: {
 }
 
 async function invalidateRules(qc: ReturnType<typeof useQueryClient>) {
-  await qc.invalidateQueries({ queryKey: ['rules'] });
+  // 规则列表变化也会影响已发现的「建议规则」是否仍展示（采纳后应立刻消失）
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: ['rules'] }),
+    qc.invalidateQueries({ queryKey: ['rule-candidates'] }),
+  ]);
 }
 
 export function useUpsertRule() {

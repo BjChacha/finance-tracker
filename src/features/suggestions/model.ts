@@ -6,7 +6,15 @@
  * kernel so their confidence thresholds stay aligned.
  */
 
-export const BASELINE_VERSION = 4;
+import {
+  MAX_NOTE_TOKENS,
+  amountBucketOf,
+  correctionWeightKey,
+  noteKeyFromNote,
+  tokenizeNote,
+} from './note-tokens';
+
+export const BASELINE_VERSION = 5;
 export const BASELINE_WINDOW_DAYS = 183;
 export const MAX_AMOUNTS_PER_TARGET = 40;
 export const SIGMA = 0.18;
@@ -14,6 +22,13 @@ export const EXACT_BONUS = 3;
 export const RECENCY_HALF_LIFE_DAYS = 45;
 export const AUTO_SELECT_MIN_SCORE = 0.35;
 export const CANDIDATE_MIN_SCORE = 0.15;
+/** 校准阈值范围：接受率高时更激进，低时更保守 */
+export const MIN_AUTO_SELECT_SCORE = 0.25;
+export const MAX_AUTO_SELECT_SCORE = 0.55;
+/** 备注 token 信号的最高加分（统计分数同量纲） */
+export const NOTE_SIGNAL_WEIGHT = 0.9;
+/** 每个 note token 最多保留的分类/账户目标数 */
+export const MAX_TARGETS_PER_NOTE_TOKEN = 8;
 
 export type SuggestType = 'expense' | 'income';
 export type SuggestTransactionType = SuggestType | 'transfer';
@@ -31,6 +46,8 @@ export type BaselineRow = {
   dateKey: string;
   /** Unix 毫秒 transactions.date */
   date: number;
+  /** 备注原文；用于构建本地 note token 倒排索引 */
+  note?: string;
 };
 
 export type AmountStat = { cents: number; count: number; lastDateKey: string };
@@ -73,12 +90,52 @@ export type TransferPairScore = {
   score: number;
 };
 
+export type NoteTokenCategoryStat = {
+  type: SuggestTransactionType;
+  categoryId: string;
+  count: number;
+};
+
+export type NoteTokenAccountStat = {
+  type: SuggestType;
+  accountId: string;
+  count: number;
+};
+
+/** 备注 token 倒排索引条目（按出现频次截断，供本地即时信号） */
+export type NoteTokenEntry = {
+  token: string;
+  /** 包含该 token 的交易数 */
+  count: number;
+  lastDateKey: string;
+  types: Record<SuggestTransactionType, number>;
+  categories: NoteTokenCategoryStat[];
+  accounts: NoteTokenAccountStat[];
+};
+
+/** 校准参数：阈值 + 紧凑的纠偏权重表（key = token|amountBucket|categoryId） */
+export type SuggestionCalibration = {
+  autoSelectMinScore: number;
+  correctionWeights: Readonly<Record<string, number>>;
+};
+
+export const DEFAULT_CALIBRATION: SuggestionCalibration = {
+  autoSelectMinScore: AUTO_SELECT_MIN_SCORE,
+  correctionWeights: {},
+};
+
+export function clampAutoSelectMinScore(value: number | null | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return AUTO_SELECT_MIN_SCORE;
+  return Math.min(MAX_AUTO_SELECT_SCORE, Math.max(MIN_AUTO_SELECT_SCORE, value));
+}
+
 export type Baseline = {
   v: typeof BASELINE_VERSION;
   entries: Record<CategorySuggestType, BaselineEntry[]>;
   accountEntries: Record<SuggestType, AccountBaselineEntry[]>;
   transferPairs: TransferPairBaselineEntry[];
   identityEntries: IdentityBaselineEntry[];
+  noteTokenEntries: NoteTokenEntry[];
 };
 
 export type TxSignature = { count: number; maxUpdatedAt: number };
@@ -163,6 +220,78 @@ function finalize<TTarget extends object>(
   }));
 }
 
+type NoteTokenAggregate = {
+  token: string;
+  count: number;
+  lastDateKey: string;
+  types: Record<SuggestTransactionType, number>;
+  categories: Map<string, NoteTokenCategoryStat>;
+  accounts: Map<string, NoteTokenAccountStat>;
+};
+
+/**
+ * 构建备注 token 倒排索引：每个 token 记录出现次数、类型分布、以及分类/账户分布。
+ * 仅保留 top MAX_NOTE_TOKENS（频次优先），每个 token 最多保留 top
+ * MAX_TARGETS_PER_NOTE_TOKEN 个分类与账户，控制 baseline 体积。
+ */
+function buildNoteTokenEntries(rows: BaselineRow[]): NoteTokenEntry[] {
+  const aggregates = new Map<string, NoteTokenAggregate>();
+  for (const row of rows) {
+    if (!row.note) continue;
+    const tokens = tokenizeNote(row.note);
+    if (tokens.length === 0) continue;
+    for (const token of tokens) {
+      let aggregate = aggregates.get(token);
+      if (!aggregate) {
+        aggregate = {
+          token,
+          count: 0,
+          lastDateKey: row.dateKey,
+          types: { expense: 0, income: 0, transfer: 0 },
+          categories: new Map(),
+          accounts: new Map(),
+        };
+        aggregates.set(token, aggregate);
+      }
+      aggregate.count += 1;
+      if (row.dateKey > aggregate.lastDateKey) aggregate.lastDateKey = row.dateKey;
+      aggregate.types[row.type] += 1;
+      if (row.categoryId) {
+        const key = `${row.type}\u0000${row.categoryId}`;
+        const stat = aggregate.categories.get(key);
+        if (stat) stat.count += 1;
+        else aggregate.categories.set(key, { type: row.type, categoryId: row.categoryId, count: 1 });
+      }
+      if (row.type !== 'transfer') {
+        const key = `${row.type}\u0000${row.accountId}`;
+        const stat = aggregate.accounts.get(key);
+        if (stat) stat.count += 1;
+        else aggregate.accounts.set(key, { type: row.type, accountId: row.accountId, count: 1 });
+      }
+    }
+  }
+
+  return [...aggregates.values()]
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      if (a.lastDateKey !== b.lastDateKey) return b.lastDateKey > a.lastDateKey ? 1 : -1;
+      return a.token < b.token ? -1 : a.token > b.token ? 1 : 0;
+    })
+    .slice(0, MAX_NOTE_TOKENS)
+    .map((aggregate) => ({
+      token: aggregate.token,
+      count: aggregate.count,
+      lastDateKey: aggregate.lastDateKey,
+      types: { ...aggregate.types },
+      categories: [...aggregate.categories.values()]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, MAX_TARGETS_PER_NOTE_TOKEN),
+      accounts: [...aggregate.accounts.values()]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, MAX_TARGETS_PER_NOTE_TOKEN),
+    }));
+}
+
 export function buildBaseline(rows: BaselineRow[]): Baseline {
   const categoryAggregates: Record<
     CategorySuggestType,
@@ -237,6 +366,7 @@ export function buildBaseline(rows: BaselineRow[]): Baseline {
     },
     transferPairs: finalize(transferPairAggregates),
     identityEntries: finalize(identityAggregates),
+    noteTokenEntries: buildNoteTokenEntries(rows),
   };
 }
 
@@ -274,6 +404,7 @@ export function orderByScore<T extends { id: string }>(
 export function pickAutoSelect<T extends NodeLike>(
   tree: T[],
   scores: ReadonlyMap<string, number>,
+  minScore: number = AUTO_SELECT_MIN_SCORE,
 ): { categoryId: string; expandParentId: string | null } | null {
   let best: { categoryId: string; expandParentId: string | null; score: number } | null = null;
 
@@ -290,7 +421,7 @@ export function pickAutoSelect<T extends NodeLike>(
 
   if (best === null) return null;
   const { categoryId, expandParentId, score } = best;
-  return score >= AUTO_SELECT_MIN_SCORE ? { categoryId, expandParentId } : null;
+  return score >= minScore ? { categoryId, expandParentId } : null;
 }
 
 export function transferSourceScores(
@@ -326,6 +457,12 @@ export type TransactionSuggestionInput = {
   today: string; // YYYY-MM-DD，用于最近/衰减
   hour: number; // 0-23，交易/当前本地小时
   weekday: number; // 0-6，0=Sunday
+  /** 备注文本；用于本地 note token 倒排索引即时加分 */
+  note?: string;
+  /** 覆盖备注信号权重（缺省 NOTE_SIGNAL_WEIGHT） */
+  noteSignalWeight?: number;
+  /** 校准阈值与纠偏权重（缺省 AUTO_SELECT_MIN_SCORE / 无纠偏） */
+  calibration?: SuggestionCalibration;
   /** 已确定的字段：传入时结果原样返回该值，不重新预测 */
   fixed?: { categoryId?: string | null; accountId?: string | null; toAccountId?: string | null };
   /** 只允许的候选 ID（过滤归档/删除目标）；缺省不限制 */
@@ -345,6 +482,8 @@ export type TransactionSuggestion = {
   categoryScores: ReadonlyMap<string, number>;
   accountScores: ReadonlyMap<string, number>;
   transferPairs: readonly TransferPairScore[];
+  /** 本次推荐使用的自动选中阈值（校准后），供 UI 的 pickAutoSelect 复用 */
+  autoSelectMinScore: number;
 };
 
 /** 最近常用兜底窗口（天） */
@@ -366,6 +505,15 @@ type SuggestionScoreContext = {
   today: string;
   hour: number;
   weekday: number;
+  /** 命中的 note token 倒排条目 */
+  noteEntries: NoteTokenEntry[];
+  /** 备注 token 列表（纠偏权重 key 用） */
+  noteTokens: string[];
+  /** 归一化备注 key（纠偏权重 key 用） */
+  noteKey: string | null;
+  amountBucket: string;
+  noteSignalWeight: number;
+  correctionWeights?: Readonly<Record<string, number>>;
 };
 
 type FixedFields = {
@@ -482,7 +630,7 @@ function groupedIdentityScores(
   idOf: (entry: IdentityBaselineEntry) => string | null,
   ctx: SuggestionScoreContext,
 ): Map<string, number> {
-  const scores = scoresWithPrior(entries, ctx);
+  const scores = identityScores(entries, ctx);
   const map = new Map<string, number>();
   entries.forEach((entry, index) => {
     const id = idOf(entry);
@@ -492,7 +640,133 @@ function groupedIdentityScores(
   return map;
 }
 
-function pickConfidentTarget(scores: ReadonlyMap<string, number>): string | null {
+/** 从 baseline 的 noteTokenEntries 中取出与备注 token 命中的条目（<600 次查表） */
+function matchNoteTokens(baseline: Baseline, note: string | undefined): NoteTokenEntry[] {
+  if (!note?.trim()) return [];
+  const entries = baseline.noteTokenEntries;
+  if (!entries || entries.length === 0) return [];
+  const tokens = tokenizeNote(note);
+  if (tokens.length === 0) return [];
+  const index = new Map<string, NoteTokenEntry>();
+  for (const entry of entries) index.set(entry.token, entry);
+  const matched: NoteTokenEntry[] = [];
+  for (const token of tokens) {
+    const entry = index.get(token);
+    if (entry) matched.push(entry);
+  }
+  return matched;
+}
+
+function noteTypeScores(
+  entries: readonly NoteTokenEntry[],
+  weight: number = NOTE_SIGNAL_WEIGHT,
+): Map<SuggestTransactionType, number> {
+  const result = new Map<SuggestTransactionType, number>();
+  for (const entry of entries) {
+    if (entry.count <= 0) continue;
+    for (const type of ['expense', 'income', 'transfer'] as const) {
+      const count = entry.types?.[type] ?? 0;
+      if (count <= 0) continue;
+      const score = weight * (count / entry.count);
+      if (score > (result.get(type) ?? 0)) result.set(type, score);
+    }
+  }
+  return result;
+}
+
+function noteCategoryBoosts(
+  entries: readonly NoteTokenEntry[],
+  type: SuggestTransactionType,
+  allowed: AllowedFilters,
+  weight: number = NOTE_SIGNAL_WEIGHT,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.count <= 0) continue;
+    for (const stat of entry.categories ?? []) {
+      if (stat.type !== type) continue;
+      if (allowed?.categoryIds && !allowed.categoryIds.has(stat.categoryId)) continue;
+      const score = weight * (stat.count / entry.count);
+      if (score > (result.get(stat.categoryId) ?? 0)) result.set(stat.categoryId, score);
+    }
+  }
+  return result;
+}
+
+function noteAccountBoosts(
+  entries: readonly NoteTokenEntry[],
+  type: SuggestType,
+  allowed: AllowedFilters,
+  weight: number = NOTE_SIGNAL_WEIGHT,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.count <= 0) continue;
+    for (const stat of entry.accounts ?? []) {
+      if (stat.type !== type) continue;
+      if (allowed?.accountIds && !allowed.accountIds.has(stat.accountId)) continue;
+      const score = weight * (stat.count / entry.count);
+      if (score > (result.get(stat.accountId) ?? 0)) result.set(stat.accountId, score);
+    }
+  }
+  return result;
+}
+
+function addBoosts(target: Map<string, number>, boosts: ReadonlyMap<string, number>): void {
+  for (const [id, boost] of boosts) {
+    if (boost <= 0) continue;
+    target.set(id, (target.get(id) ?? 0) + boost);
+  }
+}
+
+/** 对分类候选按纠偏权重表做温和惩罚/加成（key = token|amountBucket|categoryId） */
+function correctionFactorFor(categoryId: string | null, ctx: SuggestionScoreContext): number {
+  const weights = ctx.correctionWeights;
+  if (!weights || !categoryId) return 1;
+  const keys = new Set<string>();
+  if (ctx.noteKey) keys.add(ctx.noteKey);
+  for (const token of ctx.noteTokens) keys.add(token);
+  if (keys.size === 0) return 1;
+  let factor = 1;
+  let matched = 0;
+  for (const key of keys) {
+    const weight = weights[correctionWeightKey(key, ctx.amountBucket, categoryId)];
+    if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) {
+      factor *= weight;
+      matched += 1;
+    }
+  }
+  if (matched === 0) return 1;
+  return Math.min(2, Math.max(0.25, factor));
+}
+
+/**
+ * 身份组分数：统计证据 + 纠偏权重（身份组带 categoryId，
+ * 这样「分类+账户联合预测」也会被重复误判的纠偏温和抑制）。
+ */
+function identityScores(
+  entries: IdentityBaselineEntry[],
+  ctx: SuggestionScoreContext,
+): number[] {
+  const raw = scoresWithPrior(entries, ctx);
+  return raw.map(
+    (score, index) => score * correctionFactorFor(entries[index]?.categoryId ?? null, ctx),
+  );
+}
+
+function applyCorrectionWeights(target: Map<string, number>, ctx: SuggestionScoreContext): void {
+  if (!ctx.correctionWeights || target.size === 0) return;
+  for (const id of [...target.keys()]) {
+    const factor = correctionFactorFor(id, ctx);
+    if (factor === 1) continue;
+    target.set(id, (target.get(id) ?? 0) * factor);
+  }
+}
+
+function pickConfidentTarget(
+  scores: ReadonlyMap<string, number>,
+  minScore: number = AUTO_SELECT_MIN_SCORE,
+): string | null {
   let bestId: string | null = null;
   let best = 0;
   for (const [id, score] of scores) {
@@ -501,7 +775,7 @@ function pickConfidentTarget(scores: ReadonlyMap<string, number>): string | null
       bestId = id;
     }
   }
-  return bestId !== null && best >= AUTO_SELECT_MIN_SCORE ? bestId : null;
+  return bestId !== null && best >= minScore ? bestId : null;
 }
 
 function isValidIdentityEntry(entry: IdentityBaselineEntry): boolean {
@@ -641,7 +915,7 @@ function pairScoresFromIdentity(
     (entry) =>
       entry.type === 'transfer' && isValidIdentityEntry(entry) && entry.toAccountId !== null,
   );
-  const scores = scoresWithPrior(valid, ctx);
+  const scores = identityScores(valid, ctx);
   const map = new Map<string, TransferPairScore>();
   valid.forEach((entry, index) => {
     const toAccountId = entry.toAccountId;
@@ -664,20 +938,28 @@ function categoryRawScores(
   ctx: SuggestionScoreContext,
   fixed: FixedFields,
   allowed: AllowedFilters,
+  minScore: number,
 ): Map<string, number> {
   const marginal = rawMapFromEntries(
     categoryCandidates(baseline, type, allowed),
     (entry) => entry.categoryId,
     ctx,
   );
-  if (fixed.categoryId !== undefined) return marginal;
-  const useConditional =
-    (fixed.accountId !== undefined && fixed.accountId !== null) ||
-    (type === 'transfer' && fixed.toAccountId !== undefined && fixed.toAccountId !== null);
-  if (!useConditional) return marginal;
-  const identities = identityCandidates(baseline, type, allowed, fixed);
-  const conditional = groupedIdentityScores(identities, (entry) => entry.categoryId, ctx);
-  return pickConfidentTarget(conditional) !== null ? conditional : marginal;
+  let result = marginal;
+  if (fixed.categoryId === undefined) {
+    const useConditional =
+      (fixed.accountId !== undefined && fixed.accountId !== null) ||
+      (type === 'transfer' && fixed.toAccountId !== undefined && fixed.toAccountId !== null);
+    if (useConditional) {
+      const identities = identityCandidates(baseline, type, allowed, fixed);
+      const conditional = groupedIdentityScores(identities, (entry) => entry.categoryId, ctx);
+      if (pickConfidentTarget(conditional, minScore) !== null) result = conditional;
+    }
+  }
+  // 备注商户信号 + 累积纠偏权重（额度温和，不覆盖强金额证据）
+  addBoosts(result, noteCategoryBoosts(ctx.noteEntries, type, allowed, ctx.noteSignalWeight));
+  applyCorrectionWeights(result, ctx);
+  return result;
 }
 
 function accountRawScores(
@@ -686,17 +968,25 @@ function accountRawScores(
   ctx: SuggestionScoreContext,
   fixed: FixedFields,
   allowed: AllowedFilters,
+  minScore: number,
 ): Map<string, number> {
   const marginal = rawMapFromEntries(
     accountCandidates(baseline, type, allowed),
     (entry) => entry.accountId,
     ctx,
   );
-  if (fixed.accountId !== undefined) return marginal;
-  if (fixed.categoryId === undefined || fixed.categoryId === null) return marginal;
-  const identities = identityCandidates(baseline, type, allowed, fixed);
-  const conditional = groupedIdentityScores(identities, (entry) => entry.accountId, ctx);
-  return pickConfidentTarget(conditional) !== null ? conditional : marginal;
+  let result = marginal;
+  if (
+    fixed.accountId === undefined &&
+    fixed.categoryId !== undefined &&
+    fixed.categoryId !== null
+  ) {
+    const identities = identityCandidates(baseline, type, allowed, fixed);
+    const conditional = groupedIdentityScores(identities, (entry) => entry.accountId, ctx);
+    if (pickConfidentTarget(conditional, minScore) !== null) result = conditional;
+  }
+  addBoosts(result, noteAccountBoosts(ctx.noteEntries, type, allowed, ctx.noteSignalWeight));
+  return result;
 }
 
 function pairRawScores(
@@ -704,12 +994,13 @@ function pairRawScores(
   ctx: SuggestionScoreContext,
   fixed: FixedFields,
   allowed: AllowedFilters,
+  minScore: number,
 ): TransferPairScore[] {
   const global = scorePairCandidates(transferPairCandidates(baseline, allowed, fixed), ctx);
   if (fixed.categoryId !== undefined && fixed.categoryId !== null) {
     const identities = identityCandidates(baseline, 'transfer', allowed, fixed);
     const conditional = pairScoresFromIdentity(identities, ctx);
-    if (conditional.length > 0 && (conditional[0]?.score ?? 0) >= AUTO_SELECT_MIN_SCORE) {
+    if (conditional.length > 0 && (conditional[0]?.score ?? 0) >= minScore) {
       return conditional;
     }
   }
@@ -719,15 +1010,16 @@ function pairRawScores(
 function pickConfidentIdentity(
   entries: IdentityBaselineEntry[],
   ctx: SuggestionScoreContext,
+  minScore: number,
 ): IdentityBaselineEntry | null {
   if (entries.length === 0) return null;
-  const scores = scoresWithPrior(entries, ctx);
+  const scores = identityScores(entries, ctx);
   let bestIndex = 0;
   for (let index = 1; index < scores.length; index += 1) {
     if ((scores[index] ?? 0) > (scores[bestIndex] ?? 0)) bestIndex = index;
   }
   const best = scores[bestIndex] ?? 0;
-  if (best < AUTO_SELECT_MIN_SCORE) return null;
+  if (best < minScore) return null;
   for (let index = 0; index < scores.length; index += 1) {
     if (index !== bestIndex && (scores[index] ?? 0) * IDENTITY_DOMINANCE > best) return null;
   }
@@ -780,6 +1072,7 @@ function selectWithinType(
   ctx: SuggestionScoreContext,
   fixed: FixedFields,
   allowed: AllowedFilters,
+  minScore: number,
 ): { category: PickedField; account: PickedField; toAccount: PickedField } {
   let category = initPickedField(fixed.categoryId, true);
   let account = initPickedField(fixed.accountId, true);
@@ -795,7 +1088,7 @@ function selectWithinType(
   // 分类与账户都未固定（或只固定了其中一端）时，优先使用同一身份组的联合预测
   if (hasPending() && !hasNullFixed) {
     const entries = identityCandidates(baseline, type, allowed, fixed);
-    const top = pickConfidentIdentity(entries, ctx);
+    const top = pickConfidentIdentity(entries, ctx, minScore);
     if (top) {
       if (category.pending) {
         category = {
@@ -818,19 +1111,25 @@ function selectWithinType(
   }
 
   if (category.pending) {
-    const top = pickConfidentTarget(categoryRawScores(baseline, type, ctx, fixed, allowed));
+    const top = pickConfidentTarget(
+      categoryRawScores(baseline, type, ctx, fixed, allowed, minScore),
+      minScore,
+    );
     if (top !== null) category = { value: top, source: 'statistics', pending: false };
   }
 
   if (type !== 'transfer' && account.pending) {
-    const top = pickConfidentTarget(accountRawScores(baseline, type, ctx, fixed, allowed));
+    const top = pickConfidentTarget(
+      accountRawScores(baseline, type, ctx, fixed, allowed, minScore),
+      minScore,
+    );
     if (top !== null) account = { value: top, source: 'statistics', pending: false };
   }
 
   if (type === 'transfer' && (account.pending || toAccount.pending)) {
     if (!(fixed.accountId === null && toAccount.pending)) {
-      const topPair = pairRawScores(baseline, ctx, fixed, allowed)[0];
-      if (topPair && topPair.score >= AUTO_SELECT_MIN_SCORE) {
+      const topPair = pairRawScores(baseline, ctx, fixed, allowed, minScore)[0];
+      if (topPair && topPair.score >= minScore) {
         if (account.pending) {
           account = { value: topPair.accountId, source: 'statistics', pending: false };
         }
@@ -900,10 +1199,12 @@ function normalizeRawMap(
     return result;
   }
   const selectedRaw = selectedId !== null ? raw.get(selectedId) : undefined;
+  // 未选中目标时保持原始量纲（>=CANDIDATE_MIN_SCORE）直到 >=1 再归一化到 1，
+  // 这样 pickAutoSelect 的阈值（含校准后的阈值）能真实区分低置信候选。
   const denom =
     selectedRaw !== undefined && selectedRaw >= CANDIDATE_MIN_SCORE
       ? selectedRaw
-      : (entries[0]?.[1] ?? 1);
+      : Math.max(1, entries[0]?.[1] ?? 1);
   for (const [id, score] of entries) {
     if (selectedId !== null && id === selectedId) {
       result.set(id, 1);
@@ -959,21 +1260,37 @@ export function recommendTransaction(
 ): TransactionSuggestion {
   const allowed = input.allowed;
   const fixed = effectiveFixedFields(input);
+  const minScore = clampAutoSelectMinScore(input.calibration?.autoSelectMinScore);
+  const noteText = input.note?.trim() ?? '';
+  const noteTokens = noteText ? tokenizeNote(noteText) : [];
+  const noteKey = noteText ? noteKeyFromNote(noteText) : null;
   const ctx: SuggestionScoreContext = {
     amountCents: input.amountBaseCents,
     currency: input.currency,
     today: input.today,
     hour: input.hour,
     weekday: input.weekday,
+    noteEntries: matchNoteTokens(baseline, noteText),
+    noteTokens,
+    noteKey,
+    amountBucket: amountBucketOf(input.amountBaseCents),
+    noteSignalWeight:
+      typeof input.noteSignalWeight === 'number' &&
+      Number.isFinite(input.noteSignalWeight) &&
+      input.noteSignalWeight >= 0
+        ? input.noteSignalWeight
+        : NOTE_SIGNAL_WEIGHT,
+    correctionWeights: input.calibration?.correctionWeights,
   };
   const hasAmount = input.amountBaseCents > 0;
+  const noteTypes = noteTypeScores(ctx.noteEntries, ctx.noteSignalWeight);
 
   let type: SuggestTransactionType | null = input.type;
   let typeSource: SuggestionSource = 'none';
 
   if (type === null && hasAmount) {
     const crossEntries = identityCandidates(baseline, null, allowed, fixed);
-    const crossScores = scoresWithPrior(crossEntries, ctx);
+    const crossScores = identityScores(crossEntries, ctx);
     const ranked = crossEntries
       .map((entry, index) => ({ entry, score: crossScores[index] ?? 0 }))
       .sort((a, b) => b.score - a.score);
@@ -981,7 +1298,7 @@ export function recommendTransaction(
     const second = ranked[1];
     if (
       top &&
-      top.score >= AUTO_SELECT_MIN_SCORE &&
+      top.score >= minScore &&
       (!second || top.score >= second.score * IDENTITY_DOMINANCE)
     ) {
       type = top.entry.type;
@@ -993,6 +1310,9 @@ export function recommendTransaction(
         transfer: 0,
       };
       for (const item of ranked) totals[item.entry.type] += item.score;
+      for (const candidate of ['expense', 'income', 'transfer'] as const) {
+        totals[candidate] += noteTypes.get(candidate) ?? 0;
+      }
       let bestType: SuggestTransactionType | null = null;
       let bestScore = 0;
       for (const candidate of ['expense', 'income', 'transfer'] as const) {
@@ -1001,10 +1321,17 @@ export function recommendTransaction(
           bestScore = totals[candidate];
         }
       }
-      if (bestType !== null && bestScore >= AUTO_SELECT_MIN_SCORE) {
+      if (bestType !== null && bestScore >= minScore) {
         type = bestType;
         typeSource = 'statistics';
       }
+    }
+  }
+  if (type === null) {
+    const noteTop = pickConfidentTarget(noteTypes, minScore);
+    if (noteTop === 'expense' || noteTop === 'income' || noteTop === 'transfer') {
+      type = noteTop;
+      typeSource = 'statistics';
     }
   }
 
@@ -1012,7 +1339,7 @@ export function recommendTransaction(
   let account: PickedField;
   let toAccount: PickedField;
   if (type !== null) {
-    const selection = selectWithinType(baseline, type, ctx, fixed, allowed);
+    const selection = selectWithinType(baseline, type, ctx, fixed, allowed, minScore);
     category = selection.category;
     account = selection.account;
     toAccount = selection.toAccount;
@@ -1066,13 +1393,13 @@ export function recommendTransaction(
 
   const finalType = type;
 
-  const categoryRaw = categoryRawScores(baseline, finalType, ctx, fixed, allowed);
+  const categoryRaw = categoryRawScores(baseline, finalType, ctx, fixed, allowed, minScore);
   const categoryScores = normalizeRawMap(categoryRaw, category.value);
 
   let accountScores: Map<string, number>;
   let transferPairs: TransferPairScore[] = [];
   if (finalType === 'transfer') {
-    const rawPairs = pairRawScores(baseline, ctx, fixed, allowed);
+    const rawPairs = pairRawScores(baseline, ctx, fixed, allowed, minScore);
     const selectedPair =
       account.value !== null && toAccount.value !== null && account.value !== toAccount.value
         ? { accountId: account.value, toAccountId: toAccount.value }
@@ -1091,7 +1418,7 @@ export function recommendTransaction(
     }
     accountScores = sourceScores;
   } else {
-    const accountRaw = accountRawScores(baseline, finalType, ctx, fixed, allowed);
+    const accountRaw = accountRawScores(baseline, finalType, ctx, fixed, allowed, minScore);
     accountScores = normalizeRawMap(accountRaw, account.value);
   }
 
@@ -1107,6 +1434,7 @@ export function recommendTransaction(
     categoryScores,
     accountScores,
     transferPairs,
+    autoSelectMinScore: minScore,
   };
 }
 

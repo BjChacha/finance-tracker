@@ -24,5 +24,16 @@ export {
   useSetRuleEnabled,
   useUpsertRule,
 } from './hooks';
-export { getCategoryStats, hitRate, recordCategoryOutcome, type CategoryStats } from './stats';
+export {
+  getCategoryStats,
+  getSuggestionCorrections,
+  hitRate,
+  recordCategoryOutcome,
+  recordSuggestionCorrection,
+  MAX_SUGGESTION_CORRECTIONS,
+  SUGGESTION_CORRECTIONS_KEY,
+  type CategoryStats,
+  type SuggestionCorrectionEvent,
+  type SuggestionCorrectionOrigin,
+} from './stats';
 export { rulesText } from './labels';

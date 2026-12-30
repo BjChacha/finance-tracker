@@ -24,6 +24,7 @@ import { AutomaticBackupRunner } from "@/features/backup/AutomaticBackupRunner";
 import { ReportsRunner } from "@/features/reports";
 import { InsightRunner } from "@/features/insights";
 import { PaymentCaptureRunner } from "@/features/payment-capture";
+import { SuggestionCalibrationRunner } from "@/features/suggestions";
 import { zh } from "@/i18n/zh";
 import { ThemeProvider, useTheme } from "@/theme";
 
@@ -200,6 +201,7 @@ function AppShell() {
 				<ReportsRunner />
 				<InsightRunner />
 				<PaymentCaptureRunner />
+				<SuggestionCalibrationRunner />
 				<QuickActionsGate />
 				<UpdateCheckRunner />
 				<StatusBar style={theme.dark ? "light" : "dark"} />

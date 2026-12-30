@@ -22,6 +22,11 @@ import {
   useUpsertRule,
   type RuleListItem,
 } from '@/features/rules';
+import {
+  useDismissRuleCandidate,
+  useRuleCandidates,
+  type RuleCandidateListItem,
+} from '@/features/suggestions';
 import { CategoryPickerModal } from '@/features/transactions/components/CategoryPickerModal';
 import { zh } from '@/i18n/zh';
 import { parseMoneyToCents } from '@/lib/money';
@@ -109,6 +114,24 @@ function makeStyles(theme: AppTheme) {
     },
     statsLabel: { color: colors.text, fontSize: 14 },
     statsValue: { color: colors.text, fontSize: 14, fontWeight: '600' },
+    candidateRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 12,
+    },
+    candidateInfo: { flex: 1, gap: 3 },
+    candidateKeyword: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    candidateActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    candidateAdopt: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 9,
+      backgroundColor: colors.primary,
+    },
+    candidateAdoptText: { color: colors.onPrimary, fontSize: 13, fontWeight: '600' },
+    candidateDismiss: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9 },
+    candidateDismissText: { color: colors.textSecondary, fontSize: 13 },
     editorField: { gap: 6, marginBottom: 14 },
     editorLabel: { color: colors.textSecondary, fontSize: 12 },
     input: {
@@ -171,12 +194,33 @@ export default function RulesScreen() {
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const rules = useRules();
   const stats = useCategoryStats();
+  const ruleCandidates = useRuleCandidates();
+  const dismissCandidate = useDismissRuleCandidate();
   const upsert = useUpsertRule();
   const remove = useRemoveRule();
   const setEnabled = useSetRuleEnabled();
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerTree = useCategoryTree(editor?.matchType ?? 'expense');
+  const candidates = ruleCandidates.data ?? [];
+
+  function adoptCandidate(candidate: RuleCandidateListItem) {
+    const categoryName = candidate.categoryName ?? candidate.categoryId;
+    upsert.mutate(
+      {
+        name: `${candidate.keyword}→${categoryName}`,
+        keyword: candidate.keyword,
+        matchType: candidate.matchType,
+        amountMin: null,
+        amountMax: null,
+        categoryId: candidate.categoryId,
+      },
+      {
+        onError: (error) =>
+          showDialog(zh.common.error, error instanceof Error ? error.message : String(error)),
+      },
+    );
+  }
 
   function openCreate() {
     setEditor({ ...EMPTY_EDITOR });
@@ -250,6 +294,55 @@ export default function RulesScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
       >
         <Text style={styles.sectionTitle}>{rulesText.hint}</Text>
+        {candidates.length > 0 && (
+          <View style={{ marginTop: 16 }}>
+            <Text style={styles.sectionTitle}>{rulesText.suggestedRulesTitle}</Text>
+            <View style={styles.card}>
+              {candidates.map((candidate, i) => (
+                <View key={`${candidate.keyword}|${candidate.categoryId}`}>
+                  {i > 0 && <View style={styles.rowDivider} />}
+                  <View style={styles.candidateRow}>
+                    <View style={styles.candidateInfo}>
+                      <Text style={styles.candidateKeyword} numberOfLines={1}>
+                        {candidate.keyword}
+                        <Text style={{ color: colors.textSecondary, fontWeight: '400' }}>
+                          {' → '}
+                          {candidate.categoryName ?? candidate.categoryId}
+                        </Text>
+                      </Text>
+                      <Text style={styles.meta}>
+                        {rulesText.suggestedRulesMeta(
+                          candidate.hitCount,
+                          Math.round(candidate.consistency * 100),
+                        )}
+                      </Text>
+                    </View>
+                    <View style={styles.candidateActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`忽略${candidate.keyword}规则建议`}
+                        style={styles.candidateDismiss}
+                        disabled={dismissCandidate.isPending}
+                        onPress={() => dismissCandidate.mutate(candidate.keyword)}
+                      >
+                        <Text style={styles.candidateDismissText}>{rulesText.ignore}</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`采纳${candidate.keyword}规则建议`}
+                        style={styles.candidateAdopt}
+                        disabled={upsert.isPending}
+                        onPress={() => adoptCandidate(candidate)}
+                      >
+                        <Text style={styles.candidateAdoptText}>{rulesText.adopt}</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
         <View style={styles.card}>
           {rules.data?.length === 0 && (
             <Text style={styles.empty}>{rulesText.empty}</Text>
