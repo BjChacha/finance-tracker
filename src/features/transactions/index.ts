@@ -43,6 +43,7 @@ export {
   type TransactionInputResult,
   type TransactionValidationError,
 } from './transaction-input';
+export type { TransactionFormDraft } from './transaction-draft';
 export { AmountKeypadPanel } from './components/AmountKeypadPanel';
 export { CurrencyPickerModal } from './components/CurrencyPickerModal';
 export { TransactionRow } from './components/TransactionRow';
