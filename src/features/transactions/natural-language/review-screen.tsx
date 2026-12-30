@@ -43,6 +43,8 @@ import {
 export type ReviewSavePayload = {
   inputs: TxInput[];
   outcomes: ReviewItemOutcome[];
+  /** Saved item keys aligned with inputs/outcomes (for sample logging). */
+  keys: string[];
 };
 
 export type ReviewScreenHandle = {
@@ -253,7 +255,11 @@ function ReviewScreenComponent(
     savingRef.current = true;
     setSaving(true);
     try {
-      await onSave({ inputs: built.inputs, outcomes: built.outcomes });
+      await onSave({
+        inputs: built.inputs,
+        outcomes: built.outcomes,
+        keys: items.map((item) => item.key),
+      });
     } catch {
       // 父级 onSave 负责展示失败原因；这里防御性吞掉拒绝，保持清单可重试
     } finally {

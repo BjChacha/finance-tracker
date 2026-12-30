@@ -34,6 +34,10 @@ import {
   type ReviewSavePayload,
   type ReviewScreenHandle,
 } from "@/features/transactions/natural-language/review-screen";
+import {
+  buildNLRecognitionSample,
+  recordNLRecognitionSample,
+} from "@/features/transactions/natural-language/sample-log";
 import { zh } from "@/i18n/zh";
 import { newId } from "@/lib/id";
 import { useScreenFocused } from "@/lib/use-screen-focused";
@@ -48,6 +52,7 @@ type Phase =
   | { kind: "failure"; text: string; failure: ParseFailure }
   | {
       kind: "review";
+      parseId: string;
       text: string;
       items: ReviewItem[];
       categoryNames: ReadonlyMap<string, string>;
@@ -116,6 +121,7 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
       }
       setPhase({
         kind: "review",
+        parseId,
         text: trimmed,
         items,
         categoryNames: new Map(
@@ -173,6 +179,22 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         );
         return;
       }
+      // 本地样本埋点：记录原文、识别初稿与用户最终修改/删除结果。失败不得阻塞保存/退出
+      if (phase.kind === "review") {
+        try {
+          const sample = buildNLRecognitionSample({
+            text: phase.text,
+            parseId: phase.parseId,
+            initialItems: phase.items,
+            inputs: payload.inputs,
+            outcomes: payload.outcomes,
+            keys: payload.keys,
+          });
+          await recordNLRecognitionSample(sample);
+        } catch (error) {
+          console.warn("[nl-sample] failed to record recognition sample", error);
+        }
+      }
       // 批量聚合单次读-改-写：并发逐笔读改写会让 N 笔只计入 1 笔；失败不影响保存结果
       void recordCategoryOutcomes(
         payload.outcomes.map((outcome) => ({
@@ -190,7 +212,7 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
       );
       exit();
     },
-    [createMany, exit],
+    [createMany, exit, phase],
   );
 
   if (phase.kind === "review") {

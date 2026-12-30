@@ -355,6 +355,7 @@ describe("ReviewScreen", () => {
     const payload = onSave.mock.calls[0]![0];
     expect(payload.inputs).toHaveLength(3);
     expect(payload.outcomes).toHaveLength(3);
+    expect(payload.keys).toEqual(["p1:0", "p1:1", "p1:2"]);
   });
 
   it("confirms removal and shows the empty state after the last item", () => {

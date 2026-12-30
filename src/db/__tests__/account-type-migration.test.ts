@@ -6,11 +6,25 @@ type MigrationBundle = {
 const migrationBundle = require('../migrations/migrations').default as MigrationBundle;
 
 describe('migrations', () => {
-  it('registers the llm usage source migration as the latest one', () => {
+  it('registers the nl recognition sample migration as the latest one', () => {
     expect(migrationBundle.journal.entries.at(-1)).toMatchObject({
-      idx: 16,
-      tag: '0016_watery_rogue',
+      idx: 17,
+      tag: '0017_nl_recognition_samples',
     });
+    expect(migrationBundle.migrations.m0017).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0017.length).toBeGreaterThan(0);
+  });
+
+  it('0017 creates the nl recognition samples table with its time index', () => {
+    const sql = migrationBundle.migrations.m0017;
+    expect(sql).toContain('CREATE TABLE `nl_recognition_samples`');
+    expect(sql).toContain('`initial_json` text NOT NULL');
+    expect(sql).toContain('`result_json` text NOT NULL');
+    expect(sql).toContain('`accepted_directly` integer DEFAULT 0 NOT NULL');
+    expect(sql).toContain('CREATE INDEX `idx_nl_samples_created`');
+  });
+
+  it('keeps the llm usage source migration registered', () => {
     expect(migrationBundle.migrations.m0016).toEqual(expect.any(String));
     expect(migrationBundle.migrations.m0016.length).toBeGreaterThan(0);
   });
