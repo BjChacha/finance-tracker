@@ -34,6 +34,20 @@ const input: ReportAnalysisInput = {
   },
   amountBuckets: [{ label: "50-200元", count: 2, totalYuan: 150 }],
   topExpenses: [{ category: "餐饮", amountYuan: 200, weekIndex: 1 }],
+  weekdaySeries: [{ weekday: 1, label: "周一", totalYuan: 105, count: 3 }],
+  recurringBreakdown: {
+    recurringYuan: 0,
+    discretionaryYuan: 355,
+    recurringPct: 0,
+    recurringCount: 0,
+  },
+  budgetExecution: {
+    totalBudgetYuan: 0,
+    totalSpentYuan: 355,
+    totalPct: 0,
+    categories: [],
+  },
+  previousGoalsOutcome: [],
 };
 
 const analysis = {

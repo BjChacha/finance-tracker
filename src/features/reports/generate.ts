@@ -1,16 +1,11 @@
 import type { PeriodSelection } from "@/lib/analytics-range";
+import { EmptyPeriodError } from "./errors";
 import { toAnalysisInput } from "./llm-payload";
 import { analyzeReportRemotely } from "./remote-analyzer";
 import { saveReport, type StoredReport } from "./repository";
 import { buildReportSnapshot } from "./snapshot";
 
-/** Raised before any network call: an empty period has nothing to analyse. */
-export class EmptyPeriodError extends Error {
-  constructor() {
-    super("A report needs at least one transaction in the selected period");
-    this.name = "EmptyPeriodError";
-  }
-}
+export { EmptyPeriodError } from "./errors";
 
 /**
  * Snapshot, analyse, persist. The snapshot is rebuilt here so the analysis always reflects the

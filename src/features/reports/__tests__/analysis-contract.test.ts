@@ -43,7 +43,7 @@ const valid = {
 	savingPotentialYuan: 420,
 };
 
-it("trims and returns a v3 contract-valid analysis", () => {
+it("trims and returns a contract-valid analysis (legacy v3 payload stays valid)", () => {
 	const analysis = decodeReportAnalysis(JSON.stringify(valid));
 	expect(analysis.headline).toBe("这个月的钱，花在了让周五更好过");
 	expect(analysis.mood).toEqual({
@@ -121,4 +121,68 @@ it.each([
 
 it("rejects output larger than the contract limit", () => {
 	expect(() => decodeReportAnalysis("x".repeat(32_769))).toThrow(ParseError);
+});
+
+
+it("decodes v4 actionPlan and goalReview fields", () => {
+	const analysis = decodeReportAnalysis(
+		JSON.stringify({
+			...valid,
+			goalReview: "  上期目标达成一半，节奏稳住了  ",
+			suggestions: [
+				{
+					...valid.suggestions[0],
+					actionPlan: {
+						kind: "set_category_budget",
+						categoryName: "  餐饮  ",
+						targetCents: 80000,
+						metric: "amount",
+					},
+				},
+				{
+					...valid.suggestions[1],
+					actionPlan: {
+						kind: "track_goal",
+						targetCount: 8,
+						metric: "count",
+					},
+				},
+			],
+		}),
+	);
+	expect(analysis.goalReview).toBe("上期目标达成一半，节奏稳住了");
+	expect(analysis.suggestions[0]?.actionPlan).toEqual({
+		kind: "set_category_budget",
+		categoryName: "餐饮",
+		targetCents: 80000,
+		metric: "amount",
+	});
+	expect(analysis.suggestions[1]?.actionPlan).toEqual({
+		kind: "track_goal",
+		targetCount: 8,
+		metric: "count",
+	});
+});
+
+it.each([
+	["an unknown actionPlan kind", { kind: "delete_budget", metric: "amount" }],
+	["a zero targetCents", { kind: "set_total_budget", targetCents: 0, metric: "amount" }],
+	[
+		"an oversized targetCents",
+		{ kind: "set_total_budget", targetCents: 100_000_001, metric: "amount" },
+	],
+	["an invalid metric", { kind: "track_goal", metric: "percent" }],
+	[
+		"a too-long goalReview",
+		{ ...valid, goalReview: "x".repeat(141) },
+	],
+])("rejects %s", (_label, patch) => {
+	const payload =
+		typeof patch === "object" && patch !== null && "goalReview" in (patch as object)
+			? patch
+			: {
+					...valid,
+					suggestions: [{ ...valid.suggestions[0], actionPlan: patch }],
+				};
+	expect(() => decodeReportAnalysis(JSON.stringify(payload))).toThrow(ParseError);
 });

@@ -1,5 +1,13 @@
 export { EmptyPeriodError, generateReport } from "./generate";
-export { useGenerateReport, useLatestReport, useReportList, useReportSnapshot, useStoredReport } from "./hooks";
+export {
+  useAdoptReportSuggestion,
+  useGenerateReport,
+  useLatestReport,
+  useReportGoals,
+  useReportList,
+  useReportSnapshot,
+  useStoredReport,
+} from "./hooks";
 export { getReport, listReports, saveReport, type ReportSummary, type StoredReport } from "./repository";
 export {
   buildReportSnapshot,
@@ -14,6 +22,18 @@ export {
   type ReportAnalysisItem,
 } from "./analysis-contract";
 export { toAnalysisInput, type ReportAnalysisInput } from "./llm-payload";
+export {
+  adoptReportSuggestion,
+  evaluateGoalsForPeriod,
+  listReportGoals,
+  loadReportGoals,
+  nextPeriodKeyFor,
+  suggestionGoalId,
+  REPORT_GOALS_SETTING_KEY,
+  reportGoalSchema,
+  type PreviousGoalOutcome,
+  type ReportGoal,
+} from "./goals";
 export { reportsText } from "./labels";
 export { LatestReportCard } from "./components/latest-report-card";
 export { ReportDetail, ReportDetailScreen } from "./components/report-detail";

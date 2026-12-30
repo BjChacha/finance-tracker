@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
+import { budgetStatus } from "@/features/budgets/repository";
 import { categoryBreakdown } from "@/features/stats/repository";
 import { expenseAmount, incomeAmount } from "@/features/transactions/filters";
 import { resolvePeriod, type PeriodSelection } from "@/lib/analytics-range";
@@ -13,6 +14,7 @@ import {
   todayKey,
   type BudgetPeriod,
 } from "@/lib/date";
+import { evaluateGoalsForPeriod } from "./goals";
 import { reportsText } from "./labels";
 
 /** Reports share the budget period vocabulary: calendar month, quarter and year. */
@@ -23,11 +25,49 @@ const TOP_EXPENSE_LIMIT = 8;
 
 const centsSchema = z.number().int().nonnegative();
 const shareSchema = z.number().min(0).max(100);
+const pctSchema = z.number().min(0);
+
+const seriesPointSchema = z.object({
+  label: z.string().min(1),
+  expenseCents: centsSchema,
+});
+
+const defaultRecurringBreakdown = {
+  recurringCents: 0,
+  discretionaryCents: 0,
+  recurringPct: 0,
+  recurringCount: 0,
+};
+
+const defaultBudgetExecution: ReportSnapshotBudgetExecution = {
+  totalBudgetCents: 0,
+  totalSpentCents: 0,
+  totalPct: 0,
+  categories: [],
+};
+
+type ReportSnapshotBudgetExecution = {
+  totalBudgetCents: number;
+  totalSpentCents: number;
+  totalPct: number;
+  categories: {
+    categoryId: string;
+    name: string;
+    color: string;
+    budgetCents: number;
+    spentCents: number;
+    pct: number;
+  }[];
+};
 
 /**
- * Persisted snapshot contract. Every field here is safe to show locally and, after the explicit
- * whitelist in `llm-payload`, to send to the model: no notes, account names, projects or
- * transaction dates are representable.
+ * Persisted snapshot contract. Everything here is safe to show locally. Only the explicit
+ * whitelist in `llm-payload` leaves the device, and that whitelist deliberately excludes
+ * `dailyExpenses` (exact calendar dates stay strictly local).
+ *
+ * Dimension fields (`previousSeries`, `dailyExpenses`, `weekdaySeries`, `recurringBreakdown`,
+ * `budgetExecution`, `previousGoalsOutcome`, `incomeSeries`) are optional/defaulted so archived
+ * snapshots written by older contracts still parse and render gracefully.
  */
 export const reportSnapshotSchema = z.object({
   period: z.enum(["month", "quarter", "year"]),
@@ -64,9 +104,7 @@ export const reportSnapshotSchema = z.object({
       pct: shareSchema,
     }),
   ),
-  series: z.array(
-    z.object({ label: z.string().min(1), expenseCents: centsSchema }),
-  ),
+  series: z.array(seriesPointSchema),
   weekdayPattern: z.object({
     weekdayExpenseCents: centsSchema,
     weekendExpenseCents: centsSchema,
@@ -83,6 +121,89 @@ export const reportSnapshotSchema = z.object({
       weekIndex: z.number().int().positive(),
     }),
   ),
+  /** Previous period's matching curve (same elapsed span) for the ghost comparison line. */
+  previousSeries: z.array(seriesPointSchema).default([]),
+  /**
+   * Exact-date daily spend for monthly reports only, powering the local calendar heatmap.
+   * STRICTLY local: never included in the LLM payload.
+   */
+  dailyExpenses: z
+    .array(
+      z.object({
+        dateKey: z.string().min(1),
+        totalCents: centsSchema,
+        count: centsSchema,
+      }),
+    )
+    .default([]),
+  /** Mon–Sun breakdown (weekday 1 = Monday .. 7 = Sunday). */
+  weekdaySeries: z
+    .array(
+      z.object({
+        weekday: z.number().int().min(1).max(7),
+        label: z.string().min(1),
+        totalCents: centsSchema,
+        count: centsSchema,
+        avgCents: centsSchema,
+      }),
+    )
+    .default([]),
+  /** Fixed (recurring rule) vs discretionary spending split. */
+  recurringBreakdown: z
+    .object({
+      recurringCents: centsSchema,
+      discretionaryCents: centsSchema,
+      recurringPct: shareSchema,
+      recurringCount: centsSchema,
+    })
+    .default(defaultRecurringBreakdown),
+  /** Active budgets configured for the report's period type, evaluated over the period. */
+  budgetExecution: z
+    .object({
+      totalBudgetCents: centsSchema,
+      totalSpentCents: centsSchema,
+      totalPct: pctSchema,
+      categories: z.array(
+        z.object({
+          categoryId: z.string().min(1),
+          name: z.string().min(1),
+          color: z.string().min(1),
+          budgetCents: centsSchema,
+          spentCents: centsSchema,
+          pct: pctSchema,
+        }),
+      ),
+    })
+    .default(defaultBudgetExecution),
+  /** Goals adopted from earlier reports that target this period, evaluated locally. */
+  previousGoalsOutcome: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1),
+        categoryId: z.string().min(1).nullable(),
+        categoryName: z.string().min(1).nullable(),
+        metric: z.enum(["amount", "count"]),
+        targetCents: centsSchema.optional(),
+        targetCount: centsSchema.optional(),
+        actualCents: centsSchema,
+        actualCount: centsSchema,
+        baselineCents: centsSchema.optional(),
+        achieved: z.boolean(),
+        savedCents: centsSchema,
+      }),
+    )
+    .default([]),
+  /** 12-month income vs expense for yearly reports (CompareBarChart). */
+  incomeSeries: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        incomeCents: centsSchema,
+        expenseCents: centsSchema,
+      }),
+    )
+    .default([]),
 });
 
 export type ReportSnapshot = z.infer<typeof reportSnapshotSchema>;
@@ -119,13 +240,15 @@ const AMOUNT_BUCKET_LABELS = [
   reportsText.amountBucketHuge,
 ];
 
+const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
+
 const parentCategory = alias(categories, "report_parent_category");
 
-type DailyExpense = { dateKey: string; expenseCents: number };
+type DailyExpense = { dateKey: string; expenseCents: number; count?: number };
 
 /**
  * Weekly buckets for month/quarter and calendar months for a year. Labels are period-relative,
- * so no transaction date ever leaves the device.
+ * so no transaction date ever leaves the device via this series.
  */
 function buildSeries(
   daily: DailyExpense[],
@@ -198,11 +321,28 @@ export async function buildReportSnapshot(
     .select({
       dateKey: transactions.dateKey,
       expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
+      count: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'expense' THEN 1 ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
     })
     .from(transactions)
     .where(inRange(range))
     .groupBy(transactions.dateKey)
     .orderBy(asc(transactions.dateKey));
+
+  const previousDaily = await db
+    .select({
+      dateKey: transactions.dateKey,
+      expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
+    })
+    .from(transactions)
+    .where(inRange(comparison))
+    .groupBy(transactions.dateKey)
+    .orderBy(asc(transactions.dateKey));
+  const previousElapsedDays = Math.max(
+    1,
+    dayjs(comparison.end).diff(dayjs(comparison.start), "day") + 1,
+  );
 
   const slices = await categoryBreakdown(range, "expense");
   const topSlices = slices.slice(0, CATEGORY_LIMIT);
@@ -266,8 +406,96 @@ export async function buildReportSnapshot(
   }
   const observedTotal = weekdayExpenseCents + weekendExpenseCents;
 
+  const weekdayTotals = Array.from({ length: 7 }, () => ({ totalCents: 0, count: 0 }));
+  for (const row of daily) {
+    const day = dayjs(row.dateKey).day();
+    const index = day === 0 ? 6 : day - 1;
+    const bucket = weekdayTotals[index]!;
+    bucket.totalCents += row.expenseCents;
+    bucket.count += row.count ?? 0;
+  }
+  const weekdaySeries = weekdayTotals.map((bucket, index) => ({
+    weekday: index + 1,
+    label: WEEKDAY_LABELS[index]!,
+    totalCents: bucket.totalCents,
+    count: bucket.count,
+    avgCents: bucket.count > 0 ? Math.round(bucket.totalCents / bucket.count) : 0,
+  }));
+
+  const [recurring] = await db
+    .select({
+      recurringCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+      discretionaryCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+      recurringCount: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL AND ${transactions.type} = 'expense' THEN 1 ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(inRange(range));
+  const recurringCents = recurring?.recurringCents ?? 0;
+  const discretionaryCents = recurring?.discretionaryCents ?? 0;
+
   const expenseCents = current?.expenseCents ?? 0;
   const incomeCents = current?.incomeCents ?? 0;
+
+  const budget = await budgetStatus(selection.period, selection.key, today);
+  const budgetExecution: ReportSnapshotBudgetExecution = {
+    totalBudgetCents: budget.total?.amount ?? 0,
+    totalSpentCents: budget.total?.spent ?? expenseCents,
+    totalPct: budget.total?.pct ?? 0,
+    categories: budget.categories.map((item) => ({
+      categoryId: item.categoryId ?? item.budgetId,
+      name: item.name,
+      color: item.color ?? "#94A3B8",
+      budgetCents: item.amount,
+      spentCents: item.spent,
+      pct: item.pct,
+    })),
+  };
+
+  const previousGoalsOutcome = await evaluateGoalsForPeriod(
+    selection.period,
+    selection.key,
+    range,
+  );
+
+  let incomeSeries: ReportSnapshot["incomeSeries"] = [];
+  if (selection.period === "year") {
+    const monthKey = sql<string>`substr(${transactions.dateKey}, 6, 2)`;
+    const monthRows = await db
+      .select({
+        month: monthKey,
+        incomeCents: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
+        expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
+      })
+      .from(transactions)
+      .where(inRange(range))
+      .groupBy(monthKey);
+    incomeSeries = Array.from({ length: 12 }, (_, index) => {
+      const month = String(index + 1).padStart(2, "0");
+      const row = monthRows.find((entry) => entry.month === month);
+      return {
+        label: `${index + 1}月`,
+        incomeCents: row?.incomeCents ?? 0,
+        expenseCents: row?.expenseCents ?? 0,
+      };
+    });
+  }
+
+  const dailyExpenses =
+    selection.period === "month"
+      ? daily
+          .filter((row) => row.expenseCents > 0 || row.count > 0)
+          .map((row) => ({
+            dateKey: row.dateKey,
+            totalCents: row.expenseCents,
+            count: row.count,
+          }))
+      : [];
 
   return reportSnapshotSchema.parse({
     period: selection.period,
@@ -296,17 +524,34 @@ export async function buildReportSnapshot(
     },
     categories: categoryShares,
     series: buildSeries(daily, selection.period, range.start, elapsedDays),
+    previousSeries: buildSeries(
+      previousDaily,
+      selection.period,
+      comparison.start,
+      previousElapsedDays,
+    ),
     weekdayPattern: {
       weekdayExpenseCents,
       weekendExpenseCents,
       weekdayPct: sharePct(weekdayExpenseCents, observedTotal),
       weekendPct: sharePct(weekendExpenseCents, observedTotal),
     },
+    weekdaySeries,
     amountBuckets,
     topExpenses: topRows.map((row) => ({
       category: row.category,
       amountCents: row.amountCents,
       weekIndex: Math.floor(dayjs(row.dateKey).diff(dayjs(range.start), "day") / 7) + 1,
     })),
+    dailyExpenses,
+    recurringBreakdown: {
+      recurringCents,
+      discretionaryCents,
+      recurringPct: sharePct(recurringCents, recurringCents + discretionaryCents),
+      recurringCount: recurring?.recurringCount ?? 0,
+    },
+    budgetExecution,
+    previousGoalsOutcome,
+    incomeSeries,
   });
 }

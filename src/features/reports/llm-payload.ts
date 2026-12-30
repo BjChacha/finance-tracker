@@ -1,8 +1,11 @@
 import type { ReportSnapshot } from "./snapshot";
 
+const BUDGET_CATEGORY_LIMIT = 5;
+
 /**
  * The exact outbound shape. Fields are listed explicitly rather than spread from the snapshot, so
- * adding a field to the local snapshot can never leak it to the model by accident.
+ * adding a field to the local snapshot can never leak it to the model by accident. Notably
+ * `dailyExpenses` (exact calendar dates), `periodKey`, ids and the previous series stay local.
  */
 export type ReportAnalysisInput = {
   periodType: "month" | "quarter" | "year";
@@ -34,8 +37,37 @@ export type ReportAnalysisInput = {
     weekdayPct: number;
     weekendPct: number;
   };
+  weekdaySeries: {
+    weekday: number;
+    label: string;
+    totalYuan: number;
+    count: number;
+  }[];
   amountBuckets: { label: string; count: number; totalYuan: number }[];
   topExpenses: { category: string; amountYuan: number; weekIndex: number }[];
+  recurringBreakdown: {
+    recurringYuan: number;
+    discretionaryYuan: number;
+    recurringPct: number;
+    recurringCount: number;
+  };
+  budgetExecution: {
+    totalBudgetYuan: number;
+    totalSpentYuan: number;
+    totalPct: number;
+    categories: { name: string; budgetYuan: number; spentYuan: number; pct: number }[];
+  };
+  previousGoalsOutcome: {
+    title: string;
+    categoryName: string | null;
+    metric: "amount" | "count";
+    targetYuan: number | null;
+    targetCount: number | null;
+    actualYuan: number;
+    actualCount: number;
+    achieved: boolean;
+    savedYuan: number;
+  }[];
 };
 
 /** Cents stay exact in storage; the model reads yuan, rounded to fen. */
@@ -81,6 +113,12 @@ export function toAnalysisInput(snapshot: ReportSnapshot): ReportAnalysisInput {
       weekdayPct: snapshot.weekdayPattern.weekdayPct,
       weekendPct: snapshot.weekdayPattern.weekendPct,
     },
+    weekdaySeries: snapshot.weekdaySeries.map((row) => ({
+      weekday: row.weekday,
+      label: row.label,
+      totalYuan: yuan(row.totalCents),
+      count: row.count,
+    })),
     amountBuckets: snapshot.amountBuckets.map((row) => ({
       label: row.label,
       count: row.count,
@@ -90,6 +128,38 @@ export function toAnalysisInput(snapshot: ReportSnapshot): ReportAnalysisInput {
       category: row.category,
       amountYuan: yuan(row.amountCents),
       weekIndex: row.weekIndex,
+    })),
+    recurringBreakdown: {
+      recurringYuan: yuan(snapshot.recurringBreakdown.recurringCents),
+      discretionaryYuan: yuan(snapshot.recurringBreakdown.discretionaryCents),
+      recurringPct: snapshot.recurringBreakdown.recurringPct,
+      recurringCount: snapshot.recurringBreakdown.recurringCount,
+    },
+    budgetExecution: {
+      totalBudgetYuan: yuan(snapshot.budgetExecution.totalBudgetCents),
+      totalSpentYuan: yuan(snapshot.budgetExecution.totalSpentCents),
+      totalPct: snapshot.budgetExecution.totalPct,
+      categories: snapshot.budgetExecution.categories
+        .slice()
+        .sort((left, right) => right.pct - left.pct)
+        .slice(0, BUDGET_CATEGORY_LIMIT)
+        .map((row) => ({
+          name: row.name,
+          budgetYuan: yuan(row.budgetCents),
+          spentYuan: yuan(row.spentCents),
+          pct: row.pct,
+        })),
+    },
+    previousGoalsOutcome: snapshot.previousGoalsOutcome.map((row) => ({
+      title: row.title,
+      categoryName: row.categoryName,
+      metric: row.metric,
+      targetYuan: row.targetCents != null ? yuan(row.targetCents) : null,
+      targetCount: row.targetCount ?? null,
+      actualYuan: yuan(row.actualCents),
+      actualCount: row.actualCount,
+      achieved: row.achieved,
+      savedYuan: yuan(row.savedCents),
     })),
   };
 }

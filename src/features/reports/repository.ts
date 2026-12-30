@@ -4,6 +4,7 @@ import { reports } from "@/db/schema";
 import type { BudgetPeriod } from "@/lib/date";
 import { newId } from "@/lib/id";
 import {
+	MIN_RENDERABLE_ANALYSIS_VERSION,
 	REPORT_ANALYSIS_VERSION,
 	reportAnalysisSchema,
 	type ReportAnalysis,
@@ -40,10 +41,15 @@ function parseJson(value: string): unknown | null {
 /**
  * Returns the stored report, or null when it is missing, written by an older contract, or no
  * longer parses. A corrupt row must not block the period: the caller simply regenerates it.
+ *
+ * By default an older contract version counts as missing (the auto-generator regenerates the
+ * latest closed period). Archived rows from a still-renderable legacy version can be loaded for
+ * viewing with `{ includeLegacy: true }`; the optional v4 fields default cleanly.
  */
 export async function getReport(
 	period: BudgetPeriod,
 	periodKey: string,
+	options: { includeLegacy?: boolean } = {},
 ): Promise<StoredReport | null> {
 	const [row] = await db
 		.select()
@@ -51,7 +57,11 @@ export async function getReport(
 		.where(and(eq(reports.period, period), eq(reports.periodKey, periodKey)))
 		.limit(1);
 	if (!row) return null;
-	if (row.analysisVersion !== REPORT_ANALYSIS_VERSION) return null;
+	const renderable = options.includeLegacy
+		? row.analysisVersion >= MIN_RENDERABLE_ANALYSIS_VERSION &&
+			row.analysisVersion <= REPORT_ANALYSIS_VERSION
+		: row.analysisVersion === REPORT_ANALYSIS_VERSION;
+	if (!renderable) return null;
 	const snapshot = reportSnapshotSchema.safeParse(parseJson(row.snapshot));
 	const analysis = reportAnalysisSchema.safeParse(parseJson(row.analysis));
 	if (!snapshot.success || !analysis.success) {
@@ -90,7 +100,11 @@ export async function listReports(limit = 60): Promise<ReportSummary[]> {
 		.limit(limit);
 	const summaries: ReportSummary[] = [];
 	for (const row of rows) {
-		if (row.analysisVersion !== REPORT_ANALYSIS_VERSION) continue;
+		if (
+			row.analysisVersion < MIN_RENDERABLE_ANALYSIS_VERSION ||
+			row.analysisVersion > REPORT_ANALYSIS_VERSION
+		)
+			continue;
 		const parsed = reportAnalysisSchema.safeParse(parseJson(row.analysis));
 		if (!parsed.success) continue;
 		summaries.push({
