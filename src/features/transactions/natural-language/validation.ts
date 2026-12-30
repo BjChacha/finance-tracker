@@ -63,12 +63,7 @@ export function validateNaturalLanguageDecision(
     if (decision[field] !== null && !selected)
       violations.push(`${field}_unknown`);
     if (selected) {
-      if (
-        ![selected.name, ...(selected.aliases ?? [])].some((alias) =>
-          text.includes(alias),
-        )
-      )
-        violations.push(`${field}_not_grounded`);
+      // 账户按语义从候选目录选择，不再要求名称字面出现；只有同名多账户才需要用户确认。
       if (accounts.filter((row) => row.name === selected.name).length > 1)
         violations.push(`${field}_ambiguous`);
     }

@@ -42,12 +42,7 @@ export function createFieldContract(
     text,
     naturalLanguageAmountCandidates(text),
   );
-  const accounts = mapping.context.accounts.filter(
-    (row) =>
-      [row.name, ...(row.aliases ?? [])].some((name) => text.includes(name)) &&
-      mapping.context.accounts.filter((other) => other.name === row.name)
-        .length === 1,
-  );
+  const accountIds = mapping.context.accounts.map((row) => row.id);
   const categoryIds = mapping.context.categories.map((row) => row.id);
 
   /**
@@ -86,14 +81,8 @@ export function createFieldContract(
       ),
       amount,
       category: oneOf(raw.category ?? null, categoryIds),
-      account: oneOf(
-        raw.account ?? null,
-        accounts.map((row) => row.id),
-      ),
-      to_account: oneOf(
-        raw.to_account ?? null,
-        accounts.map((row) => row.id),
-      ),
+      account: oneOf(raw.account ?? null, accountIds),
+      to_account: oneOf(raw.to_account ?? null, accountIds),
       status: raw.status === "single" ? ("single" as const) : ("clarify" as const),
       currency: oneOf(modelCurrency, SUPPORTED_TRANSACTION_CURRENCIES),
     };

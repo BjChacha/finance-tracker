@@ -1,7 +1,11 @@
 import type { Account, Category } from "@/db/schema";
+import { normalizeAccountType } from "@/db/account-types";
 import type { NaturalLanguageContext } from "./context";
 
-type AccountCandidate = Pick<Account, "id" | "name" | "archived" | "currency">;
+type AccountCandidate = Pick<
+  Account,
+  "id" | "name" | "type" | "archived" | "currency"
+>;
 type CategoryCandidate = Pick<
   Category,
   "id" | "name" | "type" | "parentId" | "archived"
@@ -33,7 +37,12 @@ export function createApplicationContext(
   });
   const context: NaturalLanguageContext = {
     now: now.toISOString(),
-    accounts: activeAccounts.map(({ id, name }) => ({ id, name })),
+    accounts: activeAccounts.map(({ id, name, type, currency }) => ({
+      id,
+      name,
+      type: normalizeAccountType(type),
+      currency,
+    })),
     categories: activeCategories.map(({ id, name, type, parentId }) => ({
       id,
       name,

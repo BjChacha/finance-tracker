@@ -75,6 +75,7 @@ export function auditAccountEvidence(
 ) {
   const mentions = accountMentions(text, context);
   const fields = new Set<AccountField>();
+  const inferred = new Set<AccountField>();
   const uncertainty = new RegExp(patterns.uncertainAccount, "u").test(text);
   const identityConflict = new RegExp(patterns.identityConflict, "u").test(
     text,
@@ -86,7 +87,8 @@ export function auditAccountEvidence(
         mention.candidate_ids.length === 1 &&
         mention.candidate_ids[0] === decision[field],
     );
-    if (!unique || uncertainty || identityConflict) fields.add(field);
+    if (uncertainty || identityConflict) fields.add(field);
+    else if (!unique) inferred.add(field);
   }
   const characters = Array.from(text);
   if (decision.type === "transfer") {
@@ -130,6 +132,7 @@ export function auditAccountEvidence(
   return {
     mentions,
     confirmationFields: [...fields].sort(),
+    inferredFields: [...inferred].sort(),
     directionVerified,
   };
 }

@@ -1,4 +1,5 @@
 import { createApplicationContext } from "../application-context";
+import type { AccountType } from "@/db/account-types";
 import { SMART_TAG } from "../../tags";
 import { naturalLanguagePreviewValues } from "../preview-values";
 import { validateNaturalLanguageDecision } from "../validation";
@@ -24,9 +25,9 @@ const categories = [
 it("uses current IDs and keeps identically named accounts distinct", () => {
   const result = createApplicationContext(
     [
-      { id: "cash-1", name: "Cash", currency: "CNY", archived: 0 },
-      { id: "cash-2", name: "Cash", currency: "USD", archived: 0 },
-      { id: "old", name: "Old", currency: "CNY", archived: 1 },
+      { id: "cash-1", name: "Cash", type: "cash", currency: "CNY", archived: 0 },
+      { id: "cash-2", name: "Cash", type: "bank", currency: "USD", archived: 0 },
+      { id: "old", name: "Old", type: "bank", currency: "CNY", archived: 1 },
     ],
     categories,
     now,
@@ -41,6 +42,56 @@ it("uses current IDs and keeps identically named accounts distinct", () => {
   ]);
   expect(result.accountCurrencies.get("cash-2")).toBe("USD");
   expect(result.context.now).toBe(now.toISOString());
+});
+
+it("exposes normalized account type and currency and normalizes unsupported types", () => {
+  const result = createApplicationContext(
+    [
+      {
+        id: "cmb",
+        name: "招行信用卡",
+        type: "credit_card",
+        currency: "USD",
+        archived: 0,
+      },
+      {
+        id: "bank",
+        name: "招商银行",
+        type: "bank",
+        currency: "CNY",
+        archived: 0,
+      },
+      {
+        id: "legacy",
+        name: "旧类型",
+        type: "credit" as AccountType,
+        currency: "CNY",
+        archived: 0,
+      },
+      {
+        id: "weird",
+        name: "未知类型",
+        type: "mystery" as AccountType,
+        currency: "CNY",
+        archived: 0,
+      },
+      {
+        id: "old",
+        name: "已归档",
+        type: "credit_card",
+        currency: "USD",
+        archived: 1,
+      },
+    ],
+    categories,
+    now,
+  );
+  expect(result.context.accounts).toEqual([
+    { id: "cmb", name: "招行信用卡", type: "credit_card", currency: "USD" },
+    { id: "bank", name: "招商银行", type: "bank", currency: "CNY" },
+    { id: "legacy", name: "旧类型", type: "credit_card", currency: "CNY" },
+    { id: "weird", name: "未知类型", type: "other", currency: "CNY" },
+  ]);
 });
 
 it("excludes archived, orphaned, cyclic and cross-type category ancestry", () => {
@@ -88,7 +139,7 @@ it("excludes archived, orphaned, cyclic and cross-type category ancestry", () =>
 
 function preview() {
   const { context } = createApplicationContext(
-    [{ id: "cash", name: "Cash", currency: "CNY", archived: 0 }],
+    [{ id: "cash", name: "Cash", type: "cash", currency: "CNY", archived: 0 }],
     categories,
     now,
   );

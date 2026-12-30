@@ -10,6 +10,7 @@ export async function loadNaturalLanguageContext() {
       .select({
         id: accounts.id,
         name: accounts.name,
+        type: accounts.type,
         archived: accounts.archived,
         currency: accounts.currency,
       })

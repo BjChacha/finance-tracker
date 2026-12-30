@@ -127,6 +127,44 @@ describe("Field contract decoder", () => {
     expect(Array.from(long ?? "")).toHaveLength(24);
   });
 
+  it("accepts any active account id semantically, without literal name grounding", () => {
+    const semanticContext: NaturalLanguageContext = {
+      now: "2026-10-18T12:00:00+08:00",
+      accounts: [
+        {
+          id: "cmb",
+          name: "招行信用卡",
+          type: "credit_card",
+          currency: "CNY",
+          active: true,
+        },
+        {
+          id: "bank",
+          name: "招商银行储蓄卡",
+          type: "bank",
+          currency: "CNY",
+          active: true,
+        },
+      ],
+      categories: [],
+    };
+    const contract = createFieldContract(
+      "用招商银行信用卡转到招商银行储蓄卡 15 元",
+      semanticContext,
+    );
+    const decoded = contract.decode(
+      '{"type":"transfer","account":"招行信用卡","to_account":"招商银行储蓄卡","status":"single"}',
+    );
+    expect(decoded.account).toBe("cmb");
+    expect(decoded.to_account).toBe("bank");
+
+    const unknown = contract.decode(
+      '{"type":"transfer","account":"招行信用卡","to_account":"不存在的账户","status":"single"}',
+    );
+    expect(unknown.account).toBe("cmb");
+    expect(unknown.to_account).toBeNull();
+  });
+
   it("ignores extra properties but still validates the known ones", () => {
     const contract = createFieldContract("30", context);
     expect(

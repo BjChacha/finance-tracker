@@ -73,6 +73,83 @@ describe("Natural language business review", () => {
     expect(result.currency).toBe(expected);
   });
 
+  it("retains semantic account selection and marks non-literal picks as inferred", () => {
+    const semantic: NaturalLanguageContext = {
+      now: "2026-10-18T12:00:00+08:00",
+      categories: [
+        { id: "food", name: "餐饮", type: "expense", parentId: null },
+      ],
+      accounts: [
+        {
+          id: "cmb",
+          name: "招行信用卡",
+          type: "credit_card",
+          currency: "CNY",
+          active: true,
+        },
+      ],
+    };
+    const decision = (text: string, account: string) =>
+      validateNaturalLanguageDecision(text, semantic, {
+        status: "single",
+        type: "expense",
+        amount: null,
+        amountCents: 1500,
+        currency: null,
+        category: "food",
+        account,
+        to_account: null,
+        note: "吃饭",
+      });
+
+    const semanticPick = decision("用招商银行信用卡吃饭 15 元", "cmb");
+    expect(semanticPick.violations).not.toContain("account_not_grounded");
+    expect(semanticPick.accountId).toBe("cmb");
+    expect(semanticPick.accountEvidence.inferredFields).toEqual(["account"]);
+    expect(semanticPick.accountEvidence.confirmationFields).toEqual([]);
+
+    const literalPick = decision("招行信用卡 吃饭", "cmb");
+    expect(literalPick.accountId).toBe("cmb");
+    expect(literalPick.accountEvidence.inferredFields).toEqual([]);
+    expect(literalPick.accountEvidence.confirmationFields).toEqual([]);
+
+    const uncertainPick = decision("忘了哪张卡 吃饭", "cmb");
+    expect(uncertainPick.accountId).toBe("cmb");
+    expect(uncertainPick.accountEvidence.confirmationFields).toContain(
+      "account",
+    );
+    expect(uncertainPick.issues).toContain("account_confirmation_required");
+  });
+
+  it("keeps transfer destination grounded only when direction is verified", () => {
+    const transferContext: NaturalLanguageContext = {
+      now: "2026-10-18T12:00:00+08:00",
+      categories: [],
+      accounts: [
+        { id: "cmb", name: "招行信用卡", type: "credit_card", currency: "CNY" },
+        { id: "bank", name: "招商银行", type: "bank", currency: "CNY" },
+      ],
+    };
+    const result = validateNaturalLanguageDecision(
+      "招行信用卡转到招商银行 15 元",
+      transferContext,
+      {
+        status: "single",
+        type: "transfer",
+        amount: null,
+        amountCents: 1500,
+        currency: null,
+        category: null,
+        account: "cmb",
+        to_account: "bank",
+        note: null,
+      },
+    );
+    expect(result.violations).not.toContain("to_account_not_grounded");
+    expect(result.accountId).toBe("cmb");
+    expect(result.toAccountId).toBe("bank");
+  });
+
   it("requires review for reversed or unsupported transfer direction without correcting the model", () => {
     const text = "Wallet\u8f6c30\u5143\u5230Bank";
     const correct = { type: "transfer", account: "a", to_account: "b" };

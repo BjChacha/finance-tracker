@@ -1,9 +1,14 @@
 import catalogData from "./semantic-catalog.json";
+import type { AccountType } from "@/db/account-types";
 
 export type NaturalLanguageTransactionType = "expense" | "income" | "transfer";
 export type NaturalLanguageAccount = {
   id: string;
   name: string;
+  /** 规范化后的账户类型（账户目录的语义元数据之一） */
+  type?: AccountType;
+  /** 账户币种（账户目录的语义元数据之一） */
+  currency?: string;
   active?: boolean;
   aliases?: readonly string[];
 };
