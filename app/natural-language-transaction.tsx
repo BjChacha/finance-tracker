@@ -13,24 +13,33 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
+import { showDialog, showToast } from "@/components/dialog";
 import { GeometricLoader } from "@/components/motion/geometric-loader";
 import { SecondarySheetScreen } from "@/components/navigation/secondary-sheet-screen";
-import {
-  TransactionForm,
-  type TransactionFormHandle,
-  type TxFormInitialValues,
-} from "@/features/transactions/components/TransactionForm";
-import { useCreateTransaction } from "@/features/transactions/hooks";
+import { getRatesSync } from "@/features/currency";
+import { listRules, recordCategoryOutcome, touchRuleMatch } from "@/features/rules";
+import { ensureBaseline } from "@/features/suggestions";
+import { useCreateTransactions } from "@/features/transactions/hooks";
 import { ParseError, type ParseFailure } from "@/features/transactions/natural-language/deepseek";
 import copy from "@/features/transactions/natural-language/labels.json";
 import { loadNaturalLanguageContext } from "@/features/transactions/natural-language/load-context";
-import { naturalLanguagePreviewValues } from "@/features/transactions/natural-language/preview-values";
 import { parseTransactionText } from "@/features/transactions/natural-language/remote-parser";
+import { MAX_INPUT_CHARACTERS } from "@/features/transactions/natural-language/requests";
+import {
+  buildReviewItems,
+  type ReviewItem,
+} from "@/features/transactions/natural-language/review-items";
+import {
+  ReviewScreen,
+  type ReviewSavePayload,
+  type ReviewScreenHandle,
+} from "@/features/transactions/natural-language/review-screen";
+import { zh } from "@/i18n/zh";
 import { newId } from "@/lib/id";
 import { useScreenFocused } from "@/lib/use-screen-focused";
 import { useTheme } from "@/theme";
 
-const MAX_CHARACTERS = 500;
+const MAX_CHARACTERS = MAX_INPUT_CHARACTERS;
 
 type Phase =
   | { kind: "input" }
@@ -38,13 +47,11 @@ type Phase =
   | { kind: "clarify"; text: string }
   | { kind: "failure"; text: string; failure: ParseFailure }
   | {
-      kind: "preview";
+      kind: "review";
       text: string;
-      values: Partial<TxFormInitialValues>;
-      dateRequired: boolean;
-      /** One-shot idempotency key: unique per parse so saves never collapse into an
-       *  earlier transaction, stable within one preview so a double submit stays a no-op. */
-      tag: string;
+      items: ReviewItem[];
+      categoryNames: ReadonlyMap<string, string>;
+      accountNames: ReadonlyMap<string, string>;
     };
 
 export default function NaturalLanguageTransactionScreen() {
@@ -57,9 +64,9 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
   const router = useRouter();
   const { colors } = useTheme();
   const focused = useScreenFocused();
-  const create = useCreateTransaction();
+  const { mutateAsync: createMany, isPending: savingMany } = useCreateTransactions();
+  const reviewRef = useRef<ReviewScreenHandle>(null);
   const inputRef = useRef<TextInput>(null);
-  const form = useRef<TransactionFormHandle>(null);
   const request = useRef<AbortController | null>(null);
   const [draft, setDraft] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "input" });
@@ -81,28 +88,42 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
     request.current = controller;
     setPhase({ kind: "parsing", text: trimmed });
     try {
-      const { context } = await loadNaturalLanguageContext();
+      // One id per parse: every item derives its idempotency key from it, so a re-parse
+      // creates fresh keys while a double submit within one batch stays a no-op.
+      const parseId = newId();
+      const snapshot = await loadNaturalLanguageContext();
       if (controller.signal.aborted) return;
-      const result = await parseTransactionText(trimmed, context, {
-        signal: controller.signal,
+      const [result, baseline, rules] = await Promise.all([
+        parseTransactionText(trimmed, snapshot.context, {
+          signal: controller.signal,
+        }),
+        ensureBaseline(),
+        listRules(),
+      ]);
+      if (controller.signal.aborted) return;
+      const items = buildReviewItems({
+        items: result.items,
+        context: snapshot.context,
+        baseline,
+        rules,
+        parseId,
+        now: new Date(),
+        rates: getRatesSync().rates,
       });
-      if (controller.signal.aborted) return;
-      const first = result.items[0];
-      if (!first) {
-        setPhase({ kind: "clarify", text: trimmed });
-        return;
-      }
-      const values = naturalLanguagePreviewValues(first.preview);
-      if (!values) {
+      if (items.length === 0) {
         setPhase({ kind: "clarify", text: trimmed });
         return;
       }
       setPhase({
-        kind: "preview",
+        kind: "review",
         text: trimmed,
-        values,
-        dateRequired: first.preview.dateMs === null,
-        tag: `natural-language:${newId()}`,
+        items,
+        categoryNames: new Map(
+          snapshot.context.categories.map((row) => [row.id, row.name]),
+        ),
+        accountNames: new Map(
+          snapshot.context.accounts.map((row) => [row.id, row.name]),
+        ),
       });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -125,11 +146,6 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
     else router.replace("/");
   }, [router, source]);
 
-  const beforeDismiss = useCallback(
-    async () => (form.current ? form.current.prepareDismiss() : true),
-    [],
-  );
-
   const edit = useCallback(() => {
     const text = "text" in phase ? phase.text : draft;
     setPhase({ kind: "input" });
@@ -138,67 +154,62 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
   }, [draft, phase]);
 
   const manual = useCallback(() => {
-    void (async () => {
-      if (!(await beforeDismiss())) return;
-      router.replace("/add-transaction");
-    })();
-  }, [beforeDismiss, router]);
+    router.replace("/add-transaction");
+  }, [router]);
 
   const focusComposer = useCallback(() => {
     if (phase.kind === "input") inputRef.current?.focus();
   }, [phase.kind]);
 
-  if (phase.kind === "preview") {
-    // The account comes from the sentence when the model resolved one; otherwise the shared
-    // form predicts it from history (prefillPolicy="suggest"), so say which one happened.
-    let bannerText = copy.reviewPredictedAccount;
-    if (phase.values.accountId) bannerText = copy.review;
-    if (phase.dateRequired) bannerText = copy.dateReview;
+  const handleSave = useCallback(
+    async (payload: ReviewSavePayload) => {
+      try {
+        await createMany(payload.inputs);
+      } catch (error) {
+        // 保留清单与草稿供重试；不向 ReviewScreen 抛出，让它的保存中状态复位
+        showDialog(
+          zh.common.error,
+          error instanceof Error ? error.message : zh.common.error,
+        );
+        return;
+      }
+      for (const outcome of payload.outcomes) {
+        void recordCategoryOutcome({
+          suggestionOffered: outcome.suggestionOffered,
+          suggestionAccepted: outcome.suggestionAccepted,
+          nlOffered: outcome.nlOffered,
+          nlAccepted: outcome.nlAccepted,
+        });
+        if (outcome.ruleId) void touchRuleMatch(outcome.ruleId);
+      }
+      showToast(
+        `${copy.savedToastPrefix} ${payload.inputs.length} ${copy.savedToastSuffix}`,
+      );
+      exit();
+    },
+    [createMany, exit],
+  );
+
+  if (phase.kind === "review") {
     return (
       <SecondarySheetScreen
         title={copy.title}
-        onBeforeDismiss={beforeDismiss}
+        onBeforeDismiss={() => !reviewRef.current?.closeTopLayer()}
         onDismiss={exit}
         initialScrimOpacity={source === "launcher" ? 0.38 : 0}
       >
-        <View style={styles.previewRoot}>
-          <View style={styles.previewHeader}>
-            <View style={[styles.banner, { backgroundColor: colors.card }]}>
-              <Icon name="sparkles" size={16} color={colors.primary} />
-              <Text style={[styles.bannerText, { color: colors.textSecondary }]}>
-                {bannerText}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={copy.editText}
-                hitSlop={8}
-                onPress={edit}
-              >
-                <Text style={[styles.bannerAction, { color: colors.primary }]}>
-                  {copy.editText}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-          <View style={styles.formHost}>
-            <TransactionForm
-              ref={form}
-              mode="create"
-              prefillPolicy="suggest"
-              initialValues={phase.values}
-              sessionKey={`natural-language:${phase.text}`}
-              clientTag={phase.tag}
-              dateSelectionRequiredMessage={
-                phase.dateRequired ? copy.dateReview : undefined
-              }
-              submitting={create.isPending}
-              onSubmit={async (input) => {
-                await create.mutateAsync(input);
-              }}
-              onSaved={exit}
-            />
-          </View>
-        </View>
+        <ReviewScreen
+          ref={reviewRef}
+          text={phase.text}
+          initialItems={phase.items}
+          categoryNames={phase.categoryNames}
+          accountNames={phase.accountNames}
+          rates={getRatesSync().rates}
+          submitting={savingMany}
+          onModifyText={edit}
+          onManual={manual}
+          onSave={handleSave}
+        />
       </SecondarySheetScreen>
     );
   }
@@ -491,10 +502,4 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   secondaryLabel: { fontSize: 13, fontWeight: "600" },
-  previewRoot: { flex: 1 },
-  previewHeader: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
-  banner: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
-  bannerText: { flex: 1, fontSize: 12, lineHeight: 18 },
-  bannerAction: { fontSize: 12, fontWeight: "700" },
-  formHost: { flex: 1 },
 });

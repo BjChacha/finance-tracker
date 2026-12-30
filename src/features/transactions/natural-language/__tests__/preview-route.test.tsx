@@ -1,15 +1,29 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { showDialog, showToast } from "@/components/dialog";
+import { getRatesSync } from "@/features/currency";
+import {
+  listRules,
+  recordCategoryOutcome,
+  touchRuleMatch,
+} from "@/features/rules";
+import { ensureBaseline } from "@/features/suggestions";
+import { buildBaseline } from "@/features/suggestions/model";
+import { zh } from "@/i18n/zh";
 import copy from "../labels.json";
 import NaturalLanguageTransactionScreen from "../../../../../app/natural-language-transaction";
 import { ParseError } from "../deepseek";
 import { loadNaturalLanguageContext } from "../load-context";
 import { parseTransactionText } from "../remote-parser";
-import { SMART_TAG } from "../../tags";
 
-const mockForm = jest.fn();
 const mockSheet = jest.fn();
+const mockReview = jest.fn();
+const mockMutateAsync = jest.fn();
+const mockRouterBack = jest.fn();
+const mockRouterReplace = jest.fn();
 let mockSource: string | undefined;
 let mockIdSeq = 0;
+let mockCloseTopLayerResult = false;
+let mockPending = false;
 
 // newId depends on expo-crypto (unavailable under Jest); a counter keeps each
 // parse's idempotency key unique and assertable.
@@ -20,8 +34,8 @@ jest.mock("@/lib/id", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ source: mockSource }),
   useRouter: () => ({
-    back: jest.fn(),
-    replace: jest.fn(),
+    back: mockRouterBack,
+    replace: mockRouterReplace,
     canGoBack: () => true,
   }),
 }));
@@ -49,21 +63,69 @@ jest.mock("@/components/navigation/secondary-sheet-screen", () => ({
   },
   SheetHeaderIconButton: () => null,
 }));
-jest.mock("@/features/transactions/components/TransactionForm", () => ({
-  TransactionForm: (props: unknown) => {
-    mockForm(props);
-    return null;
-  },
-}));
+jest.mock("../review-screen", () => {
+  const ReactActual = require("react");
+  const { Text } = require("react-native");
+  return {
+    ReviewScreen: ReactActual.forwardRef(function Stub(
+      props: Record<string, any>,
+      ref: any,
+    ) {
+      mockReview(props);
+      ReactActual.useImperativeHandle(ref, () => ({
+        closeTopLayer: () => mockCloseTopLayerResult,
+      }));
+      return ReactActual.createElement(
+        Text,
+        { testID: "mock-review" },
+        `items:${props.initialItems.length}`,
+      );
+    }),
+  };
+});
 jest.mock("@/features/transactions/hooks", () => ({
-  useCreateTransaction: () => ({ isPending: false, mutateAsync: jest.fn() }),
+  useCreateTransactions: () => ({
+    isPending: mockPending,
+    mutateAsync: mockMutateAsync,
+  }),
 }));
 jest.mock("../load-context", () => ({ loadNaturalLanguageContext: jest.fn() }));
 jest.mock("../remote-parser", () => ({ parseTransactionText: jest.fn() }));
+jest.mock("@/features/suggestions", () => ({ ensureBaseline: jest.fn() }));
+jest.mock("@/features/rules", () => ({
+  listRules: jest.fn(),
+  recordCategoryOutcome: jest.fn(async () => undefined),
+  touchRuleMatch: jest.fn(async () => undefined),
+}));
+jest.mock("@/features/currency", () => ({
+  getRatesSync: jest.fn(() => ({
+    fetchedAt: null,
+    rates: { CNY: 1, USD: 7.2 },
+  })),
+}));
+jest.mock("@/components/dialog", () => ({
+  showDialog: jest.fn(),
+  showToast: jest.fn(),
+}));
+
+const RATES = { CNY: 1, USD: 7.2 };
 
 const snapshot = {
-  context: { now: "2026-10-18T00:00:00Z", accounts: [], categories: [] },
-  accountCurrencies: new Map<string, string>(),
+  context: {
+    now: "2026-12-30T00:00:00.000Z",
+    accounts: [
+      { id: "acc-cash", name: "现金", type: "cash", currency: "CNY" },
+      { id: "acc-bank", name: "银行卡", type: "bank", currency: "CNY" },
+    ],
+    categories: [
+      { id: "cat-food", name: "餐饮", type: "expense", parentId: null },
+      { id: "cat-salary", name: "工资", type: "income", parentId: null },
+    ],
+  },
+  accountCurrencies: new Map<string, string>([
+    ["acc-cash", "CNY"],
+    ["acc-bank", "CNY"],
+  ]),
 };
 
 const preview = (overrides: Record<string, unknown> = {}) => ({
@@ -75,17 +137,20 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
   categoryId: "cat-food",
   accountId: "acc-cash",
   toAccountId: null,
-  dateMs: Date.parse("2026-10-18T00:00:00+08:00"),
+  dateMs: Date.parse("2026-12-30T12:00:00+08:00"),
   note: "午饭",
   issues: [] as string[],
   violations: [] as string[],
-  accountEvidence: {},
+  accountEvidence: {
+    confirmationFields: [] as string[],
+    inferredFields: [] as string[],
+  },
   dateConfirmation: false,
   ...overrides,
 });
 
-const parsed = (value = preview()) => ({
-  items: [{ decision: {}, quote: null, preview: value }],
+const parsed = (items = [preview()]) => ({
+  items: items.map((value) => ({ decision: {}, quote: null, preview: value })),
   modelCalled: true,
   inputGuard: null,
   elapsedMs: 1,
@@ -101,124 +166,106 @@ async function submit() {
   });
 }
 
+function lastReviewProps() {
+  return mockReview.mock.calls.at(-1)?.[0] as Record<string, any>;
+}
+
+function lastSheetProps() {
+  return mockSheet.mock.calls.at(-1)?.[0] as Record<string, any>;
+}
+
+function savePayload() {
+  const inputs = [{ note: "午饭" }, { note: "打车" }] as never[];
+  const outcomes = [
+    {
+      suggestionOffered: true,
+      suggestionAccepted: false,
+      nlOffered: true,
+      nlAccepted: true,
+      ruleId: null,
+    },
+    {
+      suggestionOffered: true,
+      suggestionAccepted: true,
+      nlOffered: false,
+      nlAccepted: false,
+      ruleId: "rule-1",
+    },
+  ];
+  return { inputs, outcomes };
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockSource = undefined;
-  jest.mocked(loadNaturalLanguageContext).mockResolvedValue(snapshot);
+  mockCloseTopLayerResult = false;
+  mockPending = false;
+  mockIdSeq = 0;
+  jest.mocked(loadNaturalLanguageContext).mockResolvedValue(snapshot as never);
+  jest.mocked(ensureBaseline).mockResolvedValue(buildBaseline([]));
+  jest.mocked(listRules).mockResolvedValue([]);
+  jest.mocked(getRatesSync).mockReturnValue({ fetchedAt: null, rates: RATES });
 });
 
-it("parses the typed sentence once and prefills the shared form", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed() as never);
+it("parses once and opens the review screen with built items and names", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(
+    parsed([
+      preview({ note: "午饭", amountCents: 2800 }),
+      preview({
+        note: "打车",
+        amountCents: 1500,
+        categoryId: null,
+        accountId: null,
+      }),
+    ]) as never,
+  );
   render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
+  type("午饭 28，打车 15");
   await submit();
+
   expect(parseTransactionText).toHaveBeenCalledTimes(1);
   expect(parseTransactionText).toHaveBeenCalledWith(
-    "午饭 28",
+    "午饭 28，打车 15",
     snapshot.context,
     expect.objectContaining({ signal: expect.anything() }),
   );
-  const props = mockForm.mock.calls.at(-1)?.[0];
-  expect(props.initialValues).toEqual({
-    type: "expense",
-    amount: 2800,
-    accountId: "acc-cash",
-    toAccountId: null,
-    categoryId: "cat-food",
-    dateMs: Date.parse("2026-10-18T00:00:00+08:00"),
-    note: "午饭",
-    tags: [SMART_TAG],
-    currency: "CNY",
+  expect(ensureBaseline).toHaveBeenCalledTimes(1);
+  expect(listRules).toHaveBeenCalledTimes(1);
+
+  const props = lastReviewProps();
+  expect(props.text).toBe("午饭 28，打车 15");
+  expect(props.initialItems).toHaveLength(2);
+  expect(props.initialItems[0].clientTag).toBe("natural-language:gen-id-1:0");
+  expect(props.initialItems[1].clientTag).toBe("natural-language:gen-id-1:1");
+  expect(props.initialItems[0].draft.note).toBe("午饭");
+  expect(props.initialItems[1].draft.note).toBe("打车");
+  expect(props.categoryNames.get("cat-food")).toBe("餐饮");
+  expect(props.accountNames.get("acc-cash")).toBe("现金");
+  expect(props.rates).toEqual(RATES);
+  expect(props.submitting).toBe(false);
+  expect(props.onModifyText).toEqual(expect.any(Function));
+  expect(props.onManual).toEqual(expect.any(Function));
+  expect(props.onSave).toEqual(expect.any(Function));
+  expect(getRatesSync).toHaveBeenCalled();
+  expect(lastSheetProps()).toMatchObject({
+    title: copy.title,
+    initialScrimOpacity: 0,
   });
-  // Reuses the shared form's account prediction instead of inventing its own default.
-  expect(props.prefillPolicy).toBe("suggest");
-  // Saving is no longer gated behind a manual confirmation step.
-  expect(props.saveBlockedReason).toBeUndefined();
+  expect(screen.getByTestId("mock-review").props.children).toBe("items:2");
 });
 
-it("explains that the account was predicted when the sentence does not name one", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed(preview({ accountId: null })) as never);
-  render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
-  await submit();
-  expect(mockForm.mock.calls.at(-1)?.[0].initialValues.accountId).toBeUndefined();
-  expect(screen.getByText(copy.reviewPredictedAccount)).toBeTruthy();
-});
-
-it("keeps the neutral banner when the sentence names the account", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed() as never);
-  render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
-  await submit();
-  expect(screen.getByText(copy.review)).toBeTruthy();
-  expect(screen.queryByText(copy.reviewPredictedAccount)).toBeNull();
-});
-
-it("refuses to invent a note when the model returns none", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed(preview({ note: "" })) as never);
-  render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
-  await submit();
-  expect(mockForm.mock.calls.at(-1)?.[0].initialValues.note).toBe("");
-  // 出处分在标签上，与备注有没有内容无关
-  expect(mockForm.mock.calls.at(-1)?.[0].initialValues.tags).toEqual([SMART_TAG]);
-});
-
-it("mints a fresh idempotency key per parse instead of a constant client tag", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed() as never);
-  render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
-  await submit();
-  const first = mockForm.mock.calls.at(-1)?.[0].clientTag;
-  // Back to the composer and parse again: a second preview must not reuse the tag,
-  // otherwise the unique client_tag index silently collapses the save into the
-  // first transaction (onConflictDoNothing returns the existing row id).
-  await act(async () => {
-    fireEvent.press(screen.getByLabelText(copy.editText));
-  });
-  type("打车 15");
-  await submit();
-  const second = mockForm.mock.calls.at(-1)?.[0].clientTag;
-  expect(first).toMatch(/^natural-language:/);
-  expect(second).toMatch(/^natural-language:/);
-  expect(first).not.toBe(second);
-});
-
-it("asks for an explicit date when the sentence has none", async () => {
-  jest
-    .mocked(parseTransactionText)
-    .mockResolvedValue(parsed(preview({ dateMs: null })) as never);
-  render(<NaturalLanguageTransactionScreen />);
-  type("午饭 28");
-  await submit();
-  expect(screen.getByText(copy.dateReview)).toBeTruthy();
-  expect(mockForm.mock.calls.at(-1)?.[0].dateSelectionRequiredMessage).toBe(
-    copy.dateReview,
-  );
-});
-
-it("explains a clarification instead of opening the form", async () => {
+it("shows a clarification when nothing usable was parsed", async () => {
   jest
     .mocked(parseTransactionText)
     .mockResolvedValue(
-      parsed(preview({ status: "needs_input", type: null })) as never,
+      parsed([preview({ type: null })]) as never,
     );
   render(<NaturalLanguageTransactionScreen />);
-  type("午餐18元，公交2元");
+  type("今天天气不错");
   await submit();
   expect(screen.getByText(copy.clarifyTitle)).toBeTruthy();
   expect(screen.getByText(copy.clarify)).toBeTruthy();
-  expect(mockForm).not.toHaveBeenCalled();
+  expect(mockReview).not.toHaveBeenCalled();
 });
 
 it("maps a transport failure to actionable copy and retries the same text", async () => {
@@ -230,19 +277,45 @@ it("maps a transport failure to actionable copy and retries the same text", asyn
   type("午饭 28");
   await submit();
   expect(screen.getByText(copy.failures.rate_limited)).toBeTruthy();
+  expect(mockReview).not.toHaveBeenCalled();
   await act(async () => {
     fireEvent.press(screen.getByLabelText(copy.retry));
   });
   expect(parseTransactionText).toHaveBeenCalledTimes(2);
-  expect(mockForm).toHaveBeenCalled();
+  expect(mockReview).toHaveBeenCalled();
+  expect(lastReviewProps().initialItems).toHaveLength(1);
 });
 
-it("keeps the sentence when the user goes back to editing", async () => {
+it("maps an unexpected error to the invalid_response copy", async () => {
+  jest.mocked(parseTransactionText).mockRejectedValueOnce(new Error("boom"));
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  expect(screen.getByText(copy.failures.invalid_response)).toBeTruthy();
+});
+
+it("keeps the sentence and mints a fresh parse id when editing from review", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  expect(lastReviewProps().initialItems[0].clientTag).toBe(
+    "natural-language:gen-id-1:0",
+  );
+  await act(async () => {
+    lastReviewProps().onModifyText();
+  });
+  expect(screen.getByLabelText(copy.title).props.value).toBe("午饭 28");
+  await submit();
+  expect(lastReviewProps().initialItems[0].clientTag).toBe(
+    "natural-language:gen-id-2:0",
+  );
+});
+
+it("keeps the sentence when the user goes back to editing from clarify", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue(
-      parsed(preview({ status: "needs_input", type: null })) as never,
-    );
+    .mockResolvedValue(parsed([preview({ type: null })]) as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午餐18元，公交2元");
   await submit();
@@ -252,10 +325,97 @@ it("keeps the sentence when the user goes back to editing", async () => {
   expect(screen.getByLabelText(copy.title).props.value).toBe("午餐18元，公交2元");
 });
 
+it("navigates to manual entry from review", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  await act(async () => {
+    lastReviewProps().onManual();
+  });
+  expect(mockRouterReplace).toHaveBeenCalledWith("/add-transaction");
+});
+
+it("saves via batch hook, records outcomes and rule touches, toasts and exits", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  const payload = savePayload();
+  await act(async () => {
+    await lastReviewProps().onSave(payload);
+  });
+  expect(mockMutateAsync).toHaveBeenCalledWith(payload.inputs);
+  expect(recordCategoryOutcome).toHaveBeenCalledTimes(2);
+  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(1, {
+    suggestionOffered: true,
+    suggestionAccepted: false,
+    nlOffered: true,
+    nlAccepted: true,
+  });
+  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(2, {
+    suggestionOffered: true,
+    suggestionAccepted: true,
+    nlOffered: false,
+    nlAccepted: false,
+  });
+  expect(touchRuleMatch).toHaveBeenCalledTimes(1);
+  expect(touchRuleMatch).toHaveBeenCalledWith("rule-1");
+  expect(showToast).toHaveBeenCalledWith(
+    `${copy.savedToastPrefix} 2 ${copy.savedToastSuffix}`,
+  );
+  expect(mockRouterBack).toHaveBeenCalled();
+});
+
+it("keeps the review screen and shows an error dialog when saving fails", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  mockMutateAsync.mockRejectedValueOnce(new Error("写入失败"));
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  await act(async () => {
+    await lastReviewProps().onSave(savePayload());
+  });
+  expect(showDialog).toHaveBeenCalledWith(zh.common.error, "写入失败");
+  expect(recordCategoryOutcome).not.toHaveBeenCalled();
+  expect(touchRuleMatch).not.toHaveBeenCalled();
+  expect(showToast).not.toHaveBeenCalled();
+  expect(mockRouterBack).not.toHaveBeenCalled();
+  expect(screen.getByTestId("mock-review")).toBeTruthy();
+});
+
+it("passes submitting from the batch mutation", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  mockPending = true;
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  expect(lastReviewProps().submitting).toBe(true);
+});
+
+it("lets the review screen consume the back press before the sheet dismisses", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  const sheetProps = lastSheetProps();
+  mockCloseTopLayerResult = true;
+  expect(sheetProps.onBeforeDismiss()).toBe(false);
+  mockCloseTopLayerResult = false;
+  expect(sheetProps.onBeforeDismiss()).toBe(true);
+});
+
 it("marks the launcher entry and starts the desktop scrim at the sheet value", async () => {
   mockSource = "launcher";
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
   render(<NaturalLanguageTransactionScreen />);
   expect(mockSheet.mock.calls.at(-1)?.[0]).toMatchObject({
+    title: copy.title,
+    initialScrimOpacity: 0.38,
+  });
+  type("午饭 28");
+  await submit();
+  expect(lastSheetProps()).toMatchObject({
     title: copy.title,
     initialScrimOpacity: 0.38,
   });
