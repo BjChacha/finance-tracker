@@ -64,16 +64,10 @@ export type BuildReviewItemsInput = {
   items: readonly NaturalLanguageParsedItem[];
   context: NaturalLanguageContext;
   baseline: Baseline;
-  rules: readonly (MatchableRule & { id: string })[];
+  rules: readonly (MatchableRule & { id: string; categoryId: string | null })[];
   parseId: string;
   now: Date;
   rates: Readonly<Record<string, number>>;
-};
-
-/** 规则匹配需要分类归属，但 MatchableRule 的最小形状里不含 categoryId。 */
-type RuleWithCategory = MatchableRule & {
-  id: string;
-  categoryId?: string | null;
 };
 
 /** 报告给表单/统计字段时使用的阻塞项映射。 */
@@ -185,9 +179,8 @@ export function buildReviewItems(input: BuildReviewItemsInput): ReviewItem[] {
         amount: preview.amountCents ?? Number.MAX_SAFE_INTEGER,
         note: preview.note,
       });
-      const matchedCategoryId = matched
-        ? ((matched as RuleWithCategory).categoryId ?? null)
-        : null;
+      // 缺分类的规则即使命中也不生效，退回统计推荐。
+      const matchedCategoryId = matched?.categoryId ?? null;
       if (
         matched &&
         matchedCategoryId !== null &&
