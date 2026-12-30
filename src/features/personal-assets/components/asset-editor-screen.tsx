@@ -20,6 +20,8 @@ import {
   listAssetSubcategories,
   resolveAssetCategory,
   buildInstallmentPlan,
+  transactionToAssetInput,
+  useAiCandidateCache,
   useAsset,
   useAssetsFromTransaction,
   useCreateAsset,
@@ -121,12 +123,14 @@ export function AssetEditorScreen({
   const asset = assetQuery.data ?? null;
   const txQuery = useTransaction(fromTransactionId ?? '');
   const tx = txQuery.data ?? null;
+  const aiCacheQuery = useAiCandidateCache();
   const existingFromTx = useAssetsFromTransaction(fromTransactionId ?? '');
 
   const [form, setForm] = useState<FormState>(initialFormState);
   const [installment, setInstallment] = useState<InstallmentFormState>(() => defaultInstallmentState());
   const [prefillBanner, setPrefillBanner] = useState<{ amount: number; dateKey: string } | null>(null);
   const hydratedRef = useRef(false);
+  const aiDraftAppliedRef = useRef(false);
   const dupPromptedRef = useRef(false);
   const installmentDefaultsRef = useRef(false);
   const create = useCreateAsset();
@@ -180,26 +184,55 @@ export function AssetEditorScreen({
     );
   }, [asset, editing]);
 
-  // 从支出生成：交易加载完成后预填一次；用户已输入时仅补来源关联
+  // 从支出生成：交易加载完成后预填一次；用户已输入时仅补来源关联。
+  // 若 AI 语义缓存中存在该笔交易的草稿（且用户尚未手改），一并预填精简名/叶子分类/数量/原备注。
   useEffect(() => {
-    if (editing || !tx || hydratedRef.current) return;
-    hydratedRef.current = true;
-    const fallbackName = tx.note.trim() || tx.categoryName || '';
-    const cost = tx.amountBaseCents;
-    setForm((current) => {
-      if (JSON.stringify(current) !== JSON.stringify(initialFormState())) {
-        return current.sourceTransactionId ? current : { ...current, sourceTransactionId: tx.id };
-      }
+    if (editing || !tx) return;
+    const aiEntry = aiCacheQuery.data?.[tx.id];
+    const draft = aiEntry && aiEntry.isAsset ? aiEntry : undefined;
+    const prefillFromTx = () => {
+      const input = transactionToAssetInput(tx, draft);
       return {
         ...initialFormState(),
-        name: fallbackName,
-        costText: cost > 0 ? formatCents(cost, { grouping: false }) : '',
-        acquiredDateText: tx.dateKey,
-        sourceTransactionId: tx.id,
+        name: input.name,
+        category: input.category,
+        quantityText: String(input.quantity),
+        costText: input.costCents > 0 ? formatCents(input.costCents, { grouping: false }) : '',
+        acquiredDateText: input.acquiredDateKey,
+        note: input.note,
+        sourceTransactionId: input.sourceTransactionId,
       };
-    });
-    setPrefillBanner({ amount: cost, dateKey: tx.dateKey });
-  }, [editing, tx]);
+    };
+
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      if (draft) aiDraftAppliedRef.current = true;
+      setForm((current) => {
+        if (JSON.stringify(current) !== JSON.stringify(initialFormState())) {
+          return current.sourceTransactionId ? current : { ...current, sourceTransactionId: tx.id };
+        }
+        return prefillFromTx();
+      });
+      setPrefillBanner({ amount: tx.amountBaseCents, dateKey: tx.dateKey });
+      return;
+    }
+
+    if (draft && !aiDraftAppliedRef.current) {
+      aiDraftAppliedRef.current = true;
+      const baseInput = transactionToAssetInput(tx);
+      const baseSnapshot = JSON.stringify({
+        ...initialFormState(),
+        name: baseInput.name,
+        category: baseInput.category,
+        quantityText: String(baseInput.quantity),
+        costText: baseInput.costCents > 0 ? formatCents(baseInput.costCents, { grouping: false }) : '',
+        acquiredDateText: baseInput.acquiredDateKey,
+        note: baseInput.note,
+        sourceTransactionId: baseInput.sourceTransactionId,
+      });
+      setForm((current) => (JSON.stringify(current) === baseSnapshot ? prefillFromTx() : current));
+    }
+  }, [aiCacheQuery.data, editing, tx]);
 
   // 该支出已生成过资产：提示一次（可继续，允许多件资产出自同一笔支出）
   useEffect(() => {

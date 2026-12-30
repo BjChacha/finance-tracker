@@ -201,8 +201,8 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
 });
 
-/** 远程调用用途：nl=一句话识别，report=消费报告生成。花费按用途分开统计，不混算。 */
-export type LLMUsageSource = 'nl' | 'report';
+/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现。花费按用途分开统计，不混算。 */
+export type LLMUsageSource = 'nl' | 'report' | 'asset';
 
 /** One remote inference call. Cost is snapshotted so later price changes never rewrite history. */
 export const llmUsage = sqliteTable(

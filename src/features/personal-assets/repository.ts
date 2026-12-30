@@ -526,6 +526,33 @@ export async function loadCandidateBase(): Promise<AssetCandidate[]> {
   return items;
 }
 
+/** 支出交易 id → updatedAt（毫秒）映射，用于 AI 语义缓存的增量失效判断 */
+export async function listExpenseUpdatedAtMap(): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ id: transactions.id, updatedAt: transactions.updatedAt })
+    .from(transactions)
+    .where(eq(transactions.type, 'expense'));
+  return new Map(rows.map((row) => [row.id, row.updatedAt]));
+}
+
+export type CandidateContext = {
+  expenses: Awaited<ReturnType<typeof listTransactions>>;
+  linkedIds: string[];
+  ignoredIds: string[];
+  txUpdatedAtMap: Map<string, number>;
+};
+
+/** 第二层（语义发现页）上下文：一次性读取支出流水、已关联/已忽略 id 与 updatedAt 版本表 */
+export async function loadCandidateContext(): Promise<CandidateContext> {
+  const [expenses, linkedIds, ignoredIds, txUpdatedAtMap] = await Promise.all([
+    listTransactions({ type: 'expense' }),
+    listLinkedSourceTransactionIds(),
+    getIgnoredCandidateTransactionIds(),
+    listExpenseUpdatedAtMap(),
+  ]);
+  return { expenses, linkedIds, ignoredIds, txUpdatedAtMap };
+}
+
 async function expenseTableStats(): Promise<{ count: number; maxUpdatedAt: number }> {
   const [row] = await db
     .select({

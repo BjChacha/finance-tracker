@@ -1,6 +1,6 @@
 import type { TxListItem } from '@/features/transactions/repository';
 import { dayjs, todayKey } from '@/lib/date';
-import { resolveAssetCategory } from './meta';
+import { isAssetCategoryKey, resolveAssetCategory } from './meta';
 import type { AssetInput } from './repository';
 
 /**
@@ -49,10 +49,28 @@ export type AssetCandidateScore = {
   reasons: AssetCandidateReason[];
 };
 
+export type AiAssetDraft = {
+  cleanName: string;
+  categoryKey: string;
+  quantity: number;
+  reason: string;
+  confidence: number;
+};
+
+export type AiAssetCandidateEntry = AiAssetDraft & {
+  txUpdatedAt: number;
+  isAsset: boolean;
+  analyzedAt: number;
+};
+
+export type AiAssetCandidateCache = Record<string, AiAssetCandidateEntry>;
+
 export type AssetCandidate = {
   transaction: TxListItem;
   score: number;
   reasons: AssetCandidateReason[];
+  aiDraft?: AiAssetDraft;
+  aiFilteredOut?: boolean;
 };
 
 /** 金额阶梯：命中最高一档（本位币分） */
@@ -111,6 +129,15 @@ function normalize(text: string | null | undefined): string {
 
 function includesAny(text: string, keywords: readonly string[]): boolean {
   return keywords.some((keyword) => text.includes(keyword));
+}
+
+/** 是否命中日常消费负向类别或备注关键词（供本地粗筛与打分共用） */
+export function isNegativeCategoryOrNote(tx: TxListItem): boolean {
+  const categoryText = normalize([tx.categoryName, tx.parentCategoryName].filter(Boolean).join(' '));
+  if (categoryText && includesAny(categoryText, NEGATIVE_CATEGORY_KEYWORDS)) return true;
+  const noteText = normalize(tx.note);
+  if (noteText && includesAny(noteText, NEGATIVE_NOTE_KEYWORDS)) return true;
+  return false;
 }
 
 /** 时间窗天数归一化：0 = 所有；非法/越界回落默认 90 天（其余夹到 [1, 365]） */
@@ -341,17 +368,218 @@ export function guessAssetCategory(tx: TxListItem): string {
   return matchAssetCategory(normalize(tx.note)) ?? resolveAssetCategory(null).key;
 }
 
-/** 交易 → 资产草稿（批量生成与单条编辑共用同一口径） */
-export function transactionToAssetInput(tx: TxListItem): AssetInput {
-  const rawName = tx.note.trim() || tx.categoryName || '资产';
+/** AI 语义合并默认置信度阈值 */
+export const AI_INCLUDE_MIN_CONFIDENCE = 0.6;
+export const AI_FILTER_MIN_CONFIDENCE = 0.8;
+
+export type MergeAiAssetCandidatesOptions = {
+  linkedTransactionIds?: ReadonlySet<string> | readonly string[];
+  ignoredTransactionIds?: ReadonlySet<string> | readonly string[];
+  /** txId -> 当前 updated_at；传入时仅信任同版本的缓存条目 */
+  txUpdatedAtMap?: ReadonlyMap<string, number>;
+  filterMinConfidence?: number;
+  includeMinConfidence?: number;
+  /** 可选时间窗（0 = 所有） */
+  rangeDays?: number;
+  today?: string;
+  limit?: number;
+  sort?: 'score' | 'date-desc';
+};
+
+export type MergedAssetCandidates = {
+  candidates: AssetCandidate[];
+  filteredOut: AssetCandidate[];
+};
+
+function sortCandidates(
+  items: AssetCandidate[],
+  sort: 'score' | 'date-desc',
+): AssetCandidate[] {
+  if (sort === 'date-desc') {
+    return items.sort(
+      (a, b) =>
+        (a.transaction.dateKey < b.transaction.dateKey ? 1 : a.transaction.dateKey > b.transaction.dateKey ? -1 : 0) ||
+        b.score - a.score ||
+        b.transaction.amountBaseCents - a.transaction.amountBaseCents ||
+        (a.transaction.id < b.transaction.id ? -1 : 1),
+    );
+  }
+  return items.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.transaction.amountBaseCents - a.transaction.amountBaseCents ||
+      (a.transaction.dateKey < b.transaction.dateKey ? 1 : a.transaction.dateKey > b.transaction.dateKey ? -1 : 0) ||
+      (a.transaction.id < b.transaction.id ? -1 : 1),
+  );
+}
+
+/**
+ * 合并本地启发式候选与 AI 语义识别缓存（纯函数）：
+ * - AI 判定非资产且置信度 ≥ 0.8：移入 filteredOut（aiFilteredOut: true），默认列表剔除但可展开找回；
+ * - AI 判定资产且置信度 ≥ 0.6：即使本地分数 < 40 也入选，并挂载 aiDraft；
+ * - 其余保持本地启发式结果不变。
+ */
+export function mergeAiAssetCandidates(
+  allExpenses: readonly TxListItem[],
+  heuristicBase: readonly AssetCandidate[],
+  aiCache: AiAssetCandidateCache,
+  options: MergeAiAssetCandidatesOptions = {},
+): MergedAssetCandidates {
+  const linked = toIdSet(options.linkedTransactionIds);
+  const ignored = toIdSet(options.ignoredTransactionIds);
+  const filterMin = options.filterMinConfidence ?? AI_FILTER_MIN_CONFIDENCE;
+  const includeMin = options.includeMinConfidence ?? AI_INCLUDE_MIN_CONFIDENCE;
+  const rangeStart =
+    options.rangeDays === undefined
+      ? null
+      : candidateRange(options.rangeDays, options.today).start;
+
+  const heuristicById = new Map<string, AssetCandidate>();
+  for (const item of heuristicBase) {
+    heuristicById.set(item.transaction.id, item);
+  }
+
+  const candidates: AssetCandidate[] = [];
+  const filteredOut: AssetCandidate[] = [];
+  const seenIds = new Set<string>();
+
+  for (const tx of allExpenses) {
+    if (tx.type !== 'expense') continue;
+    if (linked.has(tx.id) || ignored.has(tx.id)) continue;
+    if (rangeStart !== null && tx.dateKey < rangeStart) continue;
+    seenIds.add(tx.id);
+
+    const heuristic = heuristicById.get(tx.id);
+    const rawEntry = aiCache[tx.id];
+    const entry =
+      rawEntry &&
+      (options.txUpdatedAtMap === undefined ||
+        options.txUpdatedAtMap.get(tx.id) === rawEntry.txUpdatedAt)
+        ? rawEntry
+        : null;
+
+    if (entry && !entry.isAsset && entry.confidence >= filterMin) {
+      if (heuristic) {
+        filteredOut.push({
+          ...heuristic,
+          aiDraft: {
+            cleanName: entry.cleanName,
+            categoryKey: entry.categoryKey,
+            quantity: entry.quantity,
+            reason: entry.reason,
+            confidence: entry.confidence,
+          },
+          aiFilteredOut: true,
+        });
+      }
+      continue;
+    }
+
+    if (entry && entry.isAsset && entry.confidence >= includeMin) {
+      const scored = heuristic ?? scoreAssetCandidate(tx);
+      const aiScore = Math.round(entry.confidence * 100);
+      candidates.push({
+        transaction: tx,
+        score: Math.max(scored?.score ?? 0, aiScore),
+        reasons: heuristic?.reasons ?? scored?.reasons ?? [],
+        aiDraft: {
+          cleanName: entry.cleanName,
+          categoryKey: entry.categoryKey,
+          quantity: entry.quantity,
+          reason: entry.reason,
+          confidence: entry.confidence,
+        },
+      });
+      continue;
+    }
+
+    if (heuristic) {
+      candidates.push(heuristic);
+    }
+  }
+
+  // 若调用方仅传了部分 allExpenses，保留未在 allExpenses 出现的有效 heuristicBase 项
+  for (const heuristic of heuristicBase) {
+    const tx = heuristic.transaction;
+    if (seenIds.has(tx.id)) continue;
+    if (linked.has(tx.id) || ignored.has(tx.id)) continue;
+    if (rangeStart !== null && tx.dateKey < rangeStart) continue;
+    const rawEntry = aiCache[tx.id];
+    const entry =
+      rawEntry &&
+      (options.txUpdatedAtMap === undefined ||
+        options.txUpdatedAtMap.get(tx.id) === rawEntry.txUpdatedAt)
+        ? rawEntry
+        : null;
+    if (entry && !entry.isAsset && entry.confidence >= filterMin) {
+      filteredOut.push({
+        ...heuristic,
+        aiDraft: {
+          cleanName: entry.cleanName,
+          categoryKey: entry.categoryKey,
+          quantity: entry.quantity,
+          reason: entry.reason,
+          confidence: entry.confidence,
+        },
+        aiFilteredOut: true,
+      });
+    } else if (entry && entry.isAsset && entry.confidence >= includeMin) {
+      candidates.push({
+        ...heuristic,
+        score: Math.max(heuristic.score, Math.round(entry.confidence * 100)),
+        aiDraft: {
+          cleanName: entry.cleanName,
+          categoryKey: entry.categoryKey,
+          quantity: entry.quantity,
+          reason: entry.reason,
+          confidence: entry.confidence,
+        },
+      });
+    } else {
+      candidates.push(heuristic);
+    }
+  }
+
+  const sort = options.sort ?? 'score';
+  sortCandidates(candidates, sort);
+  sortCandidates(filteredOut, sort);
+
+  const limitedCandidates =
+    options.limit !== undefined
+      ? candidates.slice(0, Math.max(1, options.limit))
+      : candidates;
+
+  return {
+    candidates: limitedCandidates,
+    filteredOut,
+  };
+}
+
+/** 交易 → 资产草稿（批量生成与单条编辑共用同一口径；传入 aiDraft 时优先使用语义清洗结果） */
+export function transactionToAssetInput(
+  tx: TxListItem,
+  aiDraft?: Pick<AiAssetDraft, 'cleanName' | 'categoryKey' | 'quantity'>,
+): AssetInput {
+  const originalNote = tx.note.trim();
+  const draftName = aiDraft?.cleanName.trim() ?? '';
+  const rawName = draftName || originalNote || tx.categoryName || '资产';
   const name = rawName.length > 40 ? rawName.slice(0, 40) : rawName;
+  const category =
+    aiDraft?.categoryKey && isAssetCategoryKey(aiDraft.categoryKey)
+      ? aiDraft.categoryKey
+      : guessAssetCategory(tx);
+  const quantity =
+    aiDraft?.quantity !== undefined && Number.isFinite(aiDraft.quantity)
+      ? Math.max(1, Math.round(aiDraft.quantity))
+      : 1;
+  const note = draftName && originalNote && draftName !== originalNote ? originalNote : '';
   return {
     name,
-    category: guessAssetCategory(tx),
-    quantity: 1,
+    category,
+    quantity,
     costCents: tx.amountBaseCents,
     acquiredDateKey: tx.dateKey,
-    note: '',
+    note,
     sourceTransactionId: tx.id,
   };
 }
