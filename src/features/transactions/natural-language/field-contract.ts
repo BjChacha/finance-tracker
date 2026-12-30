@@ -7,11 +7,32 @@ import {
   naturalLanguageAmountCandidates,
   splitNaturalLanguageAmounts,
 } from "./money";
-import { parseModelFields } from "./strict-json";
+import { parseModelBatchFields } from "./strict-json";
 import { SUPPORTED_TRANSACTION_CURRENCIES } from "./currency-evidence";
 
-const TYPES: readonly (string | null)[] = ["expense", "income", "transfer", null];
+const TYPES: readonly NaturalLanguageTransactionType[] = [
+  "expense",
+  "income",
+  "transfer",
+];
+const MAX_INPUT_CHARACTERS = 500;
 const MAX_NOTE_CHARACTERS = 24;
+const MAX_QUOTE_CHARACTERS = 300;
+
+export type DecodedTransactionItem = {
+  type: NaturalLanguageTransactionType | null;
+  amount: string | null;
+  amountCents: number | null;
+  currency: string | null;
+  /** 已映射回真实 id */
+  category: string | null;
+  /** 已映射回真实 id */
+  account: string | null;
+  /** 已映射回真实 id */
+  to_account: string | null;
+  note: string | null;
+  quote: string | null;
+};
 
 /** The note is a model refinement, never the raw sentence: reject control characters and cap it. */
 function refineNote(value: string | null): string | null {
@@ -25,25 +46,41 @@ function refineNote(value: string | null): string | null {
 }
 
 /**
+ * quote 必须是原文的逐字连续片段：清理控制字符、trim、截断到 300 code points 后
+ * 再校验是否存在于原文；不存在则置 null（校验退回全文）。
+ */
+function refineQuote(value: string | null, original: string): string | null {
+  if (value === null) return null;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  if (!cleaned) return null;
+  const bounded = Array.from(cleaned)
+    .slice(0, MAX_QUOTE_CHARACTERS)
+    .join("")
+    .trim();
+  if (!bounded) return null;
+  return original.includes(bounded) ? bounded : null;
+}
+
+/**
  * Candidate snapshot plus a lenient decoder for one remote completion.
  *
  * The decoder never fabricates identifiers: a value outside the request-local candidate set is
  * dropped to null, so business validation reports the field as missing instead of trusting the
- * model. Amount omission is the one derived case — a single candidate confirmed as `single`.
+ * model. Amount omission is the one derived case — when the item's own evidence text contains
+ * exactly one amount candidate, that candidate's cents fill in.
  */
 export function createFieldContract(
   text: string,
   context: NaturalLanguageContext,
 ) {
-  if (!text.trim() || Array.from(text).length > 200)
-    throw new Error("Expected 1 to 200 characters");
+  if (!text.trim() || Array.from(text).length > MAX_INPUT_CHARACTERS)
+    throw new Error("Expected 1 to 500 characters");
   const mapping = mapNaturalLanguageContext(context);
-  const { candidates, quantities } = splitNaturalLanguageAmounts(
+  const { candidates } = splitNaturalLanguageAmounts(
     text,
     naturalLanguageAmountCandidates(text),
   );
-  const accountIds = mapping.context.accounts.map((row) => row.id);
-  const categoryIds = mapping.context.categories.map((row) => row.id);
+  const amountIds = candidates.map((row) => row.id);
 
   /**
    * 模型直出的金额（分）。wire 契约只允许字符串，所以这里是形如 "1437" 的整数字符串。
@@ -62,52 +99,62 @@ export function createFieldContract(
     return allowed.includes(value) ? value : null;
   }
 
-  function decode(response: string) {
-    const raw = parseModelFields(response);
-    const amountIds = candidates.map((row) => row.id);
+  /** 证据片段内恰有一个金额候选时，用它的分值作为缺省金额。 */
+  function uniqueEvidenceCents(evidence: string): number | null {
+    const { candidates: evidenceCandidates } = splitNaturalLanguageAmounts(
+      evidence,
+      naturalLanguageAmountCandidates(evidence),
+    );
+    return evidenceCandidates.length === 1
+      ? evidenceCandidates[0]!.cents
+      : null;
+  }
+
+  function decodeItem(
+    raw: Record<string, string | null>,
+  ): DecodedTransactionItem | null {
+    const type = oneOf(raw.type ?? null, TYPES);
+    // 条目必须有可判定的 type；未知或缺失 type 的条目丢弃。
+    if (type === null) return null;
+    const quote = refineQuote(raw.quote ?? null, text);
+    const evidence = quote ?? text;
+    const amount = oneOf(raw.amount ?? null, amountIds);
+    const amountCents =
+      modelCents(raw.amountCents) ?? uniqueEvidenceCents(evidence);
     // 币种白名单：模型只能从支持币种里选；乱填/小写形态先归一化再校验
     const modelCurrency =
-      raw.currency == null ? null : String(raw.currency).trim().toUpperCase();
-    // Only an omitted amount is derived; an explicit one must be a real candidate so the model
-    // can never point the draft at a number the parser did not extract from the sentence.
-    const derivedAmount =
-      candidates.length === 1 && raw.status === "single" ? candidates[0].id : null;
-    const amount =
-      raw.amount == null ? derivedAmount : oneOf(raw.amount, amountIds);
-    const value = {
-      type: oneOf(
-        raw.type ?? null,
-        TYPES.filter((row): row is string => row !== null),
-      ),
-      amount,
-      category: oneOf(raw.category ?? null, categoryIds),
-      account: oneOf(raw.account ?? null, accountIds),
-      to_account: oneOf(raw.to_account ?? null, accountIds),
-      status: raw.status === "single" ? ("single" as const) : ("clarify" as const),
-      currency: oneOf(modelCurrency, SUPPORTED_TRANSACTION_CURRENCIES),
-    };
+      raw.currency == null ? null : raw.currency.trim().toUpperCase();
     return {
-      type: (value.type as NaturalLanguageTransactionType | null) ?? null,
-      amount: value.amount,
-      /** 金额以模型读到的数值为准；候选 ID 只做交叉核对与证据。 */
-      amountCents: modelCents(raw.amountCents),
+      type: type as NaturalLanguageTransactionType,
+      amount,
+      amountCents,
+      currency: oneOf(modelCurrency, SUPPORTED_TRANSACTION_CURRENCIES),
       category:
-        value.category === null
+        raw.category == null
           ? null
-          : mapping.reverse.categories.get(value.category)!,
+          : (mapping.reverse.categories.get(raw.category) ?? null),
       account:
-        value.account === null
+        raw.account == null
           ? null
-          : mapping.reverse.accounts.get(value.account)!,
+          : (mapping.reverse.accounts.get(raw.account) ?? null),
       to_account:
-        value.to_account === null
+        raw.to_account == null
           ? null
-          : mapping.reverse.accounts.get(value.to_account)!,
-      status: value.status,
+          : (mapping.reverse.accounts.get(raw.to_account) ?? null),
       note: refineNote(raw.note ?? null),
-      currency: value.currency,
+      quote,
     };
   }
 
-  return { decode, candidates, quantities, context: mapping.context };
+  function decodeTransactions(response: string): DecodedTransactionItem[] {
+    const rows = parseModelBatchFields(response);
+    const items: DecodedTransactionItem[] = [];
+    for (const raw of rows) {
+      const item = decodeItem(raw);
+      if (item) items.push(item);
+    }
+    return items;
+  }
+
+  return { decodeTransactions, candidates, context: mapping.context };
 }

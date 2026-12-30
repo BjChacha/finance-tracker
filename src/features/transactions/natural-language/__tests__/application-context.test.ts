@@ -144,7 +144,6 @@ function preview() {
     now,
   );
   return validateNaturalLanguageDecision("Cash lunch 30", context, {
-    status: "single",
     type: "expense",
     amount: null,
     amountCents: null,

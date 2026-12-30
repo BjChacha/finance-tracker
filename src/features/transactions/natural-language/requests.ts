@@ -2,6 +2,7 @@ import prompts from "./prompts.json";
 import type { NaturalLanguageContext } from "./context";
 import { createFieldContract } from "./field-contract";
 import { CURRENCY_HINTS } from "./currency-evidence";
+import { zh } from "@/i18n/zh";
 
 /** Request body for the OpenAI-compatible chat completions endpoint. */
 export type NaturalLanguageRequest = {
@@ -13,15 +14,15 @@ export type NaturalLanguageRequest = {
   messages: { role: "system" | "user"; content: string }[];
 };
 
-const MAX_INPUT_CHARACTERS = 200;
+export const MAX_INPUT_CHARACTERS = 500;
 
 export function assertNaturalLanguageInput(text: string) {
   if (!text.trim() || Array.from(text).length > MAX_INPUT_CHARACTERS)
-    throw new Error("Expected 1 to 200 characters");
+    throw new Error("Expected 1 to 500 characters");
 }
 
 /**
- * One round trip covers both eligibility and field extraction. Candidates are request-local
+ * One round trip covers eligibility and field extraction. Candidates are request-local
  * aliases, so a model can only select from the snapshot taken for this submission.
  */
 export function buildTransactionRequest(
@@ -34,6 +35,8 @@ export function buildTransactionRequest(
   const accounts = contract.context.accounts.map((row) => ({
     id: row.id,
     name: row.name,
+    type: row.type ? zh.accounts.types[row.type] : zh.accounts.types.other,
+    currency: row.currency,
   }));
   const categories = contract.context.categories.map((row) => ({
     id: row.id,
@@ -52,7 +55,7 @@ export function buildTransactionRequest(
   return {
     model,
     temperature: 0,
-    max_tokens: 256,
+    max_tokens: 2048,
     response_format: { type: "json_object" },
     thinking: { type: "disabled" },
     messages: [

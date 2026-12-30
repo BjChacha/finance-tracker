@@ -1,6 +1,9 @@
 import { createFieldContract } from "../field-contract";
-import { buildTransactionRequest } from "../requests";
-import { parseModelFields } from "../strict-json";
+import {
+  MAX_INPUT_CHARACTERS,
+  buildTransactionRequest,
+} from "../requests";
+import { parseModelBatchFields, parseModelFields } from "../strict-json";
 import type { NaturalLanguageContext } from "../context";
 
 const context: NaturalLanguageContext = {
@@ -9,171 +12,365 @@ const context: NaturalLanguageContext = {
   categories: [],
 };
 
-describe("Field contract decoder", () => {
-  it("decodes a complete response", () => {
+const semanticContext: NaturalLanguageContext = {
+  now: "2026-10-18T12:00:00+08:00",
+  accounts: [
+    {
+      id: "cmb",
+      name: "招行信用卡",
+      type: "credit_card",
+      currency: "PEN",
+      active: true,
+    },
+    {
+      id: "bank",
+      name: "招商银行储蓄卡",
+      type: "bank",
+      currency: "CNY",
+      active: true,
+    },
+  ],
+  categories: [
+    { id: "food", name: "餐饮", type: "expense", parentId: null },
+    { id: "transport", name: "交通", type: "expense", parentId: null },
+  ],
+};
+
+const item = (overrides: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    type: "expense",
+    amount: null,
+    amountCents: null,
+    currency: null,
+    category: null,
+    account: null,
+    to_account: null,
+    note: null,
+    quote: null,
+    ...overrides,
+  });
+
+describe("Field contract batch decoder", () => {
+  it("decodes multiple items, maps ids back, and keeps quote", () => {
+    const text = "今天中午去寿司郎吃了 155 元，打车 28 元";
+    const contract = createFieldContract(text, semanticContext);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          {
+            type: "expense",
+            amount: "m0",
+            amountCents: "15500",
+            currency: "cny",
+            category: "food",
+            account: "招行信用卡",
+            to_account: null,
+            note: "寿司郎",
+            quote: "今天中午去寿司郎吃了 155 元",
+          },
+          {
+            type: "expense",
+            amount: null,
+            amountCents: "2800",
+            currency: "CNY",
+            category: "transport",
+            account: "招行信用卡",
+            to_account: null,
+            note: "打车",
+            quote: "打车 28 元",
+          },
+        ],
+      }),
+    );
+    expect(decoded).toEqual([
+      {
+        type: "expense",
+        amount: "m0",
+        amountCents: 15500,
+        currency: "CNY",
+        category: "food",
+        account: "cmb",
+        to_account: null,
+        note: "寿司郎",
+        quote: "今天中午去寿司郎吃了 155 元",
+      },
+      {
+        type: "expense",
+        amount: null,
+        amountCents: 2800,
+        currency: "CNY",
+        category: "transport",
+        account: "cmb",
+        to_account: null,
+        note: "打车",
+        quote: "打车 28 元",
+      },
+    ]);
+  });
+
+  it("drops a quote that is not a substring of the original text", () => {
+    const contract = createFieldContract("今天吃饭 30 元", context);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [JSON.parse(item({ quote: "昨天吃饭 30 元" }))],
+      }),
+    );
+    expect(decoded[0].quote).toBeNull();
+  });
+
+  it("cleans control characters and trims the quote", () => {
+    const text = "今天 吃饭 30 元";
+    const contract = createFieldContract(text, context);
+    const decoded = contract.decodeTransactions(
+      `{"transactions":[{"type":"expense","amountCents":"3000","quote":"  今天\\t吃饭 30 元  "}]}`,
+    );
+    expect(decoded[0].quote).toBe("今天 吃饭 30 元");
+  });
+
+  it("caps the quote at 300 code points", () => {
+    const text = "长".repeat(400);
+    const contract = createFieldContract(text, context);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          { type: "expense", amountCents: "100", quote: text },
+        ],
+      }),
+    );
+    expect(Array.from(decoded[0].quote ?? "")).toHaveLength(300);
+    expect(decoded[0].quote).toBe("长".repeat(300));
+  });
+
+  it("accepts an empty transactions array", () => {
     const contract = createFieldContract("30", context);
-    expect(
-      contract.decode(
-        '{"type":"expense","amount":"m0","category":null,"account":null,"to_account":null,"status":"single"}',
-      ),
-    ).toEqual({
-      type: "expense",
-      amount: "m0",
-      amountCents: null,
-      currency: null,
-      category: null,
-      account: null,
-      to_account: null,
-      status: "single",
-      note: null,
-    });
+    expect(contract.decodeTransactions('{"transactions":[]}')).toEqual([]);
   });
 
-  // 模型直接读出的金额（分）优先于候选 ID：候选切漏时也不能卡死识别
-  it("takes the model-authored cents as the amount", () => {
-    const contract = createFieldContract(
-      "\u5348\u996d\u5403\u4e8614\u57573\u6bdb7",
-      context,
-    );
-    const decision = contract.decode(
-      '{"type":"expense","amount":"m0","amountCents":"1437","category":null,"account":null,"to_account":null,"status":"single"}',
-    );
-    expect(decision.amountCents).toBe(1437);
-  });
-
-  it.each([
-    ["null", null],
-    ["\"0\"", null],
-    ["\"14.37\"", null],
-    ["\"-1437\"", null],
-    ["\"abc\"", null],
-    ["\"1234567890\"", null],
-    ["\"1437\"", 1437],
-  ])("accepts only whole cent strings: %s", (wireValue, expected) => {
+  it("drops items with missing or unknown type, keeping the valid ones", () => {
     const contract = createFieldContract("30", context);
-    const decision = contract.decode(
-      `{"type":"expense","amountCents":${wireValue},"status":"single"}`,
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          { type: "refund", amountCents: "100" },
+          { type: null, amountCents: "200" },
+          { category: "food", amountCents: "300" },
+          { type: "expense", amountCents: "100", quote: "30" },
+        ],
+      }),
     );
-    expect(decision.amountCents).toBe(expected);
+    expect(decoded).toHaveLength(1);
+    expect(decoded[0].amountCents).toBe(100);
   });
 
-  it.each([
-    ["\"USD\"", "USD"],
-    ["\"usd\"", "USD"],
-    ["\"HKD\"", "HKD"],
-    ["\"CNY\"", "CNY"],
-    ["null", null],
-    ["\"XYZ\"", null],
-    ["\"\"", null],
-  ])("accepts only whitelisted currency codes: %s", (wireValue, expected) => {
+  it("accepts only whole cent strings or bare numbers for amountCents", () => {
+    const contract = createFieldContract("午饭", context);
+    const cases: [string, number | null][] = [
+      ["null", null],
+      ['"0"', null],
+      ['"14.37"', null],
+      ['"-1437"', null],
+      ['"abc"', null],
+      ['"1234567890"', null],
+      ['"1437"', 1437],
+      ["1437", 1437],
+    ];
+    for (const [wireValue, expected] of cases) {
+      const decoded = contract.decodeTransactions(
+        `{"transactions":[{"type":"expense","amountCents":${wireValue}}]}`,
+      );
+      expect(decoded[0].amountCents).toBe(expected);
+    }
+  });
+
+  it("accepts only whitelisted currency codes", () => {
     const contract = createFieldContract("2.99", context);
-    const decision = contract.decode(
-      `{"type":"expense","amountCents":"299","currency":${wireValue},"status":"single"}`,
+    const cases: [string, string | null][] = [
+      ['"USD"', "USD"],
+      ['"usd"', "USD"],
+      ['"HKD"', "HKD"],
+      ['"CNY"', "CNY"],
+      ["null", null],
+      ['"XYZ"', null],
+      ['""', null],
+    ];
+    for (const [wireValue, expected] of cases) {
+      const decoded = contract.decodeTransactions(
+        `{"transactions":[{"type":"expense","amountCents":"299","currency":${wireValue}}]}`,
+      );
+      expect(decoded[0].currency).toBe(expected);
+    }
+  });
+
+  it("derives cents from the unique amount candidate inside the quote", () => {
+    const text = "午饭 18 元，公交 2 元";
+    const contract = createFieldContract(text, context);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          { type: "expense", quote: "午饭 18 元" },
+          { type: "expense", quote: "公交 2 元" },
+        ],
+      }),
     );
-    expect(decision.currency).toBe(expected);
+    expect(decoded.map((row) => row.amountCents)).toEqual([1800, 200]);
   });
 
-  it("derives the unique amount only after semantic single confirmation", () => {
-    const contract = createFieldContract("30", context);
-    expect(
-      contract.decode('{"type":"expense","category":null,"status":"single"}')
-        .amount,
-    ).toBe("m0");
-    expect(
-      contract.decode('{"type":"expense","category":null,"status":"clarify"}')
-        .amount,
-    ).toBeNull();
+  it("does not derive cents when the evidence has multiple amounts", () => {
+    const text = "午饭 18 元，公交 2 元";
+    const contract = createFieldContract(text, context);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          { type: "expense", quote: text },
+          { type: "expense" },
+        ],
+      }),
+    );
+    expect(decoded[0].amountCents).toBeNull();
+    // quote 缺失时退回全文，全文同样有多个金额，不推导
+    expect(decoded[1].amountCents).toBeNull();
   });
 
-  it("drops unknown ids and unknown types instead of trusting them", () => {
-    const contract = createFieldContract("30", context);
-    expect(
-      contract.decode(
-        '{"type":"refund","amount":"m9","category":"invented","account":"invented","status":"single"}',
-      ),
-    ).toEqual({
-      type: null,
-      amount: null,
-      amountCents: null,
-      currency: null,
-      category: null,
-      account: null,
-      to_account: null,
-      status: "single",
-      note: null,
-    });
+  it("derives cents from the full text when quote is absent", () => {
+    const contract = createFieldContract("午饭 18 元", context);
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({ transactions: [{ type: "expense" }] }),
+    );
+    expect(decoded[0].amountCents).toBe(1800);
   });
 
-  it("treats an unrecognized status as clarification", () => {
+  it("keeps only a global candidate id in amount", () => {
     const contract = createFieldContract("30", context);
-    expect(contract.decode('{"status":"maybe"}').status).toBe("clarify");
+    const decoded = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense","amount":"m9","amountCents":"3000"}]}',
+    );
+    expect(decoded[0].amount).toBeNull();
+    const kept = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense","amount":"m0","amountCents":"3000"}]}',
+    );
+    expect(kept[0].amount).toBe("m0");
   });
 
   it("keeps only a sanitized refined note", () => {
-    const contract = createFieldContract("\u4eca\u5929\u4e2d\u5348\u53bb\u5bff\u53f8\u90ce\u5403\u4e86155\u5143", context);
-    expect(
-      contract.decode('{"type":"expense","status":"single","note":"  \u5bff\u53f8\u90ce "}')
-        .note,
-    ).toBe("\u5bff\u53f8\u90ce");
-    expect(
-      contract.decode('{"status":"clarify","note":"   "}').note,
-    ).toBeNull();
-    expect(
-      contract.decode('{"status":"single","note":"a\\nb\\tc"}').note,
-    ).toBe("a b c");
-    const long = contract.decode(
-      `{"status":"single","note":"${"\u5b57".repeat(40)}"}`,
-    ).note;
-    expect(Array.from(long ?? "")).toHaveLength(24);
+    const contract = createFieldContract(
+      "今天中午去寿司郎吃了155元",
+      context,
+    );
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          { type: "expense", note: "  寿司郎 " },
+          { type: "expense", note: "   " },
+          { type: "expense", note: "a\nb\tc" },
+          { type: "expense", note: "字".repeat(40) },
+        ],
+      }),
+    );
+    expect(decoded[0].note).toBe("寿司郎");
+    expect(decoded[1].note).toBeNull();
+    expect(decoded[2].note).toBe("a b c");
+    expect(Array.from(decoded[3].note ?? "")).toHaveLength(24);
   });
 
-  it("accepts any active account id semantically, without literal name grounding", () => {
-    const semanticContext: NaturalLanguageContext = {
-      now: "2026-10-18T12:00:00+08:00",
-      accounts: [
-        {
-          id: "cmb",
-          name: "招行信用卡",
-          type: "credit_card",
-          currency: "CNY",
-          active: true,
-        },
-        {
-          id: "bank",
-          name: "招商银行储蓄卡",
-          type: "bank",
-          currency: "CNY",
-          active: true,
-        },
-      ],
-      categories: [],
-    };
+  it("accepts any active account candidate semantically", () => {
     const contract = createFieldContract(
       "用招商银行信用卡转到招商银行储蓄卡 15 元",
       semanticContext,
     );
-    const decoded = contract.decode(
-      '{"type":"transfer","account":"招行信用卡","to_account":"招商银行储蓄卡","status":"single"}',
+    const decoded = contract.decodeTransactions(
+      JSON.stringify({
+        transactions: [
+          {
+            type: "transfer",
+            account: "招行信用卡",
+            to_account: "招商银行储蓄卡",
+          },
+          {
+            type: "transfer",
+            account: "招行信用卡",
+            to_account: "不存在的账户",
+          },
+        ],
+      }),
     );
-    expect(decoded.account).toBe("cmb");
-    expect(decoded.to_account).toBe("bank");
-
-    const unknown = contract.decode(
-      '{"type":"transfer","account":"招行信用卡","to_account":"不存在的账户","status":"single"}',
-    );
-    expect(unknown.account).toBe("cmb");
-    expect(unknown.to_account).toBeNull();
+    expect(decoded[0].account).toBe("cmb");
+    expect(decoded[0].to_account).toBe("bank");
+    expect(decoded[1].account).toBe("cmb");
+    expect(decoded[1].to_account).toBeNull();
   });
 
-  it("ignores extra properties but still validates the known ones", () => {
-    const contract = createFieldContract("30", context);
+  it("maps unknown category ids to null", () => {
+    const contract = createFieldContract("30", semanticContext);
+    const decoded = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense","category":"invented","account":"invented","amountCents":"3000"}]}',
+    );
+    expect(decoded[0].category).toBeNull();
+    expect(decoded[0].account).toBeNull();
+  });
+});
+
+describe("Strict batch JSON parser", () => {
+  it("accepts 20 items", () => {
+    const items = Array.from({ length: 20 }, () => "{}").join(",");
+    expect(parseModelBatchFields(`{"transactions":[${items}]}`)).toHaveLength(
+      20,
+    );
+  });
+
+  it("ignores unknown top-level scalar keys", () => {
     expect(
-      contract.decode(
-        '{"type":"income","amount":"m0","status":"single","note":"extra"}',
-      ),
-    ).toMatchObject({ type: "income", amount: "m0", status: "single" });
+      parseModelBatchFields('{"model":"x","transactions":[]}'),
+    ).toEqual([]);
   });
 
+  it("preserves literal separators in strings and safely handles prototype keys", () => {
+    expect(
+      parseModelBatchFields(
+        '{"transactions":[{"value":"a,b:c\\\"d","__proto__":null}]}',
+      ),
+    ).toEqual([{ value: 'a,b:c"d', ["__proto__"]: null }]);
+  });
+
+  it("normalises bare amountCents numbers to their literal text", () => {
+    expect(
+      parseModelBatchFields(
+        '{"transactions":[{"amountCents":1437,"note":null}]}',
+      ),
+    ).toEqual([{ amountCents: "1437", note: null }]);
+  });
+
+  const tooMany = Array.from({ length: 21 }, () => "{}").join(",");
+  const tooLarge =
+    '{"transactions":[],"padding":"' + "a".repeat(33000) + '"}';
+
+  it.each([
+    '{"transactions":[]} trailing',
+    "[]",
+    '{"foo":"bar"}',
+    '{"transactions":{}}',
+    '{"transactions":"none"}',
+    '{"transactions":[null]}',
+    '{"transactions":[{"type":{"nested":null}}]}',
+    '{"transactions":[{"tags":[]}]}',
+    '{"transactions":[{"type":"expense","type":"income"}]}',
+    '{"transactions":[{"\\u0074ype":"income","type":"expense"}]}',
+    '{"transactions":[{"type":1}]}',
+    '{"transactions":[{"ratio":14.37}]}',
+    '{"transactions":[{"type":true}]}',
+    '{"transactions":[{"type":"expense"},]}',
+    '{"transactions":[{"type":"expense",}]}',
+    '{"transactions":[{"type":"bad\nstring"}]}',
+    '{"transactions":[],"meta":{"nested":null}}',
+    '{"transactions":[],"transactions":[]}',
+    `{"transactions":[${tooMany}]}`,
+    tooLarge,
+  ])("rejects invalid batch responses: %j", (response) => {
+    expect(() => parseModelBatchFields(response)).toThrow();
+  });
+});
+
+// 旧导出仍是单对象解码器，保留给旧单测
+describe("Legacy flat JSON parser", () => {
   it.each([
     '{"type":"expense","type":"income"}',
     '{"type":"expense","\\u0074ype":"income"}',
@@ -193,22 +390,22 @@ describe("Field contract decoder", () => {
       { value: 'a,b:c"d', ["__proto__"]: null },
     );
   });
-  // 模型经常把数值字段写成未加引号的数字；整条响应不应因此判为无法解析
+
   it("normalises bare numbers to their literal text", () => {
     expect(
       parseModelFields('{"amountCents":1437,"note":null}'),
     ).toEqual({ amountCents: "1437", note: null });
-    // 只有金额字段放宽；其他字段写成数字仍属畸形响应
     expect(() => parseModelFields('{"ratio":14.37}')).toThrow();
   });
 });
 
 describe("Remote request body", () => {
-  it("sends candidates, disables thinking, and asks for JSON output", () => {
-    const body = buildTransactionRequest("30", context, "deepseek-flash");
+  it("sends candidates with account metadata, disables thinking, and asks for JSON output", () => {
+    const body = buildTransactionRequest("30", semanticContext, "deepseek-flash");
     expect(body).toMatchObject({
       model: "deepseek-flash",
       temperature: 0,
+      max_tokens: 2048,
       response_format: { type: "json_object" },
       thinking: { type: "disabled" },
     });
@@ -218,6 +415,9 @@ describe("Remote request body", () => {
     ]);
     expect(body.messages[0].content).toContain("候选账户");
     expect(body.messages[0].content).toContain("json");
+    expect(body.messages[0].content).toContain(
+      '{"id":"招行信用卡","name":"招行信用卡","type":"信用卡","currency":"PEN"}',
+    );
     expect(JSON.parse(body.messages[1].content)).toEqual({
       text: "30",
       amount_candidates: [
@@ -226,11 +426,30 @@ describe("Remote request body", () => {
     });
   });
 
-  it("rejects empty or oversized input before building a request", () => {
+  it("falls back to the other account type label when metadata is absent", () => {
+    const fallback: NaturalLanguageContext = {
+      now: "2026-10-18T12:00:00+08:00",
+      accounts: [{ id: "a", name: "现金" }],
+      categories: [],
+    };
+    const body = buildTransactionRequest("30", fallback, "deepseek-flash");
+    expect(body.messages[0].content).toContain(
+      '{"id":"cash","name":"现金","type":"其他账户"}',
+    );
+  });
+
+  it("rejects empty input and allows up to 500 characters", () => {
+    expect(MAX_INPUT_CHARACTERS).toBe(500);
     expect(() => buildTransactionRequest("   ", context, "deepseek-flash"))
-      .toThrow("Expected 1 to 200 characters");
+      .toThrow("Expected 1 to 500 characters");
     expect(() =>
-      buildTransactionRequest("好".repeat(201), context, "deepseek-flash"),
-    ).toThrow("Expected 1 to 200 characters");
+      buildTransactionRequest("好".repeat(200), context, "deepseek-flash"),
+    ).not.toThrow();
+    expect(() =>
+      buildTransactionRequest("好".repeat(500), context, "deepseek-flash"),
+    ).not.toThrow();
+    expect(() =>
+      buildTransactionRequest("好".repeat(501), context, "deepseek-flash"),
+    ).toThrow("Expected 1 to 500 characters");
   });
 });

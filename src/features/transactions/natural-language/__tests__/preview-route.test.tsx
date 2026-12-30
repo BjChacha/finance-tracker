@@ -84,6 +84,13 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const parsed = (value = preview()) => ({
+  items: [{ decision: {}, quote: null, preview: value }],
+  modelCalled: true,
+  inputGuard: null,
+  elapsedMs: 1,
+});
+
 function type(text: string) {
   fireEvent.changeText(screen.getByLabelText(copy.title), text);
 }
@@ -103,7 +110,7 @@ beforeEach(() => {
 it("parses the typed sentence once and prefills the shared form", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview() } as never);
+    .mockResolvedValue(parsed() as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -134,7 +141,7 @@ it("parses the typed sentence once and prefills the shared form", async () => {
 it("explains that the account was predicted when the sentence does not name one", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview({ accountId: null }) } as never);
+    .mockResolvedValue(parsed(preview({ accountId: null })) as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -145,7 +152,7 @@ it("explains that the account was predicted when the sentence does not name one"
 it("keeps the neutral banner when the sentence names the account", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview() } as never);
+    .mockResolvedValue(parsed() as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -156,7 +163,7 @@ it("keeps the neutral banner when the sentence names the account", async () => {
 it("refuses to invent a note when the model returns none", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview({ note: "" }) } as never);
+    .mockResolvedValue(parsed(preview({ note: "" })) as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -168,7 +175,7 @@ it("refuses to invent a note when the model returns none", async () => {
 it("mints a fresh idempotency key per parse instead of a constant client tag", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview() } as never);
+    .mockResolvedValue(parsed() as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -190,7 +197,7 @@ it("mints a fresh idempotency key per parse instead of a constant client tag", a
 it("asks for an explicit date when the sentence has none", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({ preview: preview({ dateMs: null }) } as never);
+    .mockResolvedValue(parsed(preview({ dateMs: null })) as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -203,9 +210,9 @@ it("asks for an explicit date when the sentence has none", async () => {
 it("explains a clarification instead of opening the form", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({
-      preview: preview({ status: "needs_input", type: null }),
-    } as never);
+    .mockResolvedValue(
+      parsed(preview({ status: "needs_input", type: null })) as never,
+    );
   render(<NaturalLanguageTransactionScreen />);
   type("午餐18元，公交2元");
   await submit();
@@ -218,7 +225,7 @@ it("maps a transport failure to actionable copy and retries the same text", asyn
   jest
     .mocked(parseTransactionText)
     .mockRejectedValueOnce(new ParseError("rate_limited", "429"))
-    .mockResolvedValueOnce({ preview: preview() } as never);
+    .mockResolvedValueOnce(parsed() as never);
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
@@ -233,9 +240,9 @@ it("maps a transport failure to actionable copy and retries the same text", asyn
 it("keeps the sentence when the user goes back to editing", async () => {
   jest
     .mocked(parseTransactionText)
-    .mockResolvedValue({
-      preview: preview({ status: "needs_input", type: null }),
-    } as never);
+    .mockResolvedValue(
+      parsed(preview({ status: "needs_input", type: null })) as never,
+    );
   render(<NaturalLanguageTransactionScreen />);
   type("午餐18元，公交2元");
   await submit();

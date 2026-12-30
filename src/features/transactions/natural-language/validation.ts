@@ -1,23 +1,23 @@
 import type { NaturalLanguageContext } from "./context";
-import type { createFieldContract } from "./field-contract";
-import { naturalLanguageAmountCandidates } from "./money";
+import type { DecodedTransactionItem } from "./field-contract";
+import { naturalLanguageAmountCandidates, type AmountCandidate } from "./money";
 import { auditAccountEvidence } from "./account-evidence";
 import { naturalLanguageCurrencyEvidence } from "./currency-evidence";
 import { atTimeOfDay, dayFromEvidence, periodFromEvidence, requiresDateConfirmation } from "./dates";
 
-export type FieldDecision = ReturnType<
-  ReturnType<typeof createFieldContract>["decode"]
->;
+export type FieldDecision = Omit<DecodedTransactionItem, "quote">;
 
 /** Produces a draft and review requirements. No persistence is performed here. */
 export function validateNaturalLanguageDecision(
   text: string,
   context: NaturalLanguageContext,
   decision: FieldDecision,
+  options: { amountCandidates?: readonly AmountCandidate[] } = {},
 ) {
   const issues: string[] = [];
   const violations: string[] = [];
-  const amounts = naturalLanguageAmountCandidates(text);
+  const amounts =
+    options.amountCandidates ?? naturalLanguageAmountCandidates(text);
   const amountEvidence =
     amounts.find((candidate) => candidate.id === decision.amount) ?? null;
   // 金额以模型读到的数值为准（产品决策）；本地解析只作为证据与对账观测，不覆盖它。
@@ -74,7 +74,6 @@ export function validateNaturalLanguageDecision(
       violations.push("same_transfer_account");
   } else if (decision.to_account !== null)
     violations.push("unexpected_destination");
-  if (decision.status !== "single") issues.push("not_clear_single");
   const day = dayFromEvidence(text);
   if (day === "unknown") issues.push("date_required");
   const nowMs = Date.parse(context.now);
@@ -93,18 +92,13 @@ export function validateNaturalLanguageDecision(
   const accountEvidence = auditAccountEvidence(text, context, decision);
   for (const field of accountEvidence.confirmationFields)
     issues.push(`${field}_confirmation_required`);
-  if (
-    decision.status === "single" &&
-    decision.type === "transfer" &&
-    !accountEvidence.directionVerified
-  ) {
+  if (decision.type === "transfer" && !accountEvidence.directionVerified) {
     issues.push(
       "account_direction_confirmation_required",
       "to_account_direction_confirmation_required",
     );
   }
-  const dateConfirmation =
-    decision.status === "single" && requiresDateConfirmation(text);
+  const dateConfirmation = requiresDateConfirmation(text);
   if (dateConfirmation) {
     dateMs = null;
     issues.push("date_confirmation_required");

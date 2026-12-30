@@ -30,7 +30,7 @@ import { newId } from "@/lib/id";
 import { useScreenFocused } from "@/lib/use-screen-focused";
 import { useTheme } from "@/theme";
 
-const MAX_CHARACTERS = 200;
+const MAX_CHARACTERS = 500;
 
 type Phase =
   | { kind: "input" }
@@ -87,7 +87,12 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      const values = naturalLanguagePreviewValues(result.preview);
+      const first = result.items[0];
+      if (!first) {
+        setPhase({ kind: "clarify", text: trimmed });
+        return;
+      }
+      const values = naturalLanguagePreviewValues(first.preview);
       if (!values) {
         setPhase({ kind: "clarify", text: trimmed });
         return;
@@ -96,7 +101,7 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         kind: "preview",
         text: trimmed,
         values,
-        dateRequired: result.preview.dateMs === null,
+        dateRequired: first.preview.dateMs === null,
         tag: `natural-language:${newId()}`,
       });
     } catch (error) {

@@ -13,7 +13,7 @@ const settings = {
 const body = {
   model: "deepseek-flash",
   temperature: 0,
-  max_tokens: 256,
+  max_tokens: 2048,
   response_format: { type: "json_object" as const },
   thinking: { type: "disabled" as const },
   messages: [{ role: "system" as const, content: "s" }],

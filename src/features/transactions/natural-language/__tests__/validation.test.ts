@@ -26,7 +26,7 @@ describe("Natural language business review", () => {
       validateNaturalLanguageDecision(
         record.text,
         context,
-        record.decision as FieldDecision,
+        record.decision as unknown as FieldDecision,
       );
     const {
       note: _expectedNote,
@@ -67,7 +67,6 @@ describe("Natural language business review", () => {
       category: null,
       account: null,
       to_account: null,
-      status: "single",
       note: null,
     });
     expect(result.currency).toBe(expected);
@@ -91,7 +90,6 @@ describe("Natural language business review", () => {
     };
     const decision = (text: string, account: string) =>
       validateNaturalLanguageDecision(text, semantic, {
-        status: "single",
         type: "expense",
         amount: null,
         amountCents: 1500,
@@ -134,7 +132,6 @@ describe("Natural language business review", () => {
       "招行信用卡转到招商银行 15 元",
       transferContext,
       {
-        status: "single",
         type: "transfer",
         amount: null,
         amountCents: 1500,
@@ -222,7 +219,6 @@ describe("Natural language business review", () => {
       category: null,
       account: null,
       to_account: null,
-      status: "single" as const,
       note: "\u5bff\u53f8\u90ce",
     };
     const day: NaturalLanguageContext = {
@@ -255,7 +251,6 @@ describe("Natural language business review", () => {
       category: null,
       account: null,
       to_account: null,
-      status: "single" as const,
       note: "\u5bff\u53f8\u90ce",
     };
     expect(
@@ -275,7 +270,6 @@ describe("Model-authored amount precedence", () => {
     account: null,
     to_account: null,
     currency: null,
-    status: "single" as const,
     note: null,
   };
   const context: NaturalLanguageContext = {
@@ -321,5 +315,52 @@ describe("Model-authored amount precedence", () => {
     });
     expect(result.amountCents).toBeNull();
     expect(result.issues).toContain("amount_required");
+  });
+});
+
+describe("Per-item evidence options and removed status issue", () => {
+  const context: NaturalLanguageContext = {
+    now: "2026-10-18T12:00:00+08:00",
+    accounts: [],
+    categories: [],
+  };
+  const base: FieldDecision = {
+    type: "expense",
+    amount: null,
+    amountCents: null,
+    currency: null,
+    category: null,
+    account: null,
+    to_account: null,
+    note: null,
+  };
+
+  it("finds amount evidence by id from provided global candidates", () => {
+    const result = validateNaturalLanguageDecision(
+      "午饭",
+      context,
+      { ...base, amount: "m3" },
+      {
+        amountCandidates: [
+          { id: "m3", text: "30 元", start: 0, end: 4, cents: 3000 },
+        ],
+      },
+    );
+    expect(result.amountCents).toBe(3000);
+    expect(result.amountEvidence).toMatchObject({ id: "m3", cents: 3000 });
+  });
+
+  it("keeps old behavior scanning the evidence text when options are absent", () => {
+    const result = validateNaturalLanguageDecision("午饭 30 元", context, {
+      ...base,
+      amount: "m0",
+    });
+    expect(result.amountCents).toBe(3000);
+    expect(result.amountEvidence).toMatchObject({ id: "m0", cents: 3000 });
+  });
+
+  it("never reports the removed not_clear_single issue", () => {
+    const result = validateNaturalLanguageDecision("午饭 30 元", context, base);
+    expect(result.issues).not.toContain("not_clear_single");
   });
 });
