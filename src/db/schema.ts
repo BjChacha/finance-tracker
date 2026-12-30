@@ -201,8 +201,8 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
 });
 
-/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现。花费按用途分开统计，不混算。 */
-export type LLMUsageSource = 'nl' | 'report' | 'asset';
+/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现，capture=自动捕获低置信度补全。花费按用途分开统计，不混算。 */
+export type LLMUsageSource = 'nl' | 'report' | 'asset' | 'capture';
 
 /** One remote inference call. Cost is snapshotted so later price changes never rewrite history. */
 export const llmUsage = sqliteTable(
@@ -413,10 +413,89 @@ export const categorizationRules = sqliteTable(
   (t) => [index('idx_rules_order').on(t.enabled, t.position)],
 );
 
+/**
+ * 自动捕获收件箱（设备本地暂存与近期历史，不进备份）：
+ * 由 Android NotificationListenerService 写入独立 staging DB 后，
+ * 由 JS Runner 拉取并落入本表；超过 7 天清空 rawPreview，超过 30 天清理已终态记录。
+ */
+export type CaptureInboxStatus =
+  | 'pending'
+  | 'deferred'
+  | 'quick_approved'
+  | 'confirmed'
+  | 'auto_merged'
+  | 'dismissed';
+export type CaptureDirection = 'expense' | 'income' | 'transfer' | 'refund';
+export type CaptureConfidence = 'high' | 'medium' | 'low';
+export type CaptureMatchKind = 'card_last4' | 'wallet_hint' | 'institution';
+
+export const captureInbox = sqliteTable(
+  'capture_inbox',
+  {
+    id: text('id').primaryKey(),
+    /** 原生 staging DB 行 ID（全局唯一，防重复 drain） */
+    stagedId: text('staged_id').notNull(),
+    status: text('status').$type<CaptureInboxStatus>().notNull().default('pending'),
+    sourcePackage: text('source_package').notNull(),
+    channelGroup: text('channel_group').notNull(),
+    channelLabel: text('channel_label').notNull(),
+    /** JSON 字符串数组，如 '["wechat","cmb_sms"]' */
+    sourceChannelsJson: text('source_channels_json').notNull().default('[]'),
+    /** 支付发生时间戳（Unix 毫秒） */
+    occurredAt: integer('occurred_at').notNull(),
+    /** 金额（分，恒为正整数） */
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('CNY'),
+    direction: text('direction').$type<CaptureDirection>().notNull().default('expense'),
+    merchant: text('merchant'),
+    institution: text('institution'),
+    cardLast4: text('card_last4'),
+    walletHint: text('wallet_hint'),
+    confidence: text('confidence').$type<CaptureConfidence>().notNull().default('medium'),
+    /** 脱敏摘要；超过 7 天自动置空 */
+    rawPreview: text('raw_preview').notNull().default(''),
+    matchedAccountId: text('matched_account_id'),
+    matchedCategoryId: text('matched_category_id'),
+    linkedTransactionId: text('linked_transaction_id'),
+    aiSuggested: integer('ai_suggested').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_capture_inbox_staged').on(t.stagedId),
+    index('idx_capture_inbox_status').on(t.status, t.occurredAt),
+  ],
+);
+
+/**
+ * 支付捕获账户映射（进入备份 v13）：
+ * 记录 尾号 / 钱包提示 / 机构 → 账户 的显式映射，账户删除时级联清理。
+ */
+export const captureAccountMappings = sqliteTable(
+  'capture_account_mappings',
+  {
+    id: text('id').primaryKey(),
+    matchKind: text('match_kind').$type<CaptureMatchKind>().notNull(),
+    /** card_last4 可选限定机构（无限定存空串 ''，确保唯一索引生效） */
+    institution: text('institution').notNull().default(''),
+    matchKey: text('match_key').notNull(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('uq_capture_account_mapping').on(t.matchKind, t.institution, t.matchKey)],
+);
+
 export type Insight = typeof insights.$inferSelect;
 export type NewInsight = typeof insights.$inferInsert;
 export type CategorizationRule = typeof categorizationRules.$inferSelect;
 export type NewCategorizationRule = typeof categorizationRules.$inferInsert;
+export type CaptureInboxRow = typeof captureInbox.$inferSelect;
+export type NewCaptureInboxRow = typeof captureInbox.$inferInsert;
+export type CaptureAccountMapping = typeof captureAccountMappings.$inferSelect;
+export type NewCaptureAccountMapping = typeof captureAccountMappings.$inferInsert;
 export type ImportBatch = typeof importBatches.$inferSelect;
 export type ImportMapping = typeof importMappings.$inferSelect;
 export type LLMUsage = typeof llmUsage.$inferSelect;

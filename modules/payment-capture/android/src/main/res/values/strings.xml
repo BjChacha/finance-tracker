@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="payment_capture_listener_label">花哪了 · 支付通知捕获</string>
+  <string name="payment_capture_channel_name">支付通知自动捕获</string>
+  <string name="payment_capture_channel_desc">捕获支付与银行动账通知后提醒确认入账</string>
+  <string name="payment_capture_action_confirm">确认入账</string>
+  <string name="payment_capture_action_defer">稍后处理</string>
+  <string name="payment_capture_action_ignore">忽略</string>
+</resources>

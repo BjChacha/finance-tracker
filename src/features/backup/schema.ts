@@ -179,6 +179,17 @@ const personalAssetRowSchema = z.object({
   updatedAt: z.number(),
 });
 
+/** 支付捕获账户映射（v13 起备份；device-local capture_inbox 不进备份） */
+const captureAccountMappingRowSchema = z.object({
+  id: z.string().min(1),
+  matchKind: z.enum(['card_last4', 'wallet_hint', 'institution']),
+  institution: z.string(),
+  matchKey: z.string().min(1),
+  accountId: z.string().min(1),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
 /** 备份文件完整 schema（当前版本 = BACKUP_SCHEMA_VERSION 的数据形状） */
 export const backupFileSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -197,6 +208,7 @@ export const backupFileSchema = z.object({
     settings: z.array(settingRowSchema),
     personalAssets: z.array(personalAssetRowSchema),
     categorizationRules: z.array(categorizationRuleRowSchema),
+    captureAccountMappings: z.array(captureAccountMappingRowSchema),
   }),
 });
 

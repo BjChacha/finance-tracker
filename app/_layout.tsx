@@ -23,6 +23,7 @@ import { invalidateTransactionData, SmartTagMigrationRunner } from "@/features/t
 import { AutomaticBackupRunner } from "@/features/backup/AutomaticBackupRunner";
 import { ReportsRunner } from "@/features/reports";
 import { InsightRunner } from "@/features/insights";
+import { PaymentCaptureRunner } from "@/features/payment-capture";
 import { zh } from "@/i18n/zh";
 import { ThemeProvider, useTheme } from "@/theme";
 
@@ -198,6 +199,7 @@ function AppShell() {
 				<AutomaticBackupRunner />
 				<ReportsRunner />
 				<InsightRunner />
+				<PaymentCaptureRunner />
 				<QuickActionsGate />
 				<UpdateCheckRunner />
 				<StatusBar style={theme.dark ? "light" : "dark"} />
@@ -234,6 +236,11 @@ function AppShell() {
 					<Stack.Screen name="personal-assets/edit" options={sheetOptions} />
 					<Stack.Screen name="personal-assets/[id]" options={sheetOptions} />
 					<Stack.Screen name="personal-assets/candidates" options={sheetOptions} />
+					<Stack.Screen name="auto-capture/index" options={sheetOptions} />
+					<Stack.Screen name="auto-capture/inbox" options={sheetOptions} />
+					<Stack.Screen name="auto-capture/review" options={sheetOptions} />
+					<Stack.Screen name="auto-capture/mappings" options={sheetOptions} />
+					<Stack.Screen name="auto-capture/diagnostics" options={sheetOptions} />
 				</Stack>
 				{/* 主题化弹窗/轻提示：必须排在 Stack 之后才能盖住路由页面与底部页签 */}
 				<DialogHost />

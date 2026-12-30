@@ -35,6 +35,7 @@
       "expo-notifications",
       "./modules/quick-keypad/app.plugin.js",
       "./modules/local-asr/app.plugin.js",
+      "./modules/payment-capture/app.plugin.js",
       [
         "expo-quick-actions",
         {

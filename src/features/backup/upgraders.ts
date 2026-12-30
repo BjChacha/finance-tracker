@@ -39,7 +39,7 @@ export type RawBackupPayload = {
 
 export type BackupUpgrader = (payload: RawBackupPayload) => RawBackupPayload;
 
-/** 目前 schemaVersion=12（升级函数最高到 11 → 12） */
+/** 目前 schemaVersion=13（升级函数最高到 12 → 13） */
 export const backupUpgraders: Record<number, BackupUpgrader> = {
   // v1 → v2：引入多币种。transactions 增加 currency/exchange_rate/amount_base_cents/to_amount，
   // accounts 增加 rate_to_base。v1 备份全部为隐式 CNY（本位币），按此回填。
@@ -273,6 +273,20 @@ export const backupUpgraders: Record<number, BackupUpgrader> = {
           const tags = Array.isArray(row.tags) ? row.tags : [];
           return { ...row, tags };
         }),
+      },
+    };
+  },
+  // v12 → v13：新增支付捕获账户映射表 capture_account_mappings（设备本地 capture_inbox 不进备份）。
+  12: (payload) => {
+    const data = (payload as { data?: Record<string, unknown> }).data ?? {};
+    return {
+      ...payload,
+      schemaVersion: 13,
+      data: {
+        ...data,
+        captureAccountMappings: Array.isArray(data.captureAccountMappings)
+          ? data.captureAccountMappings
+          : [],
       },
     };
   },

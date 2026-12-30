@@ -6,13 +6,22 @@ type MigrationBundle = {
 const migrationBundle = require('../migrations/migrations').default as MigrationBundle;
 
 describe('migrations', () => {
-  it('registers the llm usage source migration as the latest one', () => {
+  it('registers the payment capture migration as the latest one', () => {
     expect(migrationBundle.journal.entries.at(-1)).toMatchObject({
-      idx: 16,
-      tag: '0016_watery_rogue',
+      idx: 17,
+      tag: '0017_payment_capture',
     });
-    expect(migrationBundle.migrations.m0016).toEqual(expect.any(String));
-    expect(migrationBundle.migrations.m0016.length).toBeGreaterThan(0);
+    expect(migrationBundle.migrations.m0017).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0017.length).toBeGreaterThan(0);
+  });
+
+  it('0017 creates capture_inbox and capture_account_mappings with cascade delete', () => {
+    const sql = migrationBundle.migrations.m0017;
+    expect(sql).toContain('CREATE TABLE `capture_inbox`');
+    expect(sql).toContain('CREATE UNIQUE INDEX `uq_capture_inbox_staged`');
+    expect(sql).toContain('CREATE TABLE `capture_account_mappings`');
+    expect(sql).toContain('ON DELETE cascade');
+    expect(sql).toContain('CREATE UNIQUE INDEX `uq_capture_account_mapping`');
   });
 
   it('0016 adds the call source to llm usage, defaulting old rows to recognition', () => {

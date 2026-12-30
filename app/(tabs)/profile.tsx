@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { useFloatingTabBarInset } from "@/components/navigation/floating-tab-bar";
 import { SmartRecognitionCard } from "@/features/llm-usage/smart-recognition-card";
+import { captureLabels } from "@/features/payment-capture/labels";
 import { useTransactionSummary } from "@/features/stats";
 import { useAllTimeSummary } from "@/features/transactions";
 import {
@@ -175,6 +176,7 @@ export default function ProfileScreen() {
 				{ icon: "repeat", label: zh.profile.recurring, href: "/recurring" },
 				{ icon: "sparkles", label: zh.profile.rules, href: "/rules" },
 				{ icon: "headphones", label: "离线语音", href: "/voice-model" },
+				{ icon: "smartphone", label: captureLabels.title, href: "/auto-capture" },
 			],
 		},
 		{

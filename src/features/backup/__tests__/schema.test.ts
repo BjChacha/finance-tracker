@@ -5,7 +5,7 @@ import { backupEnvelopeSchema, backupFileSchema } from '../schema';
 function validBackup() {
   return {
     format: 'finance-tracker-backup',
-    schemaVersion: 12,
+    schemaVersion: 13,
     appVersion: '1.0.0',
     exportedAt: '2026-07-08T10:00:00.000Z',
     data: {
@@ -83,6 +83,17 @@ function validBackup() {
       importMappings: [],
       settings: [{ key: 'backup.lastBackupAt', value: '1751900000000' }],
       categorizationRules: [],
+      captureAccountMappings: [
+        {
+          id: 'cam-1',
+          matchKind: 'card_last4',
+          institution: '招商银行',
+          matchKey: '8848',
+          accountId: 'acc-1',
+          createdAt: 1751900000000,
+          updatedAt: 1751900000000,
+        },
+      ],
       personalAssets: [
         {
           id: 'pa-1',
@@ -241,6 +252,20 @@ describe('backupFileSchema', () => {
       '交易 tags 元素非字符串',
       (b: ReturnType<typeof validBackup>) => {
         b.data.transactions[0]!.tags = [1] as never;
+        return b;
+      },
+    ],
+    [
+      '缺少 captureAccountMappings 表',
+      (b: ReturnType<typeof validBackup>) => {
+        const { captureAccountMappings: _drop, ...rest } = b.data;
+        return { ...b, data: rest };
+      },
+    ],
+    [
+      'captureAccountMappings matchKind 非法',
+      (b: ReturnType<typeof validBackup>) => {
+        b.data.captureAccountMappings[0]!.matchKind = 'phone' as never;
         return b;
       },
     ],

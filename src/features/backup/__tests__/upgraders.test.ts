@@ -579,3 +579,34 @@ describe('backupUpgraders[11]（v11 → v12 交易标签）', () => {
     expect(empty.data.transactions).toEqual([]);
   });
 });
+
+describe('backupUpgraders[12]（v12 → v13 支付捕获账户映射）', () => {
+  const upgrade = (p: RawBackupPayload) => backupUpgraders[12]!(p);
+
+  it('补 captureAccountMappings 空数组；升到 v13', () => {
+    const out = upgrade({
+      ...payloadAt(12),
+      data: { accounts: [{ id: 'a1' }], transactions: [{ id: 'tx-1', tags: [] }] },
+    }) as RawBackupPayload & { data: { captureAccountMappings: unknown[]; accounts: unknown[] } };
+    expect(out.schemaVersion).toBe(13);
+    expect(out.data.captureAccountMappings).toEqual([]);
+    expect(out.data.accounts).toEqual([{ id: 'a1' }]);
+  });
+
+  it('保留已有 captureAccountMappings 且完整链 v1 → v13 生效', () => {
+    const existing = [{ id: 'cam-1', matchKind: 'card_last4', institution: '招商银行', matchKey: '8848', accountId: 'a1', createdAt: 1, updatedAt: 1 }];
+    const out = upgrade({
+      ...payloadAt(12),
+      data: { captureAccountMappings: existing },
+    }) as RawBackupPayload & { data: { captureAccountMappings: unknown[] } };
+    expect(out.data.captureAccountMappings).toEqual(existing);
+
+    const chained = runUpgradeChain(
+      { ...payloadAt(1), data: { accounts: [], categories: [], transactions: [{ id: 't1' }] } },
+      1,
+      13,
+    ) as RawBackupPayload & { data: Record<string, unknown> };
+    expect(chained.schemaVersion).toBe(13);
+    expect(Array.isArray(chained.data.captureAccountMappings)).toBe(true);
+  });
+});

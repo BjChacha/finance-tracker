@@ -9,6 +9,7 @@ import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION } from '@/db/backup-version';
 import {
   accounts,
   budgets,
+  captureAccountMappings,
   categories,
   categorizationRules,
   importBatches,
@@ -53,10 +54,11 @@ export async function buildBackupFile(): Promise<BackupFile> {
     settingRows: tx.select().from(settings).all(),
     personalAssetRows: tx.select().from(personalAssets).all(),
     categorizationRuleRows: tx.select().from(categorizationRules).all(),
+    captureAccountMappingRows: tx.select().from(captureAccountMappings).all(),
   }));
   const { accountRows, categoryRows, projectRows, transactionRows, budgetRows,
     recurringRuleRows, importBatchRows, importMappingRows, settingRows,
-    personalAssetRows, categorizationRuleRows } = snapshot;
+    personalAssetRows, categorizationRuleRows, captureAccountMappingRows } = snapshot;
   return {
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -77,6 +79,7 @@ export async function buildBackupFile(): Promise<BackupFile> {
       settings: settingRows,
       personalAssets: personalAssetRows,
       categorizationRules: categorizationRuleRows,
+      captureAccountMappings: captureAccountMappingRows,
     },
   };
 }
@@ -172,11 +175,13 @@ export async function restoreBackup(fileUri: string): Promise<RestoreResult> {
     db.delete(importBatches).run();
     db.delete(importMappings).run();
     db.delete(settings).run();
+    db.delete(captureAccountMappings).run();
     db.delete(accounts).run();
     db.delete(categories).run();
 
     // 先插被引用方，再插引用方
     insertInBatches(accounts, data.accounts);
+    insertInBatches(captureAccountMappings, data.captureAccountMappings);
     insertInBatches(categories, data.categories);
     insertInBatches(categorizationRules, data.categorizationRules);
     insertInBatches(projects, data.projects);
@@ -212,6 +217,7 @@ export async function restoreBackup(fileUri: string): Promise<RestoreResult> {
       settings: data.settings.length,
       personalAssets: data.personalAssets.length,
       categorizationRules: data.categorizationRules.length,
+      captureAccountMappings: data.captureAccountMappings.length,
     },
   };
 }

@@ -12,6 +12,9 @@ export const MAX_TAG_CHARS = 2;
 /** 一句话智能识别生成的交易携带的标签 */
 export const SMART_TAG = '智能';
 
+/** Android 支付通知自动捕获生成的交易携带的标签 */
+export const AUTO_CAPTURE_TAG = '自动';
+
 /**
  * 旧版实现把智能识别标记写成备注前缀（`【智能识别】午饭`）。
  * 该常量只服务于升级迁移：识别历史数据并把前缀转成 {@link SMART_TAG} 标签。
