@@ -386,6 +386,18 @@ function ReviewScreenComponent(
               )
                 tags.push(copy.ruleTag);
               const uniqueTags = Array.from(new Set(tags));
+              // 头部作为单一无障碍按钮，需把金额/次行/标签/阻塞提示一起读出
+              const headerLabel = [
+                title,
+                amountText(item),
+                where,
+                when,
+                ...uniqueTags,
+                ...(flags.directionNeedsConfirmation
+                  ? [copy.directionCheck]
+                  : []),
+                ...issues.map(issueCopy),
+              ].join("，");
 
               const borderColor: ColorValue =
                 issues.length > 0
@@ -406,14 +418,15 @@ function ReviewScreenComponent(
                     },
                   ]}
                 >
-                  <Pressable
-                    testID={`review-item-header-${item.key}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={title}
-                    accessibilityState={{ expanded: isExpanded }}
-                    onPress={() => toggle(item.key)}
-                    style={styles.headerPressable}
-                  >
+                  <View style={styles.headerRow}>
+                    <Pressable
+                      testID={`review-item-header-${item.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={headerLabel}
+                      accessibilityState={{ expanded: isExpanded }}
+                      onPress={() => toggle(item.key)}
+                      style={styles.headerPressable}
+                    >
                     <View testID={`review-item-icon-${item.key}`}>
                       <IconBubble
                         name={typeIcon(draft.type)}
@@ -485,6 +498,7 @@ function ReviewScreenComponent(
                         </View>
                       ) : null}
                     </View>
+                    </Pressable>
                     <View style={styles.headerRight}>
                       <Icon
                         name={isExpanded ? "chevron-down" : "chevron-up"}
@@ -509,7 +523,7 @@ function ReviewScreenComponent(
                         />
                       </Pressable>
                     </View>
-                  </Pressable>
+                  </View>
                   {isExpanded ? (
                     <View
                       testID={`review-item-editor-${item.key}`}
@@ -620,11 +634,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: "hidden",
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 4,
+    padding: 14,
+  },
   headerPressable: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    padding: 14,
   },
   headerBody: { flex: 1, gap: 3 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },

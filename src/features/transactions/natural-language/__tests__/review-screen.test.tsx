@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { showDialog } from "@/components/dialog";
@@ -19,13 +20,19 @@ import type { TransactionFormDraft } from "../../transaction-draft";
 
 const mockFormProps = jest.fn();
 let mockOverlaysOpen = false;
+let mockIconNames: string[] = [];
 
 jest.mock("@/components/dialog", () => ({
   showDialog: jest.fn(),
   showToast: jest.fn(),
 }));
 
-jest.mock("@/components/Icon", () => ({ Icon: () => null }));
+jest.mock("@/components/Icon", () => ({
+  Icon: ({ name }: { name: string }) => {
+    mockIconNames.push(name);
+    return null;
+  },
+}));
 
 jest.mock("@/theme", () => ({
   motion: { fast: 120, base: 180 },
@@ -223,6 +230,7 @@ function renderScreen(overrides: Partial<ReviewScreenProps> = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockOverlaysOpen = false;
+  mockIconNames = [];
   jest.mocked(showDialog).mockReset();
 });
 
@@ -239,6 +247,18 @@ describe("ReviewScreen", () => {
 
     expect(screen.getByTestId("review-item-icon-p1:1")).toBeTruthy();
     expect(screen.getByText(copy.missingCategory)).toBeTruthy();
+    const header = screen.getByTestId("review-item-header-p1:0");
+    const remove = screen.getByTestId("review-item-remove-p1:0");
+    expect(header.props.accessibilityRole).toBe("button");
+    expect(remove.props.accessibilityRole).toBe("button");
+    expect(header.props.accessibilityLabel).toContain("午饭");
+    expect(header.props.accessibilityLabel).toContain("-¥28.00");
+    expect(header.props.accessibilityLabel).toContain("餐饮 · 现金");
+    expect(header.props.accessibilityLabel).toContain("2026-12-30 12:00");
+    expect(within(header).queryByTestId("review-item-remove-p1:0")).toBeNull();
+    expect(
+      screen.getByTestId("review-item-header-p1:1").props.accessibilityLabel,
+    ).toContain(copy.missingCategory);
     expect(
       screen.getByTestId("review-item-header-p1:1").props.accessibilityState,
     ).toEqual({ expanded: false });
@@ -249,8 +269,13 @@ describe("ReviewScreen", () => {
   it("expands one card at a time and passes the draft props to TransactionForm", () => {
     const items = defaultItems();
     renderScreen({ initialItems: items });
+    expect(mockIconNames.filter((name) => name === "chevron-up")).toHaveLength(3);
+    expect(mockIconNames).not.toContain("chevron-down");
 
+    mockIconNames = [];
     fireEvent.press(screen.getByTestId("review-item-header-p1:1"));
+    expect(mockIconNames).toContain("chevron-down");
+    expect(mockIconNames.filter((name) => name === "chevron-up")).toHaveLength(2);
     expect(screen.getByTestId("review-item-editor-p1:1")).toBeTruthy();
     expect(screen.queryByTestId("review-item-editor-p1:0")).toBeNull();
     expect(screen.queryByTestId("review-item-editor-p1:2")).toBeNull();
@@ -326,6 +351,10 @@ describe("ReviewScreen", () => {
     });
 
     fireEvent.press(screen.getByTestId("review-item-remove-p1:0"));
+    expect(screen.queryByTestId("review-item-editor-p1:0")).toBeNull();
+    expect(
+      screen.getByTestId("review-item-header-p1:0").props.accessibilityState,
+    ).toEqual({ expanded: false });
     expect(showDialog).toHaveBeenCalledTimes(1);
     expect(showDialog).toHaveBeenCalledWith(
       copy.removeTitle,
