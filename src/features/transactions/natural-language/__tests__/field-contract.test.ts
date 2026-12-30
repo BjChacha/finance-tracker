@@ -163,11 +163,13 @@ describe("Field contract batch decoder", () => {
   });
 
   it("accepts only whole cent strings or bare numbers for amountCents", () => {
-    const contract = createFieldContract("午饭", context);
+    const contract = createFieldContract("30", context);
     const cases: [string, number | null][] = [
-      ["null", null],
+      // 未给出或显式 null 时按条目证据的唯一金额推导
+      ["null", 3000],
       ['"0"', null],
       ['"14.37"', null],
+      ['""', null],
       ['"-1437"', null],
       ['"abc"', null],
       ['"1234567890"', null],
@@ -180,6 +182,32 @@ describe("Field contract batch decoder", () => {
       );
       expect(decoded[0].amountCents).toBe(expected);
     }
+  });
+
+  it("derives 3000 for absent or null amountCents and keeps explicit invalid values null", () => {
+    const contract = createFieldContract("30", context);
+    const absent = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense"}]}',
+    );
+    expect(absent[0].amountCents).toBe(3000);
+    const explicitNull = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense","amountCents":null}]}',
+    );
+    expect(explicitNull[0].amountCents).toBe(3000);
+    for (const invalid of ['"0"', '"-1437"', '"14.37"', '"abc"', '""']) {
+      const decoded = contract.decodeTransactions(
+        `{"transactions":[{"type":"expense","amountCents":${invalid}}]}`,
+      );
+      expect(decoded[0].amountCents).toBeNull();
+    }
+  });
+
+  it("still accepts valid explicit amountCents without falling back to evidence", () => {
+    const contract = createFieldContract("30", context);
+    const decoded = contract.decodeTransactions(
+      '{"transactions":[{"type":"expense","amountCents":"1437"}]}',
+    );
+    expect(decoded[0].amountCents).toBe(1437);
   });
 
   it("accepts only whitelisted currency codes", () => {

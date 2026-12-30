@@ -119,8 +119,12 @@ export function createFieldContract(
     const quote = refineQuote(raw.quote ?? null, text);
     const evidence = quote ?? text;
     const amount = oneOf(raw.amount ?? null, amountIds);
+    // 只有未给出 amountCents（缺省或 null）时才按条目证据推导；模型显式给出非法值
+    // （"0"、"-1437"、"14.37" 等）视为没给可用金额，保持 null，不偷偷用候选替代。
     const amountCents =
-      modelCents(raw.amountCents) ?? uniqueEvidenceCents(evidence);
+      raw.amountCents == null
+        ? uniqueEvidenceCents(evidence)
+        : modelCents(raw.amountCents);
     // 币种白名单：模型只能从支持币种里选；乱填/小写形态先归一化再校验
     const modelCurrency =
       raw.currency == null ? null : raw.currency.trim().toUpperCase();
