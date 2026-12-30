@@ -228,7 +228,8 @@ describe("TransactionForm type/category/account prediction", () => {
     ).toEqual({ checked: true });
 
     // 未手选时 fixed 字段应保持 undefined（可预测），而不是 null（显式固定为空）
-    const lastCall = mockSuggestion.mock.calls[mockSuggestion.mock.calls.length - 1][0];
+    const calls = mockSuggestion.mock.calls.map(([options]) => options);
+    const lastCall = calls[calls.length - 1];
     expect(lastCall.type).toBeNull();
     expect(lastCall.amountBaseCents).toBe(5000);
     expect(lastCall.currency).toBe("CNY");
@@ -238,6 +239,17 @@ describe("TransactionForm type/category/account prediction", () => {
       accountId: undefined,
       toAccountId: undefined,
     });
+
+    // 类型未定时不能用默认支出的分类树过滤（否则收入身份组被过滤掉）
+    expect(calls[0].allowedCategoryIds).toBeUndefined();
+    expect(calls[0].allowedAccountIds).toEqual(new Set(["bank", "cash", "card"]));
+    // 类型稳定后才把当前（收入）分类树作为 allowed 传入
+    expect(calls[calls.length - 1].allowedCategoryIds).toEqual(
+      new Set(["salary", "other-income", "rule-income"]),
+    );
+    expect(calls[calls.length - 1].allowedAccountIds).toEqual(
+      new Set(["bank", "cash", "card"]),
+    );
 
     await act(async () => {
       expect(await ref.current!.save()).toBe(true);
@@ -362,6 +374,74 @@ describe("TransactionForm type/category/account prediction", () => {
     );
   });
 
+  it("keeps manual category/account picks when a different type prediction arrives later", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    const ref = createRef<TransactionFormHandle>();
+    const initialValues = { amount: 5000 };
+
+    const { rerender } = render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    // 预测尚未到达时只手动选分类/账户（不选类型）
+    fireEvent.press(screen.getByRole("radio", { name: "餐饮" }));
+    fireEvent.press(screen.getByTestId("source-account-chip-cash"));
+    await flush();
+
+    // 随后到达一个不同类型的预测（收入）
+    mockSuggestion.mockReturnValue(
+      makeSuggestion({
+        type: "income",
+        categoryId: "salary",
+        accountId: "bank",
+        categoryScores: new Map([["salary", 1]]),
+        accountScores: new Map([["bank", 1]]),
+      }),
+    );
+    rerender(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    // 类型与手选分类/账户均保持，不被自动类型预测清空或覆盖
+    expect(screen.getByRole("tab", { name: "支出" }).props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getByRole("tab", { name: "收入" }).props.accessibilityState).toEqual({
+      selected: false,
+    });
+    expect(screen.getByRole("radio", { name: "餐饮" }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+    expect(
+      screen.getByTestId("source-account-chip-cash").props.accessibilityState,
+    ).toEqual({ checked: true });
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true);
+    });
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "expense",
+        categoryId: "food",
+        accountId: "cash",
+      }),
+    );
+  });
+
   it("applies a predicted transfer with source, destination and category", async () => {
     const submit = jest.fn().mockResolvedValue(undefined);
     const ref = createRef<TransactionFormHandle>();
@@ -411,6 +491,79 @@ describe("TransactionForm type/category/account prediction", () => {
         categoryId: "transfer-fee",
         accountId: "bank",
         toAccountId: "cash",
+      }),
+    );
+  });
+
+  it("still predicts the destination account after a manual source account pick", async () => {
+    const submit = jest.fn().mockResolvedValue(undefined);
+    const ref = createRef<TransactionFormHandle>();
+    const initialValues = { type: "transfer" as const, amount: 5000, typeLocked: true };
+
+    const { rerender } = render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    // 用户手选转出账户
+    fireEvent.press(screen.getByTestId("source-account-chip-cash"));
+    await flush();
+
+    // 转入账户未手选（toAccountId 为 null）时不得固定为 null，保持可预测
+    const before = mockSuggestion.mock.calls[mockSuggestion.mock.calls.length - 1][0];
+    expect(before.fixed).toEqual({
+      categoryId: undefined,
+      accountId: "cash",
+      toAccountId: undefined,
+    });
+
+    mockSuggestion.mockReturnValue(
+      makeSuggestion({
+        type: "transfer",
+        categoryId: "transfer-fee",
+        accountId: "cash",
+        toAccountId: "bank",
+        categoryScores: new Map([["transfer-fee", 1]]),
+        accountScores: new Map([["cash", 1]]),
+        transferPairs: [{ accountId: "cash", toAccountId: "bank", score: 1 }],
+      }),
+    );
+    rerender(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        prefillPolicy="suggest"
+        initialValues={initialValues}
+        onSubmit={submit}
+      />,
+    );
+    await flush();
+
+    expect(
+      screen.getByTestId("source-account-chip-cash").props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(
+      screen.getByTestId("destination-account-chip-bank").props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(screen.getByRole("radio", { name: "还款" }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true);
+    });
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "transfer",
+        categoryId: "transfer-fee",
+        accountId: "cash",
+        toAccountId: "bank",
       }),
     );
   });
@@ -573,5 +726,58 @@ describe("TransactionForm type/category/account prediction", () => {
     expect(screen.getByRole("radio", { name: "规则分类" }).props.accessibilityState).toEqual({
       checked: true,
     });
+  });
+
+  it("still recommends a category after switching type in edit mode without touching accounts", async () => {
+    mockSuggestion.mockImplementation((options: { type?: string | null }) =>
+      options.type === "income"
+        ? makeSuggestion({
+            type: "income",
+            categoryId: "salary",
+            accountId: "cash",
+            categoryScores: new Map([["salary", 1]]),
+            accountScores: new Map([["cash", 1]]),
+          })
+        : null,
+    );
+
+    render(
+      <TransactionForm
+        mode="edit"
+        prefillPolicy="suggest"
+        initialValues={{
+          type: "expense",
+          amount: 5000,
+          fee: 0,
+          accountId: "bank",
+          toAccountId: null,
+          categoryId: "food",
+          projectId: null,
+          note: "",
+        }}
+        onSubmit={jest.fn()}
+      />,
+    );
+    await flush();
+
+    fireEvent.press(screen.getByRole("tab", { name: "收入" }));
+    await flush();
+
+    expect(screen.getByRole("tab", { name: "收入" }).props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getByRole("radio", { name: "工资" }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+    // 编辑态分类推荐仍启用，但账户保留原值、不被推荐覆盖
+    expect(
+      screen.getByTestId("source-account-chip-bank").props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(
+      screen.getByTestId("source-account-chip-cash").props.accessibilityState,
+    ).toEqual({ checked: false });
+    expect(mockSuggestion).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "income", enabled: true }),
+    );
   });
 });

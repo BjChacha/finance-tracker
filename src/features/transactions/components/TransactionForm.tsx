@@ -238,9 +238,9 @@ function TransactionFormComponent(
 	const [type, setType] = useState<TransactionType>(
 		initialValues?.type ?? "expense",
 	);
-	// 用户是否已显式指定类型（初始来自 typeLocked；手动切换类型后置 true）
+	// 用户是否已显式指定类型（初始来自 typeLocked 或编辑态；手动切换类型后置 true）
 	const [typeTouched, setTypeTouched] = useState(
-		initialValues?.typeLocked === true,
+		initialValues?.typeLocked === true || mode === "edit",
 	);
 	const [typeTransition, setTypeTransition] =
 		useState<TypeTransitionState | null>(null);
@@ -355,6 +355,10 @@ function TransactionFormComponent(
 	const [accountTouched, setAccountTouched] = useState(
 		initialValues?.accountId != null || initialValues?.toAccountId != null,
 	);
+	// 转入账户是否手选（转账时转出手选后仍可自动预测转入，反之亦然）
+	const [toAccountTouched, setToAccountTouched] = useState(
+		initialValues?.toAccountId != null,
+	);
 	const scrollRef = useRef<ScrollView>(null);
 	const hydratedSessionKeyRef = useRef<string | number | null>(null);
 	const reportedSessionKeyRef = useRef<string | number | null>(null);
@@ -399,7 +403,7 @@ function TransactionFormComponent(
 		setTypeTransition(null);
 		typeVisualPosition.set(TRANSACTION_TYPE_INDEX[nextType]);
 		setType(nextType);
-		setTypeTouched(initialValues?.typeLocked === true);
+		setTypeTouched(initialValues?.typeLocked === true || mode === "edit");
 		setAmountText(
 			initialValues?.amount != null
 				? formatCents(initialValues.amount, { grouping: false })
@@ -448,6 +452,7 @@ function TransactionFormComponent(
 		setAccountTouched(
 			initialValues?.accountId != null || initialValues?.toAccountId != null,
 		);
+		setToAccountTouched(initialValues?.toAccountId != null);
 		resetAccountPickers();
 		replaceAmountOnNextNumericRef.current = false;
 		Keyboard.dismiss();
@@ -555,8 +560,8 @@ function TransactionFormComponent(
 		return () => cancelAnimationFrame(frame);
 	}, [formInteractive, onInteractive]);
 
-	// 类型/分类/账户的联合预测仅新建启用（编辑保留原始类型与账户）；
-	// 自动规则与「其他」兜底仍按 prefillPolicy（编辑切换类型后仍能套用规则/兜底）。
+	// 类型/账户的自动应用仅新建启用（编辑保留原始类型与账户）；
+	// 分类推荐/自动规则/「其他」兜底按 prefillPolicy 启用（编辑切换类型后仍可预测分类）。
 	const suggestEnabled = prefillPolicy === "suggest" && mode === "create";
 	const categorySuggestEnabled = prefillPolicy === "suggest";
 	const validAccountIds = useMemo(
@@ -581,22 +586,30 @@ function TransactionFormComponent(
 			: null;
 	// fixed 字段语义：undefined = 未固定（可预测）；null = 显式固定为空。
 	// 仅在用户真正手选过对应字段时才传入，避免把「未手选」误传为固定空值。
+	// 转账转入只有在用户确实手选了转入账户时才固定，否则保持可预测。
+	const fixedToAccountId =
+		type === "transfer" && accountTouched && toAccountId != null
+			? toAccountId
+			: undefined;
+	// 类型未定（新建且用户未手选类型）时不要用当前默认类型的分类树过滤，
+	// 否则收入/转账身份组会被过滤掉，类型永远无法被预测。
+	const baseAllowedCategoryIds = typeTouched ? allowedCategoryIds : undefined;
 	const baseSuggestion = useTransactionSuggestion({
 		type: suggestEnabled && !typeTouched ? null : type,
 		fixed: {
 			categoryId: categoryTouched ? categoryId : undefined,
 			accountId: accountTouched ? accountId : undefined,
-			toAccountId: accountTouched ? toAccountId : undefined,
+			toAccountId: fixedToAccountId,
 		},
 		amountBaseCents,
 		currency,
-		allowedCategoryIds,
+		allowedCategoryIds: baseAllowedCategoryIds,
 		allowedAccountIds: validAccountIds,
-		enabled: suggestEnabled,
+		enabled: categorySuggestEnabled,
 	});
-	// 类型已稳定：未启用建议、用户已手选/锁定类型、尚无建议，或基础建议类型与当前类型一致
+	// 类型已稳定：未启用分类建议、用户已手选/锁定类型、尚无建议，或基础建议类型与当前类型一致
 	const typeSettled =
-		!suggestEnabled ||
+		!categorySuggestEnabled ||
 		typeTouched ||
 		baseSuggestion === null ||
 		baseSuggestion.type === type;
@@ -609,19 +622,20 @@ function TransactionFormComponent(
 		note,
 		enabled: categorySuggestEnabled && typeSettled,
 	});
-	// 第二次调用让账户/分类推荐条件化于规则分类（共享 react-query 缓存）
+	// 第二次调用让账户/分类推荐条件化于规则分类（共享 react-query 缓存）；
+	// 类型稳定后才用当前分类树过滤（此前同 baseSuggestion，保持跨类型预测能力）。
 	const suggestion = useTransactionSuggestion({
 		type: suggestEnabled && !typeTouched ? null : type,
 		fixed: {
 			categoryId: categoryTouched ? categoryId : rulePick?.categoryId ?? undefined,
 			accountId: accountTouched ? accountId : undefined,
-			toAccountId: accountTouched ? toAccountId : undefined,
+			toAccountId: fixedToAccountId,
 		},
 		amountBaseCents,
 		currency,
-		allowedCategoryIds,
+		allowedCategoryIds: typeSettled ? allowedCategoryIds : undefined,
 		allowedAccountIds: validAccountIds,
-		enabled: suggestEnabled,
+		enabled: categorySuggestEnabled,
 	});
 	const createRule = useUpsertRule();
 	// 分类栏固定顺序（不随智能推荐/编辑态重排）；智能预选仅高亮，选中分类
@@ -636,8 +650,10 @@ function TransactionFormComponent(
 		}
 		return null;
 	}, [categoryId, categoryTree]);
-	// 建议结果只在类型一致时参与排序；类型过渡帧用空分数，避免旧类型分数驱动新页面
-	const scoreSuggestion = suggestion?.type === type ? suggestion : null;
+	// 建议结果只在类型一致且自动应用启用（新建）时参与排序；
+	// 类型过渡帧/编辑态用空分数，避免旧类型或编辑态分数驱动页面
+	const scoreSuggestion =
+		suggestEnabled && suggestion?.type === type ? suggestion : null;
 	const accountScores = scoreSuggestion ? scoreSuggestion.accountScores : EMPTY_SCORES;
 	const transferPairs = scoreSuggestion
 		? scoreSuggestion.transferPairs
@@ -677,14 +693,23 @@ function TransactionFormComponent(
 		setConfirmedAmountCents(cents !== null && cents > 0 ? cents : null);
 	}, [keypadVisible, amountText]);
 
-	// 类型预测：用户尚未显式指定类型时按统计建议自动切换（走与手动切换相同的重置逻辑，
-	// 但不标记 typeTouched）；typeSource==='none' 表示无历史，保留默认 expense 不切换。
+	// 类型预测：用户尚未显式指定类型、且未手选过分类/账户时按统计建议自动切换
+	// （走与手动切换相同的重置逻辑，但不标记 typeTouched）；
+	// typeSource==='none' 表示无历史，保留默认 expense 不切换。
 	useEffect(() => {
-		if (!suggestEnabled || typeTouched || !suggestion) return;
+		if (!suggestEnabled || typeTouched || categoryTouched || accountTouched) return;
+		if (!suggestion) return;
 		if (suggestion.type === type) return;
 		if (suggestion.typeSource === "none") return;
 		applyTypeSwitch(suggestion.type, { touched: false });
-	}, [suggestEnabled, typeTouched, suggestion, type]);
+	}, [
+		suggestEnabled,
+		typeTouched,
+		categoryTouched,
+		accountTouched,
+		suggestion,
+		type,
+	]);
 
 	// 记一笔默认选一个分类：优先「其他支出/收入」兜底，否则首个。新建与编辑均生效
 	// （编辑切换类型后 categoryId 清空时，由此兜底再叠加智能推荐预测）。
@@ -740,18 +765,32 @@ function TransactionFormComponent(
 	]);
 
 	useEffect(() => {
-		if (!suggestEnabled || accountTouched || !suggestion || !typeSettled) return;
+		if (!suggestEnabled || !suggestion || !typeSettled) return;
 		if (type === "transfer") {
 			const source = suggestion.accountId;
 			const destination = suggestion.toAccountId;
-			if (!source || !destination || source === destination) return;
-			if (!validAccountIds.has(source) || !validAccountIds.has(destination)) {
+			if (!accountTouched) {
+				// 两端都未手选：成对应用（任一非法或相同则跳过）
+				if (!source || !destination || source === destination) return;
+				if (!validAccountIds.has(source) || !validAccountIds.has(destination)) {
+					return;
+				}
+				setAccountId(source);
+				if (!toAccountTouched) setToAccountId(destination);
 				return;
 			}
-			setAccountId(source);
-			setToAccountId(destination);
+			// 转出账户已手选时仍可预测转入账户（手选过转入则不再覆盖）
+			if (
+				!toAccountTouched &&
+				destination &&
+				destination !== accountId &&
+				validAccountIds.has(destination)
+			) {
+				setToAccountId(destination);
+			}
 			return;
 		}
+		if (accountTouched) return;
 
 		if (
 			suggestion.accountId &&
@@ -762,6 +801,8 @@ function TransactionFormComponent(
 	}, [
 		suggestEnabled,
 		accountTouched,
+		toAccountTouched,
+		accountId,
 		type,
 		suggestion,
 		typeSettled,
@@ -938,6 +979,7 @@ function TransactionFormComponent(
 		if (touched) setTypeTouched(true);
 		setType(next);
 		setAccountTouched(false);
+		setToAccountTouched(false);
 		resetAccountPickers();
 		if (next !== "transfer") setToAccountId(null);
 
@@ -1622,7 +1664,10 @@ function TransactionFormComponent(
 									onSelect={(id) => {
 										setAccountTouched(true);
 										setAccountId(id);
-										if (toAccountId === id) setToAccountId(null);
+										if (toAccountId === id) {
+											setToAccountId(null);
+											setToAccountTouched(false);
+										}
 									}}
 									onSearchFocus={handleInlineInputFocus}
 									testIDPrefix="source-account"
@@ -1646,6 +1691,7 @@ function TransactionFormComponent(
 									onQueryChange={setDestAccountQuery}
 									onSelect={(id) => {
 										setAccountTouched(true);
+										setToAccountTouched(true);
 										setToAccountId(id);
 									}}
 									onSearchFocus={handleInlineInputFocus}
