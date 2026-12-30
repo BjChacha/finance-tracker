@@ -8,6 +8,7 @@ export {
   useRecentTransactions,
   useTransactionSearch,
   useCreateTransaction,
+  useCreateTransactions,
   useUpdateTransaction,
   useRemoveTransaction,
 } from './hooks';
@@ -24,7 +25,13 @@ export type {
   TransactionSearchInput,
   TransactionSearchPage,
 } from './repository';
-export { allTimeSummary, daySummary, listRecentTransactions, searchTransactions } from './repository';
+export {
+  allTimeSummary,
+  createTransactions,
+  daySummary,
+  listRecentTransactions,
+  searchTransactions,
+} from './repository';
 export {
   escapeTransactionSearchLike,
   normalizeTransactionSearchQuery,

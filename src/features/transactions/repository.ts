@@ -1,7 +1,7 @@
 import { and, desc, eq, lt, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { asyncDb } from '@/db/async-query';
-import { db } from '@/db/client';
+import { db, withTransaction } from '@/db/client';
 import { accounts, categories, projects, transactions, type CategorySource, type TransactionType } from '@/db/schema';
 import { zh } from '@/i18n/zh';
 import { monthRange } from '@/lib/date';
@@ -385,34 +385,39 @@ function normalize(input: TxInput): NormalizedTx {
   return { ...input, toAccountId: null, toAmount: undefined, projectId: input.projectId ?? null, fee: 0, currency, exchangeRate, amountBaseCents, tags, dateKey: toDateKey(input.date) };
 }
 
-export async function createTransaction(input: TxInput): Promise<string> {
-  const n = normalize(input);
+/** 构造单条交易插入值（createTransaction 与 createTransactions 共用） */
+function transactionInsertValues(n: NormalizedTx, id: string, now: number) {
+  return {
+    id,
+    type: n.type,
+    amount: n.amount,
+    fee: n.fee,
+    currency: n.currency,
+    exchangeRate: n.exchangeRate,
+    amountBaseCents: n.amountBaseCents,
+    accountId: n.accountId,
+    toAccountId: n.toAccountId ?? null,
+    toAmount: n.type === 'transfer' ? (n.toAmount ?? n.amount) : null,
+    categoryId: n.categoryId ?? null,
+    projectId: n.projectId ?? null,
+    date: n.date,
+    dateKey: n.dateKey,
+    note: n.note ?? '',
+    tags: n.tags,
+    clientTag: n.clientTag ?? null,
+    categorySource: n.categorySource ?? 'manual',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** 插入一条已归一化交易；clientTag 冲突时返回既有记录 id */
+async function insertNormalizedTransaction(n: NormalizedTx): Promise<string> {
   const now = Date.now();
   const id = newId();
   const inserted = await db
     .insert(transactions)
-    .values({
-      id,
-      type: n.type,
-      amount: n.amount,
-      fee: n.fee,
-      currency: n.currency,
-      exchangeRate: n.exchangeRate,
-      amountBaseCents: n.amountBaseCents,
-      accountId: n.accountId,
-      toAccountId: n.toAccountId ?? null,
-      toAmount: n.type === 'transfer' ? (n.toAmount ?? n.amount) : null,
-      categoryId: n.categoryId ?? null,
-      projectId: n.projectId ?? null,
-      date: n.date,
-      dateKey: n.dateKey,
-      note: n.note ?? '',
-      tags: n.tags,
-      clientTag: n.clientTag ?? null,
-      categorySource: n.categorySource ?? 'manual',
-      createdAt: now,
-      updatedAt: now,
-    })
+    .values(transactionInsertValues(n, id, now))
     // Idempotency: a quick-add handoff can be double-submitted (revived form, retried
     // mutation). The unique client_tag collapses the second write into a no-op.
     .onConflictDoNothing({ target: transactions.clientTag })
@@ -431,6 +436,26 @@ export async function createTransaction(input: TxInput): Promise<string> {
   // Defensive: conflict without a client tag (or a missing row right after insert)
   // should be impossible; surface it instead of silently returning a wrong id.
   throw new Error(zh.tx.createConflict);
+}
+
+export async function createTransaction(input: TxInput): Promise<string> {
+  return insertNormalizedTransaction(normalize(input));
+}
+
+/**
+ * 原子批量创建交易：先校验全部输入，再在单个事务里逐条插入。
+ * 任一输入非法在开启事务前抛错；任一插入失败整批回滚；返回与 inputs 对齐的 id。
+ */
+export async function createTransactions(inputs: TxInput[]): Promise<string[]> {
+  if (inputs.length === 0) return [];
+  const normalized = inputs.map((input) => normalize(input));
+  return withTransaction(async () => {
+    const ids: string[] = [];
+    for (const n of normalized) {
+      ids.push(await insertNormalizedTransaction(n));
+    }
+    return ids;
+  });
 }
 
 export async function updateTransaction(id: string, input: TxInput): Promise<void> {

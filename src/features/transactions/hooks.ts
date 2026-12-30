@@ -12,6 +12,7 @@ import { invalidateTransactionData } from './invalidate';
 import {
   allTimeSummary,
   createTransaction,
+  createTransactions,
   daySummary,
   getTransactionById,
   listRecentTransactions,
@@ -178,6 +179,17 @@ export function useCreateTransaction() {
     mutationFn: (input: TxInput) => createTransaction(input),
     onSuccess: (_id, input) => {
       runBudgetCheck(input);
+      return invalidateTransactionData(qc);
+    },
+  });
+}
+
+export function useCreateTransactions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (inputs: TxInput[]) => createTransactions(inputs),
+    onSuccess: (_ids, inputs) => {
+      for (const input of inputs) runBudgetCheck(input);
       return invalidateTransactionData(qc);
     },
   });
