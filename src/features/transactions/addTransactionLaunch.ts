@@ -11,7 +11,7 @@ export type AddTransactionLaunch = {
   initialAmountCents: number | null;
   initialCurrency: string;
   initialType: Extract<TransactionType, 'expense' | 'income'>;
-  /** 路由显式指定了 type（explicit/income）：该类型视为用户已选，不再自动预测 */
+  /** 路由显式指定了 type（expense/income）：该类型视为用户已选，不再自动预测 */
   initialTypeExplicit: boolean;
 };
 

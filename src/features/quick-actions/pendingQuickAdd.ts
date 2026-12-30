@@ -18,7 +18,8 @@ export type QuickAddTransactionHref = {
   params: {
     amount: string;
     currency: string;
-    type: PendingQuickAddLaunch['type'];
+    /** 仅负数（收入）显式传入；正数默认支出不锁定类型，保留预测能力 */
+    type?: "income";
     handoffId: string;
   };
 };
@@ -31,7 +32,7 @@ export function toQuickAddTransactionHref(
     params: {
       amount: String(launch.amountCents),
       currency: launch.currency,
-      type: launch.type,
+      ...(launch.type === "income" ? { type: "income" as const } : {}),
       handoffId: launch.handoffId,
     },
   };

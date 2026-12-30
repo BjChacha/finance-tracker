@@ -8,15 +8,15 @@ const migrationBundle = require('../migrations/migrations').default as Migration
 describe('migrations', () => {
   it('registers the projects upgrade migration as the latest one', () => {
     expect(migrationBundle.journal.entries.at(-1)).toMatchObject({
-      idx: 18,
-      tag: '0018_projects_upgrade',
+      idx: 19,
+      tag: '0019_projects_upgrade',
     });
-    expect(migrationBundle.migrations.m0018).toEqual(expect.any(String));
-    expect(migrationBundle.migrations.m0018.length).toBeGreaterThan(0);
+    expect(migrationBundle.migrations.m0019).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0019.length).toBeGreaterThan(0);
   });
 
-  it('0018 adds project lifecycle fields and the derived project reports table', () => {
-    const sql = migrationBundle.migrations.m0018;
+  it('0019 adds project lifecycle fields and the derived project reports table', () => {
+    const sql = migrationBundle.migrations.m0019;
     expect(sql).toContain("ALTER TABLE `projects` ADD `status` text DEFAULT 'active' NOT NULL");
     expect(sql).toContain('ALTER TABLE `projects` ADD `start_date_key` text');
     expect(sql).toContain('ALTER TABLE `projects` ADD `end_date_key` text');
@@ -27,13 +27,31 @@ describe('migrations', () => {
     expect(sql).toContain('CREATE UNIQUE INDEX `uq_project_reports_project_id` ON `project_reports` (`project_id`)');
   });
 
-  it('0017 creates capture_inbox and capture_account_mappings with cascade delete', () => {
-    const sql = migrationBundle.migrations.m0017;
+  it('0018 creates capture_inbox and capture_account_mappings with cascade delete', () => {
+    const sql = migrationBundle.migrations.m0018;
     expect(sql).toContain('CREATE TABLE `capture_inbox`');
     expect(sql).toContain('CREATE UNIQUE INDEX `uq_capture_inbox_staged`');
     expect(sql).toContain('CREATE TABLE `capture_account_mappings`');
     expect(sql).toContain('ON DELETE cascade');
     expect(sql).toContain('CREATE UNIQUE INDEX `uq_capture_account_mapping`');
+  });
+
+  it('0017 creates the nl recognition samples table with its time index', () => {
+    expect(migrationBundle.journal.entries[17]).toMatchObject({
+      idx: 17,
+      tag: '0017_nl_recognition_samples',
+    });
+    const sql = migrationBundle.migrations.m0017;
+    expect(sql).toContain('CREATE TABLE `nl_recognition_samples`');
+    expect(sql).toContain('`initial_json` text NOT NULL');
+    expect(sql).toContain('`result_json` text NOT NULL');
+    expect(sql).toContain('`accepted_directly` integer DEFAULT 0 NOT NULL');
+    expect(sql).toContain('CREATE INDEX `idx_nl_samples_created`');
+  });
+
+  it('keeps the llm usage source migration registered', () => {
+    expect(migrationBundle.migrations.m0016).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0016.length).toBeGreaterThan(0);
   });
 
   it('0016 adds the call source to llm usage, defaulting old rows to recognition', () => {

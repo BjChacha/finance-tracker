@@ -371,6 +371,23 @@ export const personalAssets = sqliteTable(
   ],
 );
 
+/**
+ * One natural-language recognition sample: the original sentence, the initial
+ * recognized review items, and what the user finally saved. Local-only telemetry
+ * for accumulating real samples; intentionally excluded from backups.
+ */
+export const nlRecognitionSamples = sqliteTable('nl_recognition_samples', {
+  id: text('id').primaryKey(),
+  createdAt: integer('created_at').notNull(),
+  text: text('text').notNull(),
+  parseId: text('parse_id').notNull().default(''),
+  initialJson: text('initial_json').notNull(),
+  resultJson: text('result_json').notNull(),
+  initialCount: integer('initial_count').notNull().default(0),
+  savedCount: integer('saved_count').notNull().default(0),
+  acceptedDirectly: integer('accepted_directly').notNull().default(0),
+}, (t) => [index('idx_nl_samples_created').on(t.createdAt)]);
+
 export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;
 export type PersonalAsset = typeof personalAssets.$inferSelect;
@@ -543,3 +560,5 @@ export type LLMUsage = typeof llmUsage.$inferSelect;
 export type NewLLMUsage = typeof llmUsage.$inferInsert;
 export type ReportRow = typeof reports.$inferSelect;
 export type NewReportRow = typeof reports.$inferInsert;
+export type NLRecognitionSampleRow = typeof nlRecognitionSamples.$inferSelect;
+export type NewNLRecognitionSampleRow = typeof nlRecognitionSamples.$inferInsert;

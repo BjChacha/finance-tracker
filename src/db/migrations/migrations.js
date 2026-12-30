@@ -18,8 +18,9 @@ import m0013 from './0013_misty_agent_zero.sql';
 import m0014 from './0014_organic_sleeper.sql';
 import m0015 from './0015_curved_klaw.sql';
 import m0016 from './0016_watery_rogue.sql';
-import m0017 from './0017_payment_capture.sql';
-import m0018 from './0018_projects_upgrade.sql';
+import m0017 from './0017_nl_recognition_samples.sql';
+import m0018 from './0018_payment_capture.sql';
+import m0019 from './0019_projects_upgrade.sql';
 
   export default {
     journal,
@@ -42,7 +43,8 @@ m0014,
 m0015,
 m0016,
 m0017,
-m0018
+m0018,
+m0019
     }
   }
   

@@ -19,4 +19,22 @@ describe('toQuickAddTransactionHref', () => {
       },
     });
   });
+
+  it('omits the default expense type so the form keeps type prediction enabled', () => {
+    expect(
+      toQuickAddTransactionHref({
+        amountCents: 1234,
+        currency: 'CNY',
+        type: 'expense',
+        handoffId: 'handoff-2',
+      }),
+    ).toEqual({
+      pathname: '/quick-add-transaction',
+      params: {
+        amount: '1234',
+        currency: 'CNY',
+        handoffId: 'handoff-2',
+      },
+    });
+  });
 });

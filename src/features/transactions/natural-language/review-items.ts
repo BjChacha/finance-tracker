@@ -301,8 +301,20 @@ export function reviewItemIssues(item: ReviewItem): ReviewItemIssue[] {
     exchangeRate: RATE_SCALE,
     clientTag: null,
   });
-  if (result.error !== null)
-    issues.add(issueFromValidationError(result.error, draft));
+  if (result.error !== null) {
+    if (
+      result.error === 'needAccount' &&
+      draft.type === 'transfer' &&
+      !draft.accountId &&
+      !draft.toAccountId
+    ) {
+      // 转账两端都缺时分别报告，避免只显示「缺转入账户」误导
+      issues.add('destination_required');
+      issues.add('account_required');
+    } else {
+      issues.add(issueFromValidationError(result.error, draft));
+    }
+  }
   return ISSUE_ORDER.filter((issue) => issues.has(issue));
 }
 

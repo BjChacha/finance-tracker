@@ -3,17 +3,21 @@ import { showDialog, showToast } from "@/components/dialog";
 import { getRatesSync } from "@/features/currency";
 import {
   listRules,
-  recordCategoryOutcome,
+  recordCategoryOutcomes,
   touchRuleMatch,
 } from "@/features/rules";
 import { ensureBaseline } from "@/features/suggestions";
 import { buildBaseline } from "@/features/suggestions/model";
 import { zh } from "@/i18n/zh";
+import { evalMoneyExpr } from "@/lib/calc";
+import { combineDateAndTime } from "@/lib/date";
 import copy from "../labels.json";
 import NaturalLanguageTransactionScreen from "../../../../../app/natural-language-transaction";
 import { ParseError } from "../deepseek";
 import { loadNaturalLanguageContext } from "../load-context";
 import { parseTransactionText } from "../remote-parser";
+import type { ReviewItem } from "../review-items";
+import { recordNLRecognitionSample } from "../sample-log";
 
 const mockSheet = jest.fn();
 const mockReview = jest.fn();
@@ -94,7 +98,7 @@ jest.mock("../remote-parser", () => ({ parseTransactionText: jest.fn() }));
 jest.mock("@/features/suggestions", () => ({ ensureBaseline: jest.fn() }));
 jest.mock("@/features/rules", () => ({
   listRules: jest.fn(),
-  recordCategoryOutcome: jest.fn(async () => undefined),
+  recordCategoryOutcomes: jest.fn(async () => undefined),
   touchRuleMatch: jest.fn(async () => undefined),
 }));
 jest.mock("@/features/currency", () => ({
@@ -107,6 +111,16 @@ jest.mock("@/components/dialog", () => ({
   showDialog: jest.fn(),
   showToast: jest.fn(),
 }));
+jest.mock("@/db/client", () => ({
+  db: { insert: jest.fn() },
+}));
+jest.mock("../sample-log", () => {
+  const actual = jest.requireActual("../sample-log");
+  return {
+    ...actual,
+    recordNLRecognitionSample: jest.fn(async () => undefined),
+  };
+});
 
 const RATES = { CNY: 1, USD: 7.2 };
 
@@ -174,9 +188,25 @@ function lastSheetProps() {
   return mockSheet.mock.calls.at(-1)?.[0] as Record<string, any>;
 }
 
-function savePayload() {
-  const inputs = [{ note: "午饭" }, { note: "打车" }] as never[];
-  const outcomes = [
+function savePayload(initialItems: ReviewItem[]) {
+  const inputs = initialItems.map((item) => {
+    const draft = item.draft;
+    return {
+      type: draft.type,
+      amount: evalMoneyExpr(draft.amountText)!,
+      fee: 0,
+      accountId: draft.accountId!,
+      toAccountId: draft.toAccountId,
+      categoryId: draft.categoryId!,
+      projectId: draft.projectId,
+      date: combineDateAndTime(draft.dateText, draft.timeText),
+      note: draft.note.trim(),
+      tags: draft.tags,
+      currency: draft.currency,
+      categorySource: draft.categorySource ?? "manual",
+    };
+  });
+  const templateOutcomes = [
     {
       suggestionOffered: true,
       suggestionAccepted: false,
@@ -192,7 +222,11 @@ function savePayload() {
       ruleId: "rule-1",
     },
   ];
-  return { inputs, outcomes };
+  return {
+    inputs,
+    outcomes: initialItems.map((_, index) => templateOutcomes[index % 2]!),
+    keys: initialItems.map((item) => item.key),
+  };
 }
 
 beforeEach(() => {
@@ -259,6 +293,20 @@ it("shows a clarification when nothing usable was parsed", async () => {
     .mocked(parseTransactionText)
     .mockResolvedValue(
       parsed([preview({ type: null })]) as never,
+    );
+  render(<NaturalLanguageTransactionScreen />);
+  type("今天天气不错");
+  await submit();
+  expect(screen.getByText(copy.clarifyTitle)).toBeTruthy();
+  expect(screen.getByText(copy.clarify)).toBeTruthy();
+  expect(mockReview).not.toHaveBeenCalled();
+});
+
+it("shows a clarification for a valid empty items array", async () => {
+  jest
+    .mocked(parseTransactionText)
+    .mockResolvedValue(
+      parsed([]) as never,
     );
   render(<NaturalLanguageTransactionScreen />);
   type("今天天气不错");
@@ -337,30 +385,59 @@ it("navigates to manual entry from review", async () => {
 });
 
 it("saves via batch hook, records outcomes and rule touches, toasts and exits", async () => {
-  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  jest.mocked(parseTransactionText).mockResolvedValue(
+    parsed([
+      preview({ note: "午饭", amountCents: 2800 }),
+      preview({ note: "打车", amountCents: 1500 }),
+    ]) as never,
+  );
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
-  const payload = savePayload();
+  const items = lastReviewProps().initialItems as ReviewItem[];
+  const payload = savePayload(items);
   await act(async () => {
     await lastReviewProps().onSave(payload);
   });
   expect(mockMutateAsync).toHaveBeenCalledWith(payload.inputs);
-  expect(recordCategoryOutcome).toHaveBeenCalledTimes(2);
-  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(1, {
-    suggestionOffered: true,
-    suggestionAccepted: false,
-    nlOffered: true,
-    nlAccepted: true,
-  });
-  expect(recordCategoryOutcome).toHaveBeenNthCalledWith(2, {
-    suggestionOffered: true,
-    suggestionAccepted: true,
-    nlOffered: false,
-    nlAccepted: false,
-  });
+  expect(recordCategoryOutcomes).toHaveBeenCalledTimes(1);
+  expect(recordCategoryOutcomes).toHaveBeenCalledWith([
+    {
+      suggestionOffered: true,
+      suggestionAccepted: false,
+      nlOffered: true,
+      nlAccepted: true,
+    },
+    {
+      suggestionOffered: true,
+      suggestionAccepted: true,
+      nlOffered: false,
+      nlAccepted: false,
+    },
+  ]);
   expect(touchRuleMatch).toHaveBeenCalledTimes(1);
   expect(touchRuleMatch).toHaveBeenCalledWith("rule-1");
+  expect(recordNLRecognitionSample).toHaveBeenCalledTimes(1);
+  const sample = jest.mocked(recordNLRecognitionSample).mock.calls[0]![0];
+  expect(sample.text).toBe("午饭 28");
+  expect(sample.parseId).toBe("gen-id-1");
+  expect(sample.initialItems).toHaveLength(2);
+  expect(sample.result.entries).toEqual([
+    expect.objectContaining({
+      key: "gen-id-1:0",
+      changedFields: [],
+      accepted: true,
+      categorySource: "nl",
+    }),
+    expect.objectContaining({
+      key: "gen-id-1:1",
+      changedFields: [],
+      accepted: true,
+      categorySource: "nl",
+    }),
+  ]);
+  expect(sample.result.acceptedDirectly).toBe(true);
+  expect(sample.result.deletedKeys).toEqual([]);
   expect(showToast).toHaveBeenCalledWith(
     `${copy.savedToastPrefix} 2 ${copy.savedToastSuffix}`,
   );
@@ -373,15 +450,37 @@ it("keeps the review screen and shows an error dialog when saving fails", async 
   render(<NaturalLanguageTransactionScreen />);
   type("午饭 28");
   await submit();
+  const items = lastReviewProps().initialItems as ReviewItem[];
   await act(async () => {
-    await lastReviewProps().onSave(savePayload());
+    await lastReviewProps().onSave(savePayload(items));
   });
   expect(showDialog).toHaveBeenCalledWith(zh.common.error, "写入失败");
-  expect(recordCategoryOutcome).not.toHaveBeenCalled();
+  expect(recordCategoryOutcomes).not.toHaveBeenCalled();
   expect(touchRuleMatch).not.toHaveBeenCalled();
+  expect(recordNLRecognitionSample).not.toHaveBeenCalled();
   expect(showToast).not.toHaveBeenCalled();
   expect(mockRouterBack).not.toHaveBeenCalled();
   expect(screen.getByTestId("mock-review")).toBeTruthy();
+});
+
+it("still toasts and exits when sample logging fails", async () => {
+  jest.mocked(parseTransactionText).mockResolvedValue(parsed() as never);
+  jest
+    .mocked(recordNLRecognitionSample)
+    .mockRejectedValueOnce(new Error("日志写入失败"));
+  const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+  render(<NaturalLanguageTransactionScreen />);
+  type("午饭 28");
+  await submit();
+  const items = lastReviewProps().initialItems as ReviewItem[];
+  await act(async () => {
+    await lastReviewProps().onSave(savePayload(items));
+  });
+  expect(recordNLRecognitionSample).toHaveBeenCalledTimes(1);
+  expect(warnSpy).toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalled();
+  expect(mockRouterBack).toHaveBeenCalled();
+  warnSpy.mockRestore();
 });
 
 it("passes submitting from the batch mutation", async () => {
