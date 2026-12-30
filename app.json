@@ -34,6 +34,7 @@
       "expo-status-bar",
       "expo-notifications",
       "./modules/quick-keypad/app.plugin.js",
+      "./modules/local-asr/app.plugin.js",
       [
         "expo-quick-actions",
         {

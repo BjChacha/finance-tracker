@@ -174,6 +174,7 @@ export default function ProfileScreen() {
 				{ icon: "target", label: zh.budgets.title, href: "/budgets" },
 				{ icon: "repeat", label: zh.profile.recurring, href: "/recurring" },
 				{ icon: "sparkles", label: zh.profile.rules, href: "/rules" },
+				{ icon: "headphones", label: "离线语音", href: "/voice-model" },
 			],
 		},
 		{

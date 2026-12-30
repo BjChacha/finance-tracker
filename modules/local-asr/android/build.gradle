@@ -1,0 +1,214 @@
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.localasr'
+version = '0.1.0'
+
+ext {
+  sherpaOnnxVersion = '2.0.4'
+  sherpaOnnxAarUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${sherpaOnnxVersion}/sherpa-onnx-${sherpaOnnxVersion}.aar"
+  sherpaOnnxAarSha256 = '1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc'
+  sileroVadUrl = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
+  sileroVadSha256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+}
+
+def localAsrCacheDir = new File(project.gradle.gradleUserHomeDir, 'caches/local-asr')
+def localOverrideAar = file("libs/sherpa-onnx-${sherpaOnnxVersion}.aar")
+def cachedSherpaAar = new File(localAsrCacheDir, "sherpa-onnx-${sherpaOnnxVersion}.aar")
+def cachedSileroVad = new File(localAsrCacheDir, 'silero_vad.onnx')
+def extractedSherpaDir = new File(buildDir, "sherpa-onnx-${sherpaOnnxVersion}")
+def sherpaClassesJar = new File(extractedSherpaDir, 'classes.jar')
+def sherpaJniDir = new File(extractedSherpaDir, 'jni')
+def generatedAssetsDir = new File(buildDir, 'generated/assets/local-asr')
+def generatedSileroVad = new File(generatedAssetsDir, 'silero_vad.onnx')
+
+static String sha256Of(File file) {
+  def digest = MessageDigest.getInstance('SHA-256')
+  file.withInputStream { input ->
+    byte[] buffer = new byte[65536]
+    int read
+    while ((read = input.read(buffer)) != -1) {
+      digest.update(buffer, 0, read)
+    }
+  }
+  return digest.digest().encodeHex().toString().toLowerCase(Locale.ROOT)
+}
+
+static void downloadVerified(String urlString, File target, String expectedSha256) {
+  if (target.exists() && sha256Of(target) == expectedSha256) {
+    return
+  }
+  target.parentFile.mkdirs()
+  def tmp = new File(target.parentFile, "${target.name}.tmp")
+  if (tmp.exists()) tmp.delete()
+
+  def currentUrl = urlString
+  HttpURLConnection conn = null
+  try {
+    for (int hop = 0; hop < 8; hop++) {
+      conn = (HttpURLConnection) new URL(currentUrl).openConnection()
+      conn.instanceFollowRedirects = false
+      conn.connectTimeout = 30000
+      conn.readTimeout = 120000
+      conn.setRequestProperty('User-Agent', 'finance-tracker-gradle/1.0')
+      int code = conn.responseCode
+      if (code in [301, 302, 303, 307, 308]) {
+        def location = conn.getHeaderField('Location')
+        conn.disconnect()
+        if (!location) {
+          throw new GradleException("Redirect without Location while downloading ${urlString}")
+        }
+        currentUrl = new URL(new URL(currentUrl), location).toString()
+        continue
+      }
+      if (code < 200 || code >= 300) {
+        throw new GradleException("HTTP ${code} downloading ${currentUrl}")
+      }
+      conn.inputStream.withStream { input ->
+        tmp.withOutputStream { output ->
+          byte[] buffer = new byte[65536]
+          int read
+          while ((read = input.read(buffer)) != -1) {
+            output.write(buffer, 0, read)
+          }
+        }
+      }
+      break
+    }
+  } finally {
+    conn?.disconnect()
+  }
+
+  if (!tmp.exists() || tmp.length() == 0) {
+    throw new GradleException("Empty download from ${urlString}")
+  }
+  def actualSha256 = sha256Of(tmp)
+  if (actualSha256 != expectedSha256) {
+    tmp.delete()
+    throw new GradleException("SHA-256 mismatch for ${target.name}: expected ${expectedSha256}, got ${actualSha256}")
+  }
+  if (target.exists()) target.delete()
+  if (!tmp.renameTo(target)) {
+    target.withOutputStream { output ->
+      tmp.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = input.read(buffer)) != -1) {
+          output.write(buffer, 0, read)
+        }
+      }
+    }
+    tmp.delete()
+  }
+}
+
+static void extractSherpaAar(File aarFile, File outDir, String expectedSha256) {
+  def marker = new File(outDir, '.sha256')
+  def classesFile = new File(outDir, 'classes.jar')
+  def jniDir = new File(outDir, 'jni')
+  if (marker.exists() && marker.text.trim() == expectedSha256 && classesFile.exists() && jniDir.exists()) {
+    return
+  }
+  if (outDir.exists()) {
+    outDir.deleteDir()
+  }
+  outDir.mkdirs()
+
+  def zip = new ZipFile(aarFile)
+  try {
+    def entries = zip.entries()
+    def canonicalOut = outDir.canonicalPath + File.separator
+    while (entries.hasMoreElements()) {
+      def entry = entries.nextElement()
+      if (entry.isDirectory()) continue
+      if (entry.name == 'classes.jar' || entry.name.startsWith('jni/')) {
+        def dest = new File(outDir, entry.name)
+        if (!dest.canonicalPath.startsWith(canonicalOut)) {
+          throw new GradleException("Refusing unsafe AAR entry: ${entry.name}")
+        }
+        dest.parentFile.mkdirs()
+        zip.getInputStream(entry).withStream { input ->
+          dest.withOutputStream { output ->
+            byte[] buffer = new byte[65536]
+            int read
+            while ((read = input.read(buffer)) != -1) {
+              output.write(buffer, 0, read)
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    zip.close()
+  }
+  marker.text = expectedSha256
+}
+
+// Extract local AAR classes.jar + jniLibs instead of using direct local .aar dependency,
+// which AGP 8+ rejects for library modules (`bundleReleaseAar` / app packaging).
+def sourceAar = localOverrideAar.exists() ? localOverrideAar : cachedSherpaAar
+
+def prepareSherpaOnnx = tasks.register('prepareSherpaOnnx') {
+  outputs.dir(extractedSherpaDir)
+  doLast {
+    if (!localOverrideAar.exists()) {
+      downloadVerified(sherpaOnnxAarUrl, cachedSherpaAar, sherpaOnnxAarSha256)
+    } else if (sha256Of(localOverrideAar) != sherpaOnnxAarSha256) {
+      throw new GradleException("SHA-256 mismatch for local override ${localOverrideAar}")
+    }
+    extractSherpaAar(sourceAar, extractedSherpaDir, sherpaOnnxAarSha256)
+  }
+}
+
+def downloadSileroVadAsset = tasks.register('downloadSileroVadAsset') {
+  outputs.file(generatedSileroVad)
+  doLast {
+    downloadVerified(sileroVadUrl, cachedSileroVad, sileroVadSha256)
+    generatedAssetsDir.mkdirs()
+    if (!generatedSileroVad.exists() || sha256Of(generatedSileroVad) != sileroVadSha256) {
+      generatedSileroVad.withOutputStream { output ->
+        cachedSileroVad.withInputStream { input ->
+          byte[] buffer = new byte[65536]
+          int read
+          while ((read = input.read(buffer)) != -1) {
+            output.write(buffer, 0, read)
+          }
+        }
+      }
+    }
+  }
+}
+
+android {
+  namespace 'expo.modules.localasr'
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  sourceSets {
+    main {
+      jniLibs.srcDirs += sherpaJniDir
+      assets.srcDirs += generatedAssetsDir
+    }
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+preBuild.dependsOn(prepareSherpaOnnx, downloadSileroVadAsset)
+
+dependencies {
+  implementation files(sherpaClassesJar).builtBy(prepareSherpaOnnx)
+  implementation 'org.apache.commons:commons-compress:1.27.1'
+  implementation 'com.facebook.react:react-android'
+  testImplementation 'junit:junit:4.13.2'
+}

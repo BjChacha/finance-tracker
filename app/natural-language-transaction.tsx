@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Mic } from "lucide-react-native";
 import { Icon } from "@/components/Icon";
 import { showDialog, showToast } from "@/components/dialog";
 import { GeometricLoader } from "@/components/motion/geometric-loader";
@@ -34,6 +35,13 @@ import {
   type ReviewSavePayload,
   type ReviewScreenHandle,
 } from "@/features/transactions/natural-language/review-screen";
+import {
+  VoiceModelDownloadCard,
+  VoiceRecordingPanel,
+  getAutoParseAfterTranscribeSync,
+  useVoiceInput,
+  voiceLabels,
+} from "@/features/voice-asr";
 import { zh } from "@/i18n/zh";
 import { newId } from "@/lib/id";
 import { useScreenFocused } from "@/lib/use-screen-focused";
@@ -60,6 +68,22 @@ export default function NaturalLanguageTransactionScreen() {
   return <NaturalLanguageEntry source={source} />;
 }
 
+function appendTranscript(
+  existing: string,
+  transcript: string,
+  maxChars: number,
+): string {
+  const clean = transcript.trim();
+  if (!clean) return existing;
+  const trimmedExisting = existing.trim();
+  const combined = !trimmedExisting
+    ? clean
+    : /[，。？！；、,.;!?\n]$/.test(trimmedExisting)
+      ? `${trimmedExisting}${clean}`
+      : `${trimmedExisting}，${clean}`;
+  return Array.from(combined).slice(0, maxChars).join("");
+}
+
 function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
   const router = useRouter();
   const { colors } = useTheme();
@@ -69,6 +93,8 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
   const inputRef = useRef<TextInput>(null);
   const request = useRef<AbortController | null>(null);
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [phase, setPhase] = useState<Phase>({ kind: "input" });
 
   useEffect(
@@ -157,9 +183,27 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
     router.replace("/add-transaction");
   }, [router]);
 
+  const handleTranscribed = useCallback(
+    (transcript: string) => {
+      const nextDraft = appendTranscript(draftRef.current, transcript, MAX_CHARACTERS);
+      setDraft(nextDraft);
+      if (getAutoParseAfterTranscribeSync() && nextDraft.trim()) {
+        void parse(nextDraft);
+        return;
+      }
+      requestAnimationFrame(() => inputRef.current?.focus());
+    },
+    [parse],
+  );
+
+  const voice = useVoiceInput({ onTranscribed: handleTranscribed });
+
   const focusComposer = useCallback(() => {
-    if (phase.kind === "input") inputRef.current?.focus();
-  }, [phase.kind]);
+    if (phase.kind === "input") {
+      inputRef.current?.focus();
+      voice.scheduleWarmup();
+    }
+  }, [phase.kind, voice.scheduleWarmup]);
 
   const handleSave = useCallback(
     async (payload: ReviewSavePayload) => {
@@ -238,28 +282,97 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
-                <TextInput
-                  ref={inputRef}
-                  value={draft}
-                  onChangeText={setDraft}
-                  multiline
-                  maxLength={MAX_CHARACTERS}
-                  placeholder={copy.placeholder}
-                  placeholderTextColor={colors.textSecondary}
-                  accessibilityLabel={copy.title}
-                  textAlignVertical="top"
-                  style={[styles.input, { color: colors.text }]}
-                />
-                <View style={styles.composerFooter}>
-                  <Text style={[styles.counter, { color: colors.textSecondary }]}>
-                    {Array.from(draft).length}/{MAX_CHARACTERS}
-                  </Text>
-                  <SubmitButton
-                    disabled={!draft.trim()}
-                    onPress={() => void parse(draft)}
+                {voice.state === "recording" || voice.state === "transcribing" ? (
+                  <VoiceRecordingPanel
+                    mode={voice.state}
+                    durationMs={voice.durationMs}
+                    maxDurationMs={voice.maxDurationMs}
+                    level={voice.level}
+                    warningMessage={voice.error?.message ?? null}
+                    onCancel={() => void voice.cancelRecording()}
+                    onDone={() => void voice.stopRecording()}
                   />
-                </View>
+                ) : (
+                  <>
+                    <TextInput
+                      ref={inputRef}
+                      value={draft}
+                      onChangeText={setDraft}
+                      multiline
+                      maxLength={MAX_CHARACTERS}
+                      placeholder={copy.placeholder}
+                      placeholderTextColor={colors.textSecondary}
+                      accessibilityLabel={copy.title}
+                      textAlignVertical="top"
+                      style={[styles.input, { color: colors.text }]}
+                    />
+                    <View style={styles.composerFooter}>
+                      <View style={styles.footerLeft}>
+                        <Text style={[styles.counter, { color: colors.textSecondary }]}>
+                          {Array.from(draft).length}/{MAX_CHARACTERS}
+                        </Text>
+                        <MicButton onPress={voice.onMicPress} />
+                      </View>
+                      <SubmitButton
+                        disabled={!draft.trim()}
+                        onPress={() => void parse(draft)}
+                      />
+                    </View>
+                  </>
+                )}
               </View>
+              {voice.state === "model_missing" ? (
+                <VoiceModelDownloadCard
+                  state={voice.downloadState}
+                  onStart={() => void voice.startModelDownload()}
+                  onCancel={voice.cancelModelDownload}
+                  onClose={voice.dismissOverlay}
+                />
+              ) : null}
+              {(voice.state === "error" || voice.state === "permission_denied") &&
+              voice.error ? (
+                <View
+                  style={[
+                    styles.voiceNotice,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.voiceNoticeText, { color: colors.warning }]}>
+                    {voice.error.message}
+                  </Text>
+                  <View style={styles.voiceNoticeActions}>
+                    {voice.error.canOpenSettings ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={voiceLabels.openSettings}
+                        onPress={voice.openAppSettings}
+                        hitSlop={6}
+                      >
+                        <Text
+                          style={[styles.voiceNoticeLink, { color: colors.primary }]}
+                        >
+                          {voiceLabels.openSettings}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={voiceLabels.close}
+                      onPress={voice.dismissOverlay}
+                      hitSlop={6}
+                    >
+                      <Text
+                        style={[
+                          styles.voiceNoticeLink,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {voiceLabels.close}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
               <Text style={[styles.hint, { color: colors.textSecondary }]}>
                 {copy.hint}
               </Text>
@@ -351,6 +464,28 @@ function NaturalLanguageEntry({ source }: { source: "app" | "launcher" }) {
         </ScrollView>
       </KeyboardAvoidingView>
     </SecondarySheetScreen>
+  );
+}
+
+function MicButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={voiceLabels.micButtonLabel}
+      hitSlop={6}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.micButton,
+        {
+          backgroundColor: colors.background,
+          borderColor: colors.border,
+          opacity: pressed ? 0.65 : 1,
+        },
+      ]}
+    >
+      <Mic size={18} color={colors.primary} />
+    </Pressable>
   );
 }
 
@@ -467,6 +602,29 @@ const styles = StyleSheet.create({
   composer: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10 },
   input: { minHeight: 84, fontSize: 16, lineHeight: 24, padding: 0 },
   composerFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  footerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  micButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceNotice: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  voiceNoticeText: { fontSize: 13, lineHeight: 19 },
+  voiceNoticeActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 16,
+  },
+  voiceNoticeLink: { fontSize: 13, fontWeight: "600" },
   counter: { fontSize: 12 },
   submit: {
     flexDirection: "row",

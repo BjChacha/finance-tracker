@@ -1,0 +1,3 @@
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class ai.onnxruntime.** { *; }
+-dontwarn org.apache.commons.compress.**
