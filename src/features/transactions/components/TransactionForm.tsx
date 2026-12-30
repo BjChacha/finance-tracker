@@ -79,7 +79,9 @@ import { isQuickKeypadAvailable, openKeypad } from "@/lib/quickKeypad";
 import { useProgressiveMount } from "@/lib/use-progressive-mount";
 import { motion, useTheme, type AppTheme } from "@/theme";
 import { computeAmountPreview } from "../amountPreview";
+import { VISIBLE_ACCOUNT_COUNT } from "../visible-accounts";
 import { buildVisibleCategoryTree } from "../visible-categories";
+import { AccountPickerCard } from "./AccountPickerCard";
 import { CategoryPickerModal } from "./CategoryPickerModal";
 import { CurrencyPickerModal } from "./CurrencyPickerModal";
 import { TagChips } from "./TagChips";
@@ -259,6 +261,16 @@ function TransactionFormComponent(
 	const [toAccountId, setToAccountId] = useState<string | null>(
 		initialValues?.toAccountId ?? null,
 	);
+	const [sourceAccountExpanded, setSourceAccountExpanded] = useState(false);
+	const [sourceAccountQuery, setSourceAccountQuery] = useState("");
+	const [destAccountExpanded, setDestAccountExpanded] = useState(false);
+	const [destAccountQuery, setDestAccountQuery] = useState("");
+	const resetAccountPickers = useCallback(() => {
+		setSourceAccountExpanded(false);
+		setSourceAccountQuery("");
+		setDestAccountExpanded(false);
+		setDestAccountQuery("");
+	}, []);
 	const [categoryId, setCategoryId] = useState<string | null>(
 		initialValues?.categoryId ?? null,
 	);
@@ -428,6 +440,7 @@ function TransactionFormComponent(
 		setAccountTouched(
 			initialValues?.accountId != null || initialValues?.toAccountId != null,
 		);
+		resetAccountPickers();
 		replaceAmountOnNextNumericRef.current = false;
 		Keyboard.dismiss();
 		scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -513,6 +526,15 @@ function TransactionFormComponent(
 		if (!Keyboard.isVisible()) return;
 		scrollInputIntoView(scrollRef.current, activeInputRef.current, scrollYRef.current, !reduceMotion);
 	}, [reduceMotion]);
+
+	const handleInlineInputFocus = useCallback(
+		(input: TextInput | null) => {
+			setKeypadVisible(false);
+			activeInputRef.current = input;
+			revealFocusedInput();
+		},
+		[revealFocusedInput],
+	);
 
 	useEffect(() => {
 		if (!onInteractive || interactiveReported.current || !formInteractive)
@@ -789,15 +811,29 @@ function TransactionFormComponent(
 	);
 	const mountedAccountCount =
 		type === "transfer"
-			? Math.min(orderedAccounts.length, Math.max(0, editorStage - 4) * 2)
+			? Math.min(
+					orderedAccounts.length,
+					VISIBLE_ACCOUNT_COUNT,
+					Math.max(0, editorStage - 4) * 2,
+				)
 			: editorStage < 9
 				? 0
-				: Math.min(orderedAccounts.length, (editorStage - 8) * 2);
+				: Math.min(
+						orderedAccounts.length,
+						VISIBLE_ACCOUNT_COUNT,
+						(editorStage - 8) * 2,
+					);
 	const mountedDestinationAccountCount =
 		editorStage < 8
 			? 0
-			: Math.min(orderedDestinationAccounts.length, (editorStage - 7) * 2);
+			: Math.min(
+					orderedDestinationAccounts.length,
+					VISIBLE_ACCOUNT_COUNT,
+					(editorStage - 7) * 2,
+				);
 	const categoryAllStage = type === "transfer" ? 5 : 8;
+	const accountAllStage = type === "transfer" ? 6 : 10;
+	const destinationAccountAllStage = 9;
 	const dateStage = 12;
 	const noteStage = 13;
 	const projectStage = 14;
@@ -806,6 +842,7 @@ function TransactionFormComponent(
 	function applyTypeSwitch(next: TransactionType) {
 		setType(next);
 		setAccountTouched(false);
+		resetAccountPickers();
 		if (next !== "transfer") setToAccountId(null);
 
 		// 编辑模式切回原始类型：恢复原分类并锁定，防止智能推荐覆盖；
@@ -1473,118 +1510,50 @@ function TransactionFormComponent(
 
 						{/* 账户 */}
 						{mountedAccountCount > 0 && (
-							<Animated.View style={styles.card} entering={blockEntering}>
-								<Text style={styles.sectionLabel}>
-									{type === "transfer" ? zh.tx.fromAccount : zh.tx.account}
-								</Text>
-								<ScrollView horizontal showsHorizontalScrollIndicator={false}>
-									<View style={styles.chipRow}>
-										{orderedAccounts.slice(0, mountedAccountCount).map((a) => {
-											const selected = effectiveAccountId === a.id;
-											return (
-												<Pressable
-													key={a.id}
-													style={[
-														styles.chip,
-														selected && {
-															backgroundColor: colors.primary,
-															borderColor: colors.primary,
-														},
-													]}
-													onPress={() => {
-														setAccountTouched(true);
-														setAccountId(a.id);
-														if (toAccountId === a.id) setToAccountId(null);
-													}}
-												>
-													<View
-														style={{
-															flexDirection: "row",
-															alignItems: "center",
-															gap: 4,
-														}}
-													>
-														<Icon
-															name={resolveIconKey(a.icon, "account")}
-															size={14}
-															color={selected ? colors.onPrimary : colors.text}
-														/>
-														<Text
-															style={{
-																color: selected
-																	? colors.onPrimary
-																	: colors.text,
-																fontSize: 13,
-															}}
-														>
-															{a.name}
-														</Text>
-													</View>
-												</Pressable>
-											);
-										})}
-									</View>
-								</ScrollView>
+							<Animated.View entering={blockEntering}>
+								<AccountPickerCard
+									label={type === "transfer" ? zh.tx.fromAccount : zh.tx.account}
+									accounts={orderedAccounts}
+									selectedId={effectiveAccountId}
+									visibleCount={mountedAccountCount}
+									showAllButton={editorStage >= accountAllStage}
+									accentColor={colors.primary}
+									expanded={sourceAccountExpanded}
+									query={sourceAccountQuery}
+									onExpandedChange={setSourceAccountExpanded}
+									onQueryChange={setSourceAccountQuery}
+									onSelect={(id) => {
+										setAccountTouched(true);
+										setAccountId(id);
+										if (toAccountId === id) setToAccountId(null);
+									}}
+									onSearchFocus={handleInlineInputFocus}
+									testIDPrefix="source-account"
+								/>
 							</Animated.View>
 						)}
 
 						{/* 转账：转入账户 + 手续费 */}
 						{mountedDestinationAccountCount > 0 && type === "transfer" && (
 							<Animated.View entering={blockEntering}>
-								<View style={styles.card}>
-									<Text style={styles.sectionLabel}>{zh.tx.toAccount}</Text>
-									<ScrollView horizontal showsHorizontalScrollIndicator={false}>
-										<View style={styles.chipRow}>
-											{orderedDestinationAccounts
-												.slice(0, mountedDestinationAccountCount)
-												.map((a) => {
-													const selected = toAccountId === a.id;
-													return (
-														<Pressable
-															key={a.id}
-															style={[
-																styles.chip,
-																selected && {
-																	backgroundColor: colors.transfer,
-																	borderColor: colors.transfer,
-																},
-															]}
-															onPress={() => {
-																setAccountTouched(true);
-																setToAccountId(a.id);
-															}}
-														>
-															<View
-																style={{
-																	flexDirection: "row",
-																	alignItems: "center",
-																	gap: 4,
-																}}
-															>
-																<Icon
-																	name={resolveIconKey(a.icon, "account")}
-																	size={14}
-																	color={
-																		selected ? colors.onPrimary : colors.text
-																	}
-																/>
-																<Text
-																	style={{
-																		color: selected
-																			? colors.onPrimary
-																			: colors.text,
-																		fontSize: 13,
-																	}}
-																>
-																	{a.name}
-																</Text>
-															</View>
-														</Pressable>
-													);
-												})}
-										</View>
-									</ScrollView>
-								</View>
+								<AccountPickerCard
+									label={zh.tx.toAccount}
+									accounts={orderedDestinationAccounts}
+									selectedId={toAccountId}
+									visibleCount={mountedDestinationAccountCount}
+									showAllButton={editorStage >= destinationAccountAllStage}
+									accentColor={colors.transfer}
+									expanded={destAccountExpanded}
+									query={destAccountQuery}
+									onExpandedChange={setDestAccountExpanded}
+									onQueryChange={setDestAccountQuery}
+									onSelect={(id) => {
+										setAccountTouched(true);
+										setToAccountId(id);
+									}}
+									onSearchFocus={handleInlineInputFocus}
+									testIDPrefix="destination-account"
+								/>
 								{editorStage >= 11 && (
 									<View style={styles.card}>
 										<Text style={styles.sectionLabel}>{zh.tx.fee}</Text>
