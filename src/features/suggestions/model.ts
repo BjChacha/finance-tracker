@@ -245,77 +245,6 @@ function daysAgo(dateKey: string, today: string): number {
   return Math.max(0, diff);
 }
 
-function scoreEntry(entry: TargetStats, amountCents: number, today: string): number {
-  let score = 0;
-  for (const { cents, count, lastDateKey } of entry.amounts) {
-    if (cents <= 0) continue;
-    const kernel =
-      cents === amountCents
-        ? EXACT_BONUS
-        : Math.exp(-((Math.log(cents / amountCents) ** 2) / (2 * SIGMA * SIGMA)));
-    const recency = 0.5 ** (daysAgo(lastDateKey, today) / RECENCY_HALF_LIFE_DAYS);
-    score += kernel * (1 + Math.log(count)) * recency;
-  }
-  return score;
-}
-
-function scoreTargets<TEntry extends TargetStats>(
-  entries: TEntry[],
-  targetId: (entry: TEntry) => string,
-  amountCents: number,
-  today: string,
-): Map<string, number> {
-  const result = new Map<string, number>();
-  if (amountCents <= 0) return result;
-
-  const scored = entries
-    .map((entry) => ({ id: targetId(entry), score: scoreEntry(entry, amountCents, today) }))
-    .filter(({ score }) => score >= CANDIDATE_MIN_SCORE)
-    .sort((a, b) => b.score - a.score);
-
-  for (const { id, score } of scored) result.set(id, score);
-  return result;
-}
-
-export function scoreCategories(
-  baseline: Baseline,
-  type: CategorySuggestType,
-  amountCents: number,
-  today: string,
-): Map<string, number> {
-  return scoreTargets(baseline.entries[type], (entry) => entry.categoryId, amountCents, today);
-}
-
-export function scoreAccounts(
-  baseline: Baseline,
-  type: SuggestType,
-  amountCents: number,
-  today: string,
-): Map<string, number> {
-  return scoreTargets(
-    baseline.accountEntries[type],
-    (entry) => entry.accountId,
-    amountCents,
-    today,
-  );
-}
-
-export function scoreTransferPairs(
-  baseline: Baseline,
-  amountCents: number,
-  today: string,
-): TransferPairScore[] {
-  if (amountCents <= 0) return [];
-  return baseline.transferPairs
-    .map((entry) => ({
-      accountId: entry.accountId,
-      toAccountId: entry.toAccountId,
-      score: scoreEntry(entry, amountCents, today),
-    }))
-    .filter(({ score }) => score >= CANDIDATE_MIN_SCORE)
-    .sort((a, b) => b.score - a.score);
-}
-
 type ChildLike = { id: string };
 type NodeLike = { id: string; children: ChildLike[] };
 
@@ -340,22 +269,6 @@ export function orderByScore<T extends { id: string }>(
 ): T[] {
   if (scores.size === 0) return items;
   return partitionByScore(items, (item) => scores.get(item.id));
-}
-
-export function pickAutoSelectId<T extends { id: string }>(
-  items: T[],
-  scores: ReadonlyMap<string, number>,
-): string | null {
-  let bestId: string | null = null;
-  let bestScore = -Infinity;
-  for (const item of items) {
-    const score = scores.get(item.id);
-    if (score !== undefined && score > bestScore) {
-      bestId = item.id;
-      bestScore = score;
-    }
-  }
-  return bestScore >= AUTO_SELECT_MIN_SCORE ? bestId : null;
 }
 
 export function pickAutoSelect<T extends NodeLike>(
@@ -401,23 +314,6 @@ export function transferDestinationScores(
     if (pair.accountId === accountId) result.set(pair.toAccountId, pair.score);
   }
   return result;
-}
-
-export function pickAutoSelectTransferPair(
-  pairs: readonly TransferPairScore[],
-  validAccountIds: ReadonlySet<string>,
-): TransferPairScore | null {
-  for (const pair of pairs) {
-    if (pair.score < AUTO_SELECT_MIN_SCORE) return null;
-    if (
-      pair.accountId !== pair.toAccountId &&
-      validAccountIds.has(pair.accountId) &&
-      validAccountIds.has(pair.toAccountId)
-    ) {
-      return pair;
-    }
-  }
-  return null;
 }
 
 export type SuggestionSource = 'statistics' | 'recent' | 'none';

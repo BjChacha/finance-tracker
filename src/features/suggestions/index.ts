@@ -1,8 +1,6 @@
 export {
   orderByScore,
   pickAutoSelect,
-  pickAutoSelectId,
-  pickAutoSelectTransferPair,
   recommendTransaction,
   transferDestinationScores,
   transferSourceScores,
@@ -12,10 +10,7 @@ export {
   type TransferPairScore,
 } from './model';
 export {
-  useAccountSuggestion,
-  useCategorySuggestion,
   useTransactionSuggestion,
-  type AccountSuggestion,
   type UseTransactionSuggestionOptions,
 } from './hooks';
 export { ensureBaseline } from './repository';

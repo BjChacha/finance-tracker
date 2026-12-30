@@ -2,16 +2,10 @@ import {
   AUTO_SELECT_MIN_SCORE,
   BASELINE_VERSION,
   buildBaseline,
-  CANDIDATE_MIN_SCORE,
   MAX_AMOUNTS_PER_TARGET,
   orderByScore,
   pickAutoSelect,
-  pickAutoSelectId,
-  pickAutoSelectTransferPair,
   recommendTransaction,
-  scoreAccounts,
-  scoreCategories,
-  scoreTransferPairs,
   shouldRebuild,
   transferDestinationScores,
   transferSourceScores,
@@ -250,95 +244,15 @@ describe('baseline v4: 时间/币种/身份组', () => {
   });
 });
 
-describe('scoreCategories', () => {
-  it('精确命中 > 相近金额;远离金额被候选门槛过滤', () => {
-    const b = buildBaseline([
-      row('expense', 'exact', 1500, '2026-07-11'),
-      row('expense', 'near', 1650, '2026-07-11'), // +10%
-      row('expense', 'far', 3000, '2026-07-11'), // 2 倍
-    ]);
-    const scores = scoreCategories(b, 'expense', 1500, TODAY);
-    const exact = scores.get('exact')!;
-    const near = scores.get('near')!;
-    expect(exact).toBeGreaterThan(near);
-    expect(near).toBeGreaterThanOrEqual(CANDIDATE_MIN_SCORE);
-    expect(scores.has('far')).toBe(false);
-  });
-
-  it('同金额同日期下,频次高的分类得分更高', () => {
-    const rows: BaselineRow[] = [];
-    for (let i = 0; i < 5; i++) rows.push(row('expense', 'often', 2000, '2026-07-10'));
-    rows.push(row('expense', 'once', 2000, '2026-07-10'));
-    const scores = scoreCategories(buildBaseline(rows), 'expense', 2000, TODAY);
-    expect(scores.get('often')!).toBeGreaterThan(scores.get('once')!);
-  });
-
-  it('近期衰减:45 天半衰期,今天得分约为 45 天前的 2 倍', () => {
-    const b = buildBaseline([
-      row('expense', 'fresh', 1000, '2026-07-12'), // 0 天前
-      row('expense', 'stale', 1000, '2026-05-28'), // 45 天前
-    ]);
-    const scores = scoreCategories(b, 'expense', 1000, TODAY);
-    expect(scores.get('fresh')! / scores.get('stale')!).toBeCloseTo(2, 5);
-  });
-
-  it('expense 与 income 相互隔离', () => {
-    const b = buildBaseline([
-      row('income', 'salary', 1500, '2026-07-11'),
-      row('expense', 'coffee', 1500, '2026-07-11'),
-    ]);
-    const expenseScores = scoreCategories(b, 'expense', 1500, TODAY);
-    expect(expenseScores.has('salary')).toBe(false);
-    expect(expenseScores.has('coffee')).toBe(true);
-    const incomeScores = scoreCategories(b, 'income', 1500, TODAY);
-    expect(incomeScores.has('salary')).toBe(true);
-    expect(incomeScores.has('coffee')).toBe(false);
-  });
-
-  it('金额非正数返回空结果', () => {
-    const b = buildBaseline([row('expense', 'coffee', 1500, '2026-07-11')]);
-    expect(scoreCategories(b, 'expense', 0, TODAY).size).toBe(0);
-    expect(scoreCategories(b, 'expense', -100, TODAY).size).toBe(0);
-  });
-
-  it('转账分类使用同一金额与新近度评分，且不影响账户对', () => {
-    const baseline = buildBaseline([
-      row('transfer', 'bill-repayment', 50000, '2026-07-11', 'bank', undefined, undefined, 'credit-card'),
-    ]);
-
-    expect(scoreCategories(baseline, 'transfer', 50000, TODAY).get('bill-repayment')).toBeGreaterThanOrEqual(
-      AUTO_SELECT_MIN_SCORE,
-    );
-    expect(scoreTransferPairs(baseline, 50000, TODAY)[0]).toMatchObject({
-      accountId: 'bank',
-      toAccountId: 'credit-card',
-    });
-  });
-});
-
 describe('account suggestions', () => {
-  const baseline = buildBaseline([
-    row('expense', 'coffee', 1500, '2026-07-11', 'wallet'),
-    row('expense', 'coffee', 3000, '2026-07-11', 'bank'),
-    row('transfer', null, 5000, '2026-07-11', 'wallet', undefined, undefined, 'bank'),
-    row('transfer', null, 9000, '2026-07-11', 'bank', undefined, undefined, 'wallet'),
-  ]);
-
-  it('scores single accounts with the shared amount kernel', () => {
-    const scores = scoreAccounts(baseline, 'expense', 1500, TODAY);
-    expect(scores.get('wallet')).toBeGreaterThanOrEqual(AUTO_SELECT_MIN_SCORE);
-    expect(scores.has('bank')).toBe(false);
-  });
-
-  it('scores and orders transfer sources and destinations by directed pair', () => {
-    const pairs = scoreTransferPairs(baseline, 5000, TODAY);
-    expect(pairs[0]).toMatchObject({ accountId: 'wallet', toAccountId: 'bank' });
-    expect(transferSourceScores(pairs).get('wallet')).toBe(pairs[0].score);
-    expect(transferDestinationScores(pairs, 'wallet').get('bank')).toBe(pairs[0].score);
+  it('maps transfer pair scores to directed source and destination scores', () => {
+    const pairs = [{ accountId: 'wallet', toAccountId: 'bank', score: 1 }];
+    expect(transferSourceScores(pairs).get('wallet')).toBe(1);
+    expect(transferDestinationScores(pairs, 'wallet').get('bank')).toBe(1);
     expect(transferDestinationScores(pairs, 'bank').has('wallet')).toBe(false);
   });
 
-  it('stably orders accounts and auto-selects only valid targets above threshold', () => {
+  it('stably orders accounts by score', () => {
     const accounts = [{ id: 'cash' }, { id: 'wallet' }, { id: 'bank' }];
     const scores = new Map([
       ['bank', 1],
@@ -349,14 +263,6 @@ describe('account suggestions', () => {
       'bank',
       'cash',
     ]);
-    expect(pickAutoSelectId(accounts, scores)).toBe('wallet');
-
-    const pairs = scoreTransferPairs(baseline, 5000, TODAY);
-    expect(pickAutoSelectTransferPair(pairs, new Set(['wallet', 'bank']))).toMatchObject({
-      accountId: 'wallet',
-      toAccountId: 'bank',
-    });
-    expect(pickAutoSelectTransferPair(pairs, new Set(['wallet']))).toBeNull();
   });
 });
 
