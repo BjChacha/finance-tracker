@@ -69,3 +69,6 @@ __pycache__/
 
 # local analysis workspace
 .tmp/
+
+# superpowers brainstorming / SDD scratch (local only)
+.superpowers/
