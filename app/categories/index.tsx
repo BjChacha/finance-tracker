@@ -11,6 +11,7 @@ import {
 } from '@/components/navigation/secondary-sheet-screen';
 import type { Category, CategoryType } from '@/db/schema';
 import {
+  CategorySuggestionsCard,
   useArchiveCategory,
   useCategoryTree,
   useCreateCategory,
@@ -164,6 +165,7 @@ export default function CategoriesScreen() {
           ))}
         </View>
         <ScrollView contentContainerStyle={{ padding: 12 }}>
+          <CategorySuggestionsCard />
           {tab === 'expense' ? <Pressable disabled={organizing} onPress={onOrganize}
             style={{ padding: 14, borderRadius: 12, backgroundColor: colors.card, marginBottom: 12, opacity: organizing ? 0.5 : 1 }}>
             <Text style={{ color: colors.primary, fontWeight: '600' }}>{organization.title}</Text>

@@ -15,7 +15,7 @@ import { ResidentEditorSheetProvider } from "@/components/navigation/resident-ed
 import { migrationError } from "@/db/migrate";
 import { migrateMealCategoriesOnce, seedIfEmpty } from "@/db/seed";
 import { getRatesSync, isStale, refreshRates } from "@/features/currency";
-import { migrateCategoryConsolidationOnce } from "@/features/categories";
+import { CategorySuggestionsRunner, migrateCategoryConsolidationOnce } from "@/features/categories";
 import { runCatchUpIfNeeded } from "@/features/recurring";
 import { useLatestRelease } from "@/features/update";
 import { useQuickActionsBootstrap } from "@/features/quick-actions/useQuickActions";
@@ -202,6 +202,7 @@ function AppShell() {
 				<InsightRunner />
 				<PaymentCaptureRunner />
 				<SuggestionCalibrationRunner />
+				<CategorySuggestionsRunner />
 				<QuickActionsGate />
 				<UpdateCheckRunner />
 				<StatusBar style={theme.dark ? "light" : "dark"} />

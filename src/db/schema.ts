@@ -210,14 +210,15 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
 });
 
-/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现，capture=自动捕获低置信度补全，project_cluster=项目智能归集，project_review=项目复盘。花费按用途分开统计，不混算。 */
+/** 远程调用用途：nl=一句话识别，report=消费报告生成，asset=个人资产语义发现，capture=自动捕获低置信度补全，project_cluster=项目智能归集，project_review=项目复盘，category_suggest=分类智能建议。花费按用途分开统计，不混算。 */
 export type LLMUsageSource =
   | 'nl'
   | 'report'
   | 'asset'
   | 'capture'
   | 'project_cluster'
-  | 'project_review';
+  | 'project_review'
+  | 'category_suggest';
 
 /** One remote inference call. Cost is snapshotted so later price changes never rewrite history. */
 export const llmUsage = sqliteTable(
