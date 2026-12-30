@@ -49,6 +49,7 @@ function AddTransactionFlowComponent(
 		initialAmountCents,
 		initialCurrency,
 		initialType,
+		initialTypeExplicit,
 		clientTag,
 		presentation = "sheet",
 		onClose,
@@ -75,6 +76,7 @@ function AddTransactionFlowComponent(
 						type: initialType,
 						amount: initialAmountCents,
 						currency: initialCurrency,
+						typeLocked: initialTypeExplicit,
 					},
 					animate: false,
 				}
@@ -94,10 +96,10 @@ function AddTransactionFlowComponent(
 		setAmountText((previous) => appendCalcKey(previous, key));
 	}
 
-	function goForm(type: TransactionType, cents: number) {
+	function goForm(type: TransactionType, cents: number, typeLocked: boolean) {
 		setStage({
 			kind: "form",
-			initial: { type, amount: cents, currency },
+			initial: { type, amount: cents, currency, typeLocked },
 			animate: true,
 		});
 	}
@@ -110,12 +112,14 @@ function AddTransactionFlowComponent(
 			promptSwitchOnNegative({
 				cents: result,
 				type: "expense",
-				onSwitch: (opposite) => goForm(opposite, Math.abs(result)),
+				// 负数触发 +/- 确认时，用户显式选择了收入类型
+				onSwitch: (opposite) => goForm(opposite, Math.abs(result), true),
 				onAbsAmountText: setAmountText,
 			});
 			return;
 		}
-		goForm("expense", result);
+		// 键盘直接确认的正数走默认支出，不视为用户显式指定类型（仍可被预测）
+		goForm("expense", result, false);
 	}
 
 	function renderContent(completeCreate: () => void) {

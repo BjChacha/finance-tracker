@@ -53,16 +53,14 @@ import type { TransactionType } from "@/db/schema";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree, type CategoryNode } from "@/features/categories";
 import { useProjects } from "@/features/projects";
-import { useRates } from "@/features/currency";
+import { resolveExchangeRate, useRates } from "@/features/currency";
 import {
 	orderByScore,
 	pickAutoSelect,
-	pickAutoSelectId,
-	pickAutoSelectTransferPair,
 	transferDestinationScores,
 	transferSourceScores,
-	useAccountSuggestion,
-	useCategorySuggestion,
+	useTransactionSuggestion,
+	type TransferPairScore,
 } from "@/features/suggestions";
 import { zh } from "@/i18n/zh";
 import { applyCalcInput, evalMoneyExpr } from "@/lib/calc";
@@ -72,8 +70,7 @@ import {
 	currencySymbol,
 	formatCents,
 	formatCentsWithSymbol,
-	parseRateToScaled,
-	RATE_SCALE,
+	toBaseCents,
 } from "@/lib/money";
 import { isQuickKeypadAvailable, openKeypad } from "@/lib/quickKeypad";
 import { useProgressiveMount } from "@/lib/use-progressive-mount";
@@ -121,6 +118,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type TxFormInitialValues = {
 	type: TransactionType;
+	/** 初始类型是否视为用户已显式指定（快捷键盘/深链显式 type）；锁定后不再自动预测类型 */
+	typeLocked?: boolean;
 	amount: number;
 	fee: number;
 	accountId: string;
@@ -187,6 +186,10 @@ export interface TransactionFormHandle {
 /** 表单分类胶囊渐进挂载上限；分类已全部呈现时不显示「全部分类」入口 */
 const VISIBLE_COUNT = 12;
 
+/** 建议缺失/类型过渡帧复用的空分数（保持引用稳定，避免无谓重排） */
+const EMPTY_SCORES: ReadonlyMap<string, number> = new Map();
+const EMPTY_TRANSFER_PAIRS: readonly TransferPairScore[] = [];
+
 function TransactionFormComponent(
 	{
 		initialValues,
@@ -234,6 +237,10 @@ function TransactionFormComponent(
 
 	const [type, setType] = useState<TransactionType>(
 		initialValues?.type ?? "expense",
+	);
+	// 用户是否已显式指定类型（初始来自 typeLocked；手动切换类型后置 true）
+	const [typeTouched, setTypeTouched] = useState(
+		initialValues?.typeLocked === true,
 	);
 	const [typeTransition, setTypeTransition] =
 		useState<TypeTransitionState | null>(null);
@@ -392,6 +399,7 @@ function TransactionFormComponent(
 		setTypeTransition(null);
 		typeVisualPosition.set(TRANSACTION_TYPE_INDEX[nextType]);
 		setType(nextType);
+		setTypeTouched(initialValues?.typeLocked === true);
 		setAmountText(
 			initialValues?.amount != null
 				? formatCents(initialValues.amount, { grouping: false })
@@ -547,22 +555,73 @@ function TransactionFormComponent(
 		return () => cancelAnimationFrame(frame);
 	}, [formInteractive, onInteractive]);
 
-	// 账户推荐仅新建启用（编辑保留原始账户）；分类推荐新建与编辑均启用，
-	// 以便编辑时切换类型能像新建一样预测分类（切回原始类型则恢复原分类）。
+	// 类型/分类/账户的联合预测仅新建启用（编辑保留原始类型与账户）；
+	// 自动规则与「其他」兜底仍按 prefillPolicy（编辑切换类型后仍能套用规则/兜底）。
 	const suggestEnabled = prefillPolicy === "suggest" && mode === "create";
 	const categorySuggestEnabled = prefillPolicy === "suggest";
-	const suggestScores = useCategorySuggestion({
-		type: categoryType,
-		amountCents: confirmedAmountCents,
-		enabled: categorySuggestEnabled,
+	const validAccountIds = useMemo(
+		() => new Set(accounts.map((account) => account.id)),
+		[accounts],
+	);
+	// 允许推荐命中的分类 = 当前类型分类树的所有节点（父 + 子），过滤归档/已删除目标
+	const allowedCategoryIds = useMemo(() => {
+		const ids = new Set<string>();
+		for (const node of categoryTree) {
+			ids.add(node.id);
+			for (const child of node.children) ids.add(child.id);
+		}
+		return ids;
+	}, [categoryTree]);
+	const amountBaseCents =
+		confirmedAmountCents != null && confirmedAmountCents > 0
+			? toBaseCents(
+					confirmedAmountCents,
+					resolveExchangeRate(currency, ratesCache?.rates),
+				)
+			: null;
+	// fixed 字段语义：undefined = 未固定（可预测）；null = 显式固定为空。
+	// 仅在用户真正手选过对应字段时才传入，避免把「未手选」误传为固定空值。
+	const baseSuggestion = useTransactionSuggestion({
+		type: suggestEnabled && !typeTouched ? null : type,
+		fixed: {
+			categoryId: categoryTouched ? categoryId : undefined,
+			accountId: accountTouched ? accountId : undefined,
+			toAccountId: accountTouched ? toAccountId : undefined,
+		},
+		amountBaseCents,
+		currency,
+		allowedCategoryIds,
+		allowedAccountIds: validAccountIds,
+		enabled: suggestEnabled,
 	});
+	// 类型已稳定：未启用建议、用户已手选/锁定类型、尚无建议，或基础建议类型与当前类型一致
+	const typeSettled =
+		!suggestEnabled ||
+		typeTouched ||
+		baseSuggestion === null ||
+		baseSuggestion.type === type;
 	// 自动规则（确定性）优先于统计建议：金额/备注变化即重算，仅未手选分类时预填。
 	// 金额未确认（null）时按「不限金额」匹配，让备注关键词规则先工作起来。
+	// 规则依赖当前类型：等类型预测稳定后再启用，避免拿未切换前的类型误匹配。
 	const rulePick = useRuleSuggestion({
-		type: categoryType,
+		type,
 		amountCents: confirmedAmountCents,
 		note,
-		enabled: categorySuggestEnabled,
+		enabled: categorySuggestEnabled && typeSettled,
+	});
+	// 第二次调用让账户/分类推荐条件化于规则分类（共享 react-query 缓存）
+	const suggestion = useTransactionSuggestion({
+		type: suggestEnabled && !typeTouched ? null : type,
+		fixed: {
+			categoryId: categoryTouched ? categoryId : rulePick?.categoryId ?? undefined,
+			accountId: accountTouched ? accountId : undefined,
+			toAccountId: accountTouched ? toAccountId : undefined,
+		},
+		amountBaseCents,
+		currency,
+		allowedCategoryIds,
+		allowedAccountIds: validAccountIds,
+		enabled: suggestEnabled,
 	});
 	const createRule = useUpsertRule();
 	// 分类栏固定顺序（不随智能推荐/编辑态重排）；智能预选仅高亮，选中分类
@@ -577,15 +636,12 @@ function TransactionFormComponent(
 		}
 		return null;
 	}, [categoryId, categoryTree]);
-	const { accountScores, transferPairs } = useAccountSuggestion({
-		type,
-		amountCents: confirmedAmountCents,
-		enabled: suggestEnabled,
-	});
-	const validAccountIds = useMemo(
-		() => new Set(accounts.map((account) => account.id)),
-		[accounts],
-	);
+	// 建议结果只在类型一致时参与排序；类型过渡帧用空分数，避免旧类型分数驱动新页面
+	const scoreSuggestion = suggestion?.type === type ? suggestion : null;
+	const accountScores = scoreSuggestion ? scoreSuggestion.accountScores : EMPTY_SCORES;
+	const transferPairs = scoreSuggestion
+		? scoreSuggestion.transferPairs
+		: EMPTY_TRANSFER_PAIRS;
 	const sourceAccountScores = useMemo(
 		() =>
 			type === "transfer" ? transferSourceScores(transferPairs) : accountScores,
@@ -595,7 +651,12 @@ function TransactionFormComponent(
 		() => orderByScore(accounts, sourceAccountScores),
 		[accounts, sourceAccountScores],
 	);
-	const effectiveAccountId = accountId ?? (prefillPolicy === "suggest" ? accounts[0]?.id : null) ?? null;
+	// 首用兜底 accounts[0] 只在无历史/无推荐时体现，有推荐时不被它抢先
+	const effectiveAccountId =
+		accountId ??
+		(prefillPolicy === "suggest" && !suggestion?.accountId
+			? (accounts[0]?.id ?? null)
+			: null);
 	const destinationAccountScores = useMemo(
 		() => transferDestinationScores(transferPairs, effectiveAccountId),
 		[transferPairs, effectiveAccountId],
@@ -616,6 +677,15 @@ function TransactionFormComponent(
 		setConfirmedAmountCents(cents !== null && cents > 0 ? cents : null);
 	}, [keypadVisible, amountText]);
 
+	// 类型预测：用户尚未显式指定类型时按统计建议自动切换（走与手动切换相同的重置逻辑，
+	// 但不标记 typeTouched）；typeSource==='none' 表示无历史，保留默认 expense 不切换。
+	useEffect(() => {
+		if (!suggestEnabled || typeTouched || !suggestion) return;
+		if (suggestion.type === type) return;
+		if (suggestion.typeSource === "none") return;
+		applyTypeSwitch(suggestion.type, { touched: false });
+	}, [suggestEnabled, typeTouched, suggestion, type]);
+
 	// 记一笔默认选一个分类：优先「其他支出/收入」兜底，否则首个。新建与编辑均生效
 	// （编辑切换类型后 categoryId 清空时，由此兜底再叠加智能推荐预测）。
 	useEffect(() => {
@@ -635,45 +705,67 @@ function TransactionFormComponent(
 	// 自动规则预填：确定性命中直接选中并标记来源；手选过（categoryTouched）不覆盖。
 	// 声明在兜底 effect 之后、建议预选之前：同帧触发时 规则 > 建议 > 兜底「其他」。
 	useEffect(() => {
-		if (!categorySuggestEnabled || categoryTouched) return;
+		if (!categorySuggestEnabled || !typeSettled || categoryTouched) return;
 		if (!rulePick) return;
 		setCategoryId(rulePick.categoryId);
 		setCategoryOrigin("rule");
 		appliedRuleIdRef.current = rulePick.id;
-	}, [categorySuggestEnabled, categoryTouched, rulePick]);
+	}, [categorySuggestEnabled, typeSettled, categoryTouched, rulePick]);
 
 	// 静默预选最高分分类(含展开子分类);无命中或手动选过时不动,保留上方「其他」兜底。
 	// 规则已命中时不参与（规则优先级更高）。
 	// 必须声明在兜底 effect 之后:类型切换清空 categoryId 时,两者同帧触发,预选需后执行以覆盖兜底。
 	useEffect(() => {
-		if (!categorySuggestEnabled || categoryTouched || rulePick) return;
-		const pick = pickAutoSelect(categoryTree, suggestScores);
+		if (
+			!categorySuggestEnabled ||
+			!typeSettled ||
+			categoryTouched ||
+			rulePick ||
+			!suggestion
+		) {
+			return;
+		}
+		const pick = pickAutoSelect(categoryTree, suggestion.categoryScores);
 		if (!pick) return;
 		setCategoryId(pick.categoryId);
 		setCategoryOrigin("suggestion");
 		suggestionOfferedRef.current = true;
-	}, [categorySuggestEnabled, categoryTouched, categoryTree, suggestScores, rulePick]);
+	}, [
+		categorySuggestEnabled,
+		typeSettled,
+		categoryTouched,
+		categoryTree,
+		suggestion,
+		rulePick,
+	]);
 
 	useEffect(() => {
-		if (!suggestEnabled || accountTouched) return;
+		if (!suggestEnabled || accountTouched || !suggestion || !typeSettled) return;
 		if (type === "transfer") {
-			const pair = pickAutoSelectTransferPair(transferPairs, validAccountIds);
-			if (!pair) return;
-			setAccountId(pair.accountId);
-			setToAccountId(pair.toAccountId);
+			const source = suggestion.accountId;
+			const destination = suggestion.toAccountId;
+			if (!source || !destination || source === destination) return;
+			if (!validAccountIds.has(source) || !validAccountIds.has(destination)) {
+				return;
+			}
+			setAccountId(source);
+			setToAccountId(destination);
 			return;
 		}
 
-		const suggestedAccountId = pickAutoSelectId(accounts, accountScores);
-		if (suggestedAccountId) setAccountId(suggestedAccountId);
+		if (
+			suggestion.accountId &&
+			validAccountIds.has(suggestion.accountId)
+		) {
+			setAccountId(suggestion.accountId);
+		}
 	}, [
 		suggestEnabled,
 		accountTouched,
 		type,
-		transferPairs,
+		suggestion,
+		typeSettled,
 		validAccountIds,
-		accounts,
-		accountScores,
 	]);
 
 	const typeColor =
@@ -689,7 +781,8 @@ function TransactionFormComponent(
 	const typeLabel =
 		TRANSACTION_TYPE_TABS.find((tab) => tab.key === type)?.label ?? type;
 
-	// 外币时按汇率缓存折算到本位币（CNY 视作 1.0；汇率缺失/非法时 parseRateToScaled 回退 1.0）
+	// 外币时按汇率缓存折算到本位币（CNY 视作 1.0；汇率缺失/非法时回退 1.0）
+	// 编辑态保留原交易汇率快照（币种未变时优先原值）。
 	const originalCurrency = initialValues?.currency ?? "CNY";
 	const originalExchangeRate = initialValues?.exchangeRate;
 	const exchangeRateScaled =
@@ -698,9 +791,7 @@ function TransactionFormComponent(
 		Number.isSafeInteger(originalExchangeRate) &&
 		(originalExchangeRate as number) > 0
 			? (originalExchangeRate as number)
-			: currency === "CNY"
-				? RATE_SCALE
-				: parseRateToScaled(String(ratesCache?.rates?.[currency] ?? ""));
+			: resolveExchangeRate(currency, ratesCache?.rates);
 	const { opPreview: preview, baseCents: basePreview } = computeAmountPreview(
 		amountText,
 		currency,
@@ -839,7 +930,12 @@ function TransactionFormComponent(
 	const projectStage = 14;
 	const saveStage = 15;
 
-	function applyTypeSwitch(next: TransactionType) {
+	function applyTypeSwitch(
+		next: TransactionType,
+		{ touched = true }: { touched?: boolean } = {},
+	) {
+		// 用户手动切换（默认）置 typeTouched；预测自动切换传 touched:false，仍允许后续跟随金额重预测
+		if (touched) setTypeTouched(true);
 		setType(next);
 		setAccountTouched(false);
 		resetAccountPickers();
@@ -872,6 +968,7 @@ function TransactionFormComponent(
 		}
 
 		typeSwitchedRef.current = true;
+		setTypeTouched(true);
 		const transitionId = typeTransitionIdRef.current + 1;
 		typeTransitionIdRef.current = transitionId;
 

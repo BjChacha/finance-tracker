@@ -13,6 +13,7 @@ describe('parseAddTransactionLaunch', () => {
       initialAmountCents: 1234,
       initialCurrency: 'USD',
       initialType: 'income',
+      initialTypeExplicit: true,
     });
   });
 
@@ -28,6 +29,26 @@ describe('parseAddTransactionLaunch', () => {
       initialAmountCents: null,
       initialCurrency: 'CNY',
       initialType: 'expense',
+      initialTypeExplicit: false,
+    });
+  });
+
+  it('marks explicit expense/income types as locked and ignores other values', () => {
+    expect(parseAddTransactionLaunch({ type: 'expense' })).toMatchObject({
+      initialType: 'expense',
+      initialTypeExplicit: true,
+    });
+    expect(parseAddTransactionLaunch({ type: 'income' })).toMatchObject({
+      initialType: 'income',
+      initialTypeExplicit: true,
+    });
+    expect(parseAddTransactionLaunch({ type: 'transfer' })).toMatchObject({
+      initialType: 'expense',
+      initialTypeExplicit: false,
+    });
+    expect(parseAddTransactionLaunch({ type: 'unknown' })).toMatchObject({
+      initialType: 'expense',
+      initialTypeExplicit: false,
     });
   });
 });

@@ -31,6 +31,7 @@ jest.mock("@/features/projects", () => ({
 
 jest.mock("@/features/currency", () => ({
 	useRates: () => ({ data: { rates: {} }, isFetched: true }),
+	resolveExchangeRate: () => 1_000_000,
 }));
 
 jest.mock("@/features/rules", () => ({
@@ -48,17 +49,10 @@ jest.mock("@/features/rules", () => ({
 
 jest.mock("@/features/suggestions", () => ({
 	orderByScore: <T,>(items: readonly T[]) => items,
-	orderTree: <T,>(items: readonly T[]) => items,
 	pickAutoSelect: () => null,
-	pickAutoSelectId: () => null,
-	pickAutoSelectTransferPair: () => null,
 	transferDestinationScores: () => new Map(),
 	transferSourceScores: () => new Map(),
-	useAccountSuggestion: () => ({
-		accountScores: new Map(),
-		transferPairs: [],
-	}),
-	useCategorySuggestion: () => new Map(),
+	useTransactionSuggestion: jest.fn(() => null),
 }));
 
 jest.mock("@/lib/quickKeypad", () => ({
