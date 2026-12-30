@@ -8,6 +8,7 @@ import {
   pickAutoSelect,
   pickAutoSelectId,
   pickAutoSelectTransferPair,
+  recommendTransaction,
   scoreAccounts,
   scoreCategories,
   scoreTransferPairs,
@@ -17,6 +18,7 @@ import {
   type Baseline,
   type BaselineRow,
   type StoredBaseline,
+  type TransactionSuggestionInput,
 } from '../model';
 
 const TODAY = '2026-07-12';
@@ -438,5 +440,296 @@ describe('shouldRebuild', () => {
 
   it('版本与签名完全一致时无需重建', () => {
     expect(shouldRebuild(stored, { count: 10, maxUpdatedAt: 99 })).toBe(false);
+  });
+});
+
+describe('recommendTransaction', () => {
+  function suggestInput(
+    overrides: Partial<TransactionSuggestionInput> = {},
+  ): TransactionSuggestionInput {
+    return {
+      type: null,
+      amountBaseCents: 1500,
+      currency: 'CNY',
+      today: TODAY,
+      hour: 12,
+      weekday: 6,
+      ...overrides,
+    };
+  }
+
+  it('type=null 跨三类身份组评分: 近期高频 income/salary/工资卡 胜出', () => {
+    const baseline = buildBaseline([
+      row('income', 'salary', 5000, '2026-07-11', '工资卡'),
+      row('income', 'salary', 5000, '2026-07-11', '工资卡'),
+      row('income', 'salary', 5000, '2026-07-11', '工资卡'),
+      row('expense', 'shopping', 5000, '2026-05-23', '钱包'),
+    ]);
+    const result = recommendTransaction(baseline, suggestInput({ amountBaseCents: 5000 }));
+    expect(result.type).toBe('income');
+    expect(result.typeSource).toBe('statistics');
+    expect(result.categoryId).toBe('salary');
+    expect(result.categorySource).toBe('statistics');
+    expect(result.accountId).toBe('工资卡');
+    expect(result.accountSource).toBe('statistics');
+  });
+
+  it('转账身份组: type=null 预测 transfer 并给出转入账户', () => {
+    const baseline = buildBaseline([
+      row('transfer', 'repayment', 100000, '2026-07-11', '工资卡', undefined, 'CNY', '信用卡'),
+    ]);
+    const result = recommendTransaction(baseline, suggestInput({ amountBaseCents: 100000 }));
+    expect(result.type).toBe('transfer');
+    expect(result.typeSource).toBe('statistics');
+    expect(result.categoryId).toBe('repayment');
+    expect(result.accountId).toBe('工资卡');
+    expect(result.toAccountId).toBe('信用卡');
+    expect(result.toAccountSource).toBe('statistics');
+  });
+
+  it('type 固定为 expense 时忽略更相似的 income 记录', () => {
+    const baseline = buildBaseline([
+      row('income', 'salary', 5000, '2026-07-11', 'bank'),
+      row('income', 'salary', 5000, '2026-07-11', 'bank'),
+      row('income', 'salary', 5000, '2026-07-11', 'bank'),
+      row('income', 'salary', 5000, '2026-07-11', 'bank'),
+      row('income', 'salary', 5000, '2026-07-11', 'bank'),
+      row('expense', 'shopping', 5000, '2026-07-11', '钱包'),
+    ]);
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 5000 }),
+    );
+    expect(result.type).toBe('expense');
+    expect(result.typeSource).toBe('none');
+    expect(result.categoryId).toBe('shopping');
+    expect(result.accountId).toBe('钱包');
+  });
+
+  it('联合身份: 分类与账户来自同一历史群体', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 5; i++) {
+      rows.push(row('expense', 'food', 1500, '2026-07-11', 'wechat'));
+    }
+    rows.push(row('expense', 'food', 1500, '2026-07-11', 'alipay'));
+    rows.push(row('expense', 'shopping', 1500, '2026-07-11', 'alipay'));
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 1500 }),
+    );
+    expect(result.categoryId).toBe('food');
+    expect(result.accountId).toBe('wechat');
+    expect(result.categorySource).toBe('statistics');
+    expect(result.accountSource).toBe('statistics');
+  });
+
+  it('fixed.categoryId 时账户按该分类条件化', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 5; i++) {
+      rows.push(row('expense', 'food', 1500, '2026-07-11', 'wechat'));
+    }
+    rows.push(row('expense', 'food', 1500, '2026-07-11', 'alipay'));
+    rows.push(row('expense', 'shopping', 1500, '2026-07-11', 'alipay'));
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({
+        type: 'expense',
+        amountBaseCents: 1500,
+        fixed: { categoryId: 'shopping' },
+      }),
+    );
+    expect(result.categoryId).toBe('shopping');
+    expect(result.categorySource).toBe('none');
+    expect(result.accountId).toBe('alipay');
+    expect(result.accountSource).toBe('statistics');
+  });
+
+  it('时段软权重: 同时段历史的身份组优先', () => {
+    const noon = new Date(2026, 6, 11, 12);
+    const night = new Date(2026, 6, 11, 22);
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 3; i++) {
+      rows.push(row('expense', 'food', 1500, '2026-07-11', 'noon-wallet', noon));
+    }
+    for (let i = 0; i < 3; i++) {
+      rows.push(row('expense', 'shopping', 1500, '2026-07-11', 'night-wallet', night));
+    }
+    const baseline = buildBaseline(rows);
+
+    const noonResult = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 1500, hour: 12, weekday: noon.getDay() }),
+    );
+    expect(noonResult.categoryId).toBe('food');
+    expect(noonResult.accountId).toBe('noon-wallet');
+
+    const nightResult = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 1500, hour: 22, weekday: night.getDay() }),
+    );
+    expect(nightResult.categoryId).toBe('shopping');
+    expect(nightResult.accountId).toBe('night-wallet');
+  });
+
+  it('币种软权重: 同本位币金额下选择同币种历史组', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 3; i++) {
+      rows.push(row('expense', 'food', 1500, '2026-07-11', 'wallet', undefined, 'PEN'));
+    }
+    for (let i = 0; i < 3; i++) {
+      rows.push(row('expense', 'shopping', 1500, '2026-07-11', 'bank', undefined, 'CNY'));
+    }
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 1500, currency: 'PEN' }),
+    );
+    expect(result.categoryId).toBe('food');
+    expect(result.accountId).toBe('wallet');
+  });
+
+  it('跨币种以本位币分比较: ¥15 与 S/15 不混算', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 3; i++) {
+      rows.push(row('expense', 'food', 1500, '2026-07-11', 'walletA', undefined, 'CNY'));
+    }
+    rows.push(row('expense', 'shopping', 2900, '2026-07-11', 'walletB', undefined, 'PEN'));
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 2900, currency: 'PEN' }),
+    );
+    expect(result.accountId).toBe('walletB');
+    expect(result.categoryId).toBe('shopping');
+  });
+
+  it('无相近金额时按最近 30 天常用身份组兜底', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 10; i++) {
+      rows.push(
+        row(
+          'expense',
+          'food',
+          1000,
+          `2026-05-${String(i + 1).padStart(2, '0')}`,
+          'wechat',
+        ),
+      );
+    }
+    rows.push(row('expense', 'shopping', 2000, '2026-07-05', 'alipay'));
+    rows.push(row('expense', 'shopping', 2000, '2026-07-06', 'alipay'));
+    rows.push(row('expense', 'shopping', 2000, '2026-07-07', 'alipay'));
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({ type: 'expense', amountBaseCents: 50000 }),
+    );
+    expect(result.categoryId).toBe('shopping');
+    expect(result.accountId).toBe('alipay');
+    expect(result.categorySource).toBe('recent');
+    expect(result.accountSource).toBe('recent');
+    expect(result.categoryScores.get('shopping')).toBe(1);
+    expect(result.accountScores.get('alipay')).toBe(1);
+  });
+
+  it('完全空基线: 默认 expense/null/全 none', () => {
+    const result = recommendTransaction(
+      buildBaseline([]),
+      suggestInput({ amountBaseCents: 1500 }),
+    );
+    expect(result).toMatchObject({
+      type: 'expense',
+      categoryId: null,
+      accountId: null,
+      toAccountId: null,
+      typeSource: 'none',
+      categorySource: 'none',
+      accountSource: 'none',
+      toAccountSource: 'none',
+    });
+
+    const fixedIncome = recommendTransaction(
+      buildBaseline([]),
+      suggestInput({ type: 'income', amountBaseCents: 1500 }),
+    );
+    expect(fixedIncome.type).toBe('income');
+    expect(fixedIncome.typeSource).toBe('none');
+  });
+
+  it('allowed 过滤归档账户: 绝不返回不在允许集合内的账户', () => {
+    const baseline = buildBaseline([
+      row('expense', 'food', 1500, '2026-07-11', 'old'),
+      row('expense', 'food', 1500, '2026-07-11', 'old'),
+      row('expense', 'food', 1500, '2026-07-11', 'old'),
+      row('expense', 'food', 1500, '2026-07-10', 'new'),
+    ]);
+    const result = recommendTransaction(
+      baseline,
+      suggestInput({
+        type: 'expense',
+        amountBaseCents: 1500,
+        allowed: { accountIds: new Set(['new']) },
+      }),
+    );
+    expect(result.accountId).toBe('new');
+    expect(result.accountScores.has('old')).toBe(false);
+
+    const onlyOld = buildBaseline([row('expense', 'food', 1500, '2026-07-11', 'old')]);
+    const filtered = recommendTransaction(
+      onlyOld,
+      suggestInput({
+        type: 'expense',
+        amountBaseCents: 1500,
+        allowed: { accountIds: new Set(['new']) },
+      }),
+    );
+    expect(filtered.accountId).not.toBe('old');
+    expect(filtered.accountId === null || filtered.accountId === 'new').toBe(true);
+    expect(filtered.accountScores.has('old')).toBe(false);
+  });
+
+  it('选中目标在分数集合中得分为 1', () => {
+    const baseline = buildBaseline([
+      row('expense', 'coffee', 1500, '2026-07-11', 'wallet'),
+      row('transfer', 'repayment', 100000, '2026-07-11', '工资卡', undefined, 'CNY', '信用卡'),
+    ]);
+
+    const expense = recommendTransaction(baseline, suggestInput({ amountBaseCents: 1500 }));
+    expect(expense.categoryId).toBe('coffee');
+    expect(expense.accountId).toBe('wallet');
+    expect(expense.categoryScores.get('coffee')).toBe(1);
+    expect(expense.accountScores.get('wallet')).toBe(1);
+
+    const transfer = recommendTransaction(baseline, suggestInput({ amountBaseCents: 100000 }));
+    expect(transfer.type).toBe('transfer');
+    expect(transfer.toAccountId).toBe('信用卡');
+    const pair = transfer.transferPairs.find(
+      (p) => p.accountId === '工资卡' && p.toAccountId === '信用卡',
+    );
+    expect(pair?.score).toBe(1);
+    expect(transfer.accountScores.get('工资卡')).toBe(1);
+  });
+
+  it('忽略格式不完整的 transfer 身份组(toAccountId 为空或等于源账户)', () => {
+    const rows: BaselineRow[] = [];
+    for (let i = 0; i < 10; i++) {
+      rows.push(
+        row('transfer', 'repayment', 100000, '2026-07-11', '工资卡', undefined, 'CNY', '工资卡'),
+      );
+    }
+    rows.push(row('transfer', 'repayment', 100000, '2026-07-11', '工资卡', undefined, 'CNY', '信用卡'));
+    const baseline = buildBaseline(rows);
+
+    const result = recommendTransaction(baseline, suggestInput({ amountBaseCents: 100000 }));
+    expect(result.type).toBe('transfer');
+    expect(result.accountId).toBe('工资卡');
+    expect(result.toAccountId).toBe('信用卡');
   });
 });
