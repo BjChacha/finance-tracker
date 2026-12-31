@@ -1,10 +1,10 @@
 <resources>
-  <color name="quick_keypad_panel">#182840</color>
-  <color name="quick_keypad_divider">#2A3E5C</color>
-  <color name="quick_keypad_key_pressed">#263C5C</color>
-  <color name="quick_keypad_ok">#D6A54A</color>
-  <color name="quick_keypad_ok_pressed">#B88A38</color>
-  <color name="quick_keypad_ok_text">#101827</color>
-  <color name="quick_keypad_accent">#F87171</color>
-  <color name="quick_handoff_background">#0E1827</color>
+  <color name="quick_keypad_panel">#1E2125</color>
+  <color name="quick_keypad_divider">#343942</color>
+  <color name="quick_keypad_key_pressed">#262A30</color>
+  <color name="quick_keypad_ok">#9DB4CE</color>
+  <color name="quick_keypad_ok_pressed">#7F97B2</color>
+  <color name="quick_keypad_ok_text">#14171B</color>
+  <color name="quick_keypad_accent">#D48F88</color>
+  <color name="quick_handoff_background">#16181B</color>
 </resources>

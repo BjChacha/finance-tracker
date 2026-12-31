@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /**
  * 同步读取持久化的主题偏好，用作 Provider 初始值——避免冷启动主题闪烁。
- * 首次安装（settings 表尚未迁移）或 JSON 损坏时回退默认深色主题（深墨蓝，非黑）。
+ * 首次安装（settings 表尚未迁移）或 JSON 损坏时回退默认深色主题（石墨 · 雾蓝，低饱和深灰，非纯黑）。
  */
 function readInitialPref(): ThemePref {
   return getSettingSync<ThemePref>(THEME_KEY, DEFAULT_THEME_PREF) ?? DEFAULT_THEME_PREF;

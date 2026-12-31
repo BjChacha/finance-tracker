@@ -11,13 +11,13 @@ import expo.modules.kotlin.records.Record
 class QuickKeypadThemeRecord(
   @Field val isDark: Boolean = true,
   @Field val followsSystem: Boolean = false,
-  @Field val background: String = "#0E1827",
-  @Field val surface: String = "#182840",
-  @Field val text: String = "#EEF4FB",
-  @Field val secondaryText: String = "#93A7C0",
-  @Field val border: String = "#2A3E5C",
-  @Field val primary: String = "#D6A54A",
-  @Field val onPrimary: String = "#101827",
+  @Field val background: String = "#16181B",
+  @Field val surface: String = "#1E2125",
+  @Field val text: String = "#E8EBEF",
+  @Field val secondaryText: String = "#9AA3AE",
+  @Field val border: String = "#343942",
+  @Field val primary: String = "#9DB4CE",
+  @Field val onPrimary: String = "#14171B",
 ) : Record
 
 data class QuickKeypadPalette(

@@ -2,7 +2,7 @@ import { toQuickKeypadThemePayload } from "@/lib/quick-keypad-theme";
 import { resolveTheme, type ThemePref } from "@/theme/themes";
 
 describe("toQuickKeypadThemePayload", () => {
-	it.each<ThemePref>(["light", "tiffany", "mint", "dark"])(
+	it.each<ThemePref>(["light", "tiffany", "mint", "dark", "graphite", "slate", "mono"])(
 		"maps the resolved %s theme without changing semantic colors",
 		(pref) => {
 			const theme = resolveTheme(pref, "light");

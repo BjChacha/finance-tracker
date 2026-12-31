@@ -19,14 +19,21 @@ import {
   type ThemePref,
 } from '@/theme';
 
-/** 主主题行：默认深色排第一 */
-const ROWS: { pref: ThemePref; label: string }[] = [
+/** 深色主题方向：低饱和石墨灰系列排最前，默认「石墨 · 雾蓝」；墨蓝 · 黄铜保留为可选 */
+const DARK_ROWS: { pref: ThemePref; label: string }[] = [
+  { pref: 'graphite', label: zh.appearance.graphite },
+  { pref: 'slate', label: zh.appearance.slate },
+  { pref: 'mono', label: zh.appearance.mono },
   { pref: 'dark', label: zh.appearance.dark },
+];
+
+/** 浅色 / 跟随系统 */
+const LIGHT_ROWS: { pref: ThemePref; label: string }[] = [
   { pref: 'auto', label: zh.appearance.followSystem },
   { pref: 'light', label: zh.appearance.light },
 ];
 
-/** 额外配色风格（保留旧主题，但在品牌主选项之后单独成组） */
+/** 旧配色风格（保留） */
 const EXTRA_ROWS: { pref: ThemePref; label: string }[] = [
   { pref: 'tiffany', label: zh.appearance.tiffany },
   { pref: 'mint', label: zh.appearance.mint },
@@ -39,12 +46,12 @@ const HAPTIC_ROWS: { level: HapticLevel; label: string }[] = [
   { level: 2, label: zh.appearance.hapticStrong },
 ];
 
-/** 色块预览：画布 | 主色（各一半）；auto 用 浅色画布 | 深色画布 表达“随系统” */
+/** 色块预览：画布 | 主色（各一半）；auto 用 浅色画布 | 默认深色画布 表达“随系统” */
 function ThemeSwatch({ pref, borderColor }: { pref: ThemePref; borderColor: string }) {
   const segments: { flex: number; backgroundColor: string }[] = [];
   if (pref === 'auto') {
     const l = resolveTheme('light', 'light').colors;
-    const d = resolveTheme('dark', 'dark').colors;
+    const d = resolveTheme('graphite', 'dark').colors;
     segments.push(
       { flex: 1, backgroundColor: l.background },
       { flex: 1, backgroundColor: d.background },
@@ -75,66 +82,56 @@ export default function AppearanceScreen() {
     borderColor: colors.border,
   };
 
+  const renderThemeRows = (rows: { pref: ThemePref; label: string }[]) =>
+    rows.map((row, i) => {
+      const selected = row.pref === pref;
+      return (
+        <ScalePressable
+          key={row.pref}
+          pressedScale={0.99}
+          accessibilityRole="button"
+          accessibilityState={{ selected }}
+          accessibilityLabel={row.label}
+          style={[
+            styles.row,
+            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+          ]}
+          onPress={() => setPref(row.pref)}
+        >
+          <ThemeSwatch pref={row.pref} borderColor={colors.border} />
+          <Text style={{ color: colors.text, ...typography.bodyStrong, flex: 1 }}>
+            {row.label}
+          </Text>
+          {selected ? <Icon name="check" size={20} color={colors.primary} /> : null}
+        </ScalePressable>
+      );
+    });
+
   return (
     <SecondarySheetScreen title={zh.appearance.title}>
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.background }}
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
       >
-        <View style={[styles.card, cardChrome]}>
-          {ROWS.map((row, i) => {
-            const selected = row.pref === pref;
-            return (
-              <ScalePressable
-                key={row.pref}
-                pressedScale={0.99}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={row.label}
-                style={[
-                  styles.row,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                ]}
-                onPress={() => setPref(row.pref)}
-              >
-                <ThemeSwatch pref={row.pref} borderColor={colors.border} />
-                <Text style={{ color: colors.text, ...typography.bodyStrong, flex: 1 }}>
-                  {row.label}
-                </Text>
-                {selected ? <Icon name="check" size={20} color={colors.primary} /> : null}
-              </ScalePressable>
-            );
-          })}
-        </View>
+        <Text
+          style={[
+            styles.sectionTitle,
+            { color: colors.textSecondary, marginTop: 0 },
+          ]}
+        >
+          {zh.appearance.darkTitle}
+        </Text>
+        <View style={[styles.card, cardChrome]}>{renderThemeRows(DARK_ROWS)}</View>
+
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+          {zh.appearance.lightTitle}
+        </Text>
+        <View style={[styles.card, cardChrome]}>{renderThemeRows(LIGHT_ROWS)}</View>
 
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
           {zh.appearance.moreTitle}
         </Text>
-        <View style={[styles.card, cardChrome]}>
-          {EXTRA_ROWS.map((row, i) => {
-            const selected = row.pref === pref;
-            return (
-              <ScalePressable
-                key={row.pref}
-                pressedScale={0.99}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={row.label}
-                style={[
-                  styles.row,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                ]}
-                onPress={() => setPref(row.pref)}
-              >
-                <ThemeSwatch pref={row.pref} borderColor={colors.border} />
-                <Text style={{ color: colors.text, ...typography.bodyStrong, flex: 1 }}>
-                  {row.label}
-                </Text>
-                {selected ? <Icon name="check" size={20} color={colors.primary} /> : null}
-              </ScalePressable>
-            );
-          })}
-        </View>
+        <View style={[styles.card, cardChrome]}>{renderThemeRows(EXTRA_ROWS)}</View>
 
         <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
           {zh.appearance.hapticTitle}

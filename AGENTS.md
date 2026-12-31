@@ -1,6 +1,6 @@
 # UI/UX 设计规范
 
-改动任何界面（颜色、字体、间距、圆角、动效、交互）之前，先读根目录 `DESIGN.md`：视觉方向「墨蓝 · 黄铜」、默认深色（非黑色背景）、设计令牌与评审基准。令牌定义在 `src/theme/themes.ts`、`src/theme/tokens.ts`、`src/theme/motion.ts`。
+改动任何界面（颜色、字体、间距、圆角、动效、交互）之前，先读根目录 `DESIGN.md`：默认低饱和深灰「石墨 · 雾蓝」（另可选板岩 · 灰绿、石墨 · 银白、墨蓝 · 黄铜）与设计令牌、评审基准。令牌定义在 `src/theme/themes.ts`、`src/theme/tokens.ts`、`src/theme/motion.ts`。
 
 # Expo HAS CHANGED
 
