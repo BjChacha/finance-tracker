@@ -75,6 +75,7 @@ function makeStyles(theme: AppTheme) {
       gap: 12,
       paddingVertical: 14,
     },
+    cardAfterCandidates: { marginTop: 12 },
     rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
     keyword: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
     meta: { color: colors.textSecondary, fontSize: 12 },
@@ -343,7 +344,7 @@ export default function RulesScreen() {
             </View>
           </View>
         )}
-        <View style={styles.card}>
+        <View style={[styles.card, candidates.length > 0 && styles.cardAfterCandidates]}>
           {rules.data?.length === 0 && (
             <Text style={styles.empty}>{rulesText.empty}</Text>
           )}
