@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import {
   categorizationRules,
@@ -27,7 +28,7 @@ export type RuleInput = {
 
 /** 全部规则（含停用），position 升序、再按创建时间 */
 export async function listRules(): Promise<RuleListItem[]> {
-  return db
+  return asyncDb
     .select({
       id: categorizationRules.id,
       name: categorizationRules.name,

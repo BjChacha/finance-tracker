@@ -84,7 +84,7 @@ const txSelect = {
 export async function listTransactions(filters: TxFilters): Promise<TxListItem[]> {
   const conditions = transactionConditions(filters);
 
-  return db
+  return asyncDb
     .select(txSelect)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -240,7 +240,7 @@ export async function searchTransactions({
   const conditions = tokens.map(tokenCondition);
   if (cursor) conditions.push(cursorCondition(cursor));
 
-  const rows = await db
+  const rows = await asyncDb
     .select({ ...txSelect, createdAt: transactions.createdAt })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -305,7 +305,7 @@ export async function allTimeSummary(): Promise<MonthSummary> {
 }
 
 export async function getTransactionById(id: string): Promise<TxListItem | null> {
-  const rows = db
+  const rows = asyncDb
     .select(txSelect)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))

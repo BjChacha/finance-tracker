@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { IconBubble } from '@/components/IconBubble';
@@ -30,7 +30,7 @@ type Props = {
  * 「最近交易」与「全部交易」共用，保证两处元素与点击交互完全一致；
  * 点击通过 resident editor 打开交易详情。
  */
-export function TransactionRow({ tx, showDivider = true, style, expenseContribution, showBaseAmount, hideProjectChip = false }: Props) {
+function TransactionRowImpl({ tx, showDivider = true, style, expenseContribution, showBaseAmount, hideProjectChip = false }: Props) {
   const theme = useTheme();
   const { colors } = theme;
   const { openTransaction } = useResidentEditor();
@@ -111,6 +111,12 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
     </ScalePressable>
   );
 }
+
+/**
+ * 列表行是 FlashList 的高频复用单元：data 不变时父级重渲染（例如折叠分组、主题无关状态）
+ * 不应重算每一行的主题样式与文本布局。tx 来自 react-query 缓存，引用稳定，可用浅比较 memo。
+ */
+export const TransactionRow = memo(TransactionRowImpl);
 
 function makeStyles({ colors }: AppTheme) {
   return StyleSheet.create({

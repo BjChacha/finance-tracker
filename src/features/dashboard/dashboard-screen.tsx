@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFloatingTabBarInset } from '@/components/navigation/floating-tab-bar';
+import { DeferredMount } from '@/components/motion/deferred-mount';
 import { useCategoryBreakdown } from '@/features/stats/hooks';
 import type { CategorySlice } from '@/features/stats/repository';
 import { InsightsSection } from '@/features/insights';
@@ -214,7 +215,13 @@ export function DashboardScreen() {
               onTransactions={openTransactions}
               onCategory={openCategory}
             />
-            {visibleSections.map(renderSection)}
+            {/* 首屏只渲染顶部大数字区；下方各模块按序错峰挂载（每档 70ms），
+                避免所有模块的查询与 SVG/列表节点挤在同一个 commit/IO 窗口里。 */}
+            {visibleSections.map((key, index) => (
+              <DeferredMount key={key} delayMs={index * 70}>
+                {renderSection(key)}
+              </DeferredMount>
+            ))}
           </>
         ) : null}
       </ScrollView>

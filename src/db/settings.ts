@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db, sqlite } from '@/db/client';
 import { settings } from '@/db/schema';
 
@@ -8,7 +9,7 @@ import { settings } from '@/db/schema';
 
 /** 异步读取一个设置项（JSON 反序列化）；键不存在或解析失败返回 null */
 export async function getSetting<T>(key: string): Promise<T | null> {
-  const rows = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+  const rows = await asyncDb.select().from(settings).where(eq(settings.key, key)).limit(1);
   const raw = rows[0]?.value;
   if (raw === undefined) return null;
   try {

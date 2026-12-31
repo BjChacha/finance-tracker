@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, getTableColumns, lte, or, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import { asyncDb } from '@/db/async-query';
 import { db, withTransaction } from '@/db/client';
 import {
   accounts,
@@ -35,7 +36,7 @@ const listSelection = {
 
 /** 全部规则（join 账户/分类名），启用在前，按下次运行日期排序 */
 export async function listRules(): Promise<RecurringListItem[]> {
-  return db
+  return asyncDb
     .select(listSelection)
     .from(recurringRules)
     .leftJoin(accounts, eq(recurringRules.accountId, accounts.id))
@@ -46,7 +47,7 @@ export async function listRules(): Promise<RecurringListItem[]> {
 
 /** 待确认列表：autoCreate=0 且已到期（nextRunDate <= today 且未超 endDate） */
 export async function listPendingRules(today: string): Promise<RecurringListItem[]> {
-  return db
+  return asyncDb
     .select(listSelection)
     .from(recurringRules)
     .leftJoin(accounts, eq(recurringRules.accountId, accounts.id))

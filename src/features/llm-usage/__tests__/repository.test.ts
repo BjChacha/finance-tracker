@@ -24,16 +24,19 @@ const usageRow = {
   monthCompletion: 20_000,
 };
 
-/** 第一次 select 是 llm_usage 汇总（带 where），第二次是交易表统计（await from 本身） */
+/** 第 1 次 select 是 llm_usage 汇总，第 2/3 次是交易总数与「智能」标签命中数（部分索引计数） */
 function setupSelects(
   usage: unknown[] = [usageRow],
-  stats: unknown[] = [{ generated: 5, transactions: 20 }],
+  stats: { generated?: number; transactions?: number } = { generated: 5, transactions: 20 },
 ) {
   const where = jest.fn().mockResolvedValue(usage);
+  const countAllWhere = jest.fn().mockResolvedValue([{ value: stats.transactions ?? 0 }]);
+  const countTaggedWhere = jest.fn().mockResolvedValue([{ value: stats.generated ?? 0 }]);
   mockSelect
     .mockReturnValueOnce({ from: () => ({ where }) })
-    .mockReturnValueOnce({ from: () => Promise.resolve(stats) });
-  return where;
+    .mockReturnValueOnce({ from: () => ({ where: countAllWhere }) })
+    .mockReturnValueOnce({ from: () => ({ where: countTaggedWhere }) });
+  return { where, countTaggedWhere };
 }
 
 beforeEach(() => {
@@ -42,7 +45,7 @@ beforeEach(() => {
 
 describe("smartRecognitionSummary", () => {
   it("只统计识别调用（source=nl），报告生成的花费不计入", async () => {
-    const where = setupSelects();
+    const { where } = setupSelects();
 
     const summary = await smartRecognitionSummary(new Date(2026, 10, 15));
 
@@ -63,20 +66,20 @@ describe("smartRecognitionSummary", () => {
   });
 
   it("智能生成笔数按交易标签精确匹配，并带回全部交易数作占比分母", async () => {
-    setupSelects([usageRow], [{ generated: 5, transactions: 20 }]);
+    const { countTaggedWhere } = setupSelects();
 
     const summary = await smartRecognitionSummary();
 
-    const generatedExpr = mockSelect.mock.calls[1]![0]!.generated;
-    const compiled = dialect.sqlToQuery(generatedExpr);
+    // 条件必须走迁移 0020 的部分索引谓词（instr 字面量），不能回退为 LIKE 全表扫描
+    const compiled = dialect.sqlToQuery(countTaggedWhere.mock.calls[0]![0]);
     expect(compiled.sql).toContain('"transactions"."tags"');
-    expect(compiled.params).toContain(`%"${SMART_TAG}"%`);
+    expect(compiled.sql).toMatch(/instr\(.*智能.*\) > 0/);
     expect(summary.generated).toBe(5);
     expect(summary.transactions).toBe(20);
   });
 
   it("查不到行时全部按 0 处理，界面不会显示 undefined", async () => {
-    setupSelects([], []);
+    setupSelects([], { generated: 0, transactions: 0 });
 
     const summary = await smartRecognitionSummary();
 

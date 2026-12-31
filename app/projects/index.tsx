@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DatePickerField } from '@/components/date-picker';
+import { scheduleAfterFrames } from '@/lib/after-frames';
 import { showDialog, showToast } from '@/components/dialog';
 import { ActionButton } from '@/components/form/action-button';
 import { confirmDiscard } from '@/components/form/confirm-discard';
@@ -66,7 +67,14 @@ export default function ProjectsScreen() {
   const [tab, setTab] = useState<HubTab>('active');
   const [reviewing, setReviewing] = useState<ProjectClusterSuggestion | null>(null);
   const { data: projects = [], isPending } = useProjectsWithStats();
-  const { data: discovery, isFetching: discovering } = useDiscoverProjectClusters();
+  // 聚类发现要读近 180 天未归集交易并在 JS 线程跑聚类（配置了识别服务时还会请求模型）：
+  // 等首屏渲染完成后才启动，别让项目页首屏和它抢主线程/网络。
+  const [discoveryReady, setDiscoveryReady] = useState(process.env.NODE_ENV === 'test');
+  useEffect(() => {
+    if (discoveryReady) return;
+    return scheduleAfterFrames(350, () => setDiscoveryReady(true));
+  }, [discoveryReady]);
+  const { data: discovery, isFetching: discovering } = useDiscoverProjectClusters(discoveryReady);
   const archive = useArchiveProject();
   const dismiss = useDismissCluster();
   const suggestions = discovery?.suggestions ?? [];

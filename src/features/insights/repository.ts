@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import {
   insights,
@@ -22,7 +23,7 @@ import {
 
 /** 展示中的洞察（active），生成时间倒序 */
 export async function listActiveInsights(): Promise<Insight[]> {
-  return db
+  return asyncDb
     .select()
     .from(insights)
     .where(eq(insights.status, 'active'))
@@ -42,7 +43,7 @@ export async function acknowledgeInsight(id: string): Promise<void> {
 type TxSig = { count: number; maxUpdatedAt: number };
 
 async function txSignature(): Promise<TxSig> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       count: sql<number>`COUNT(*)`.mapWith(Number),
       maxUpdatedAt: sql<number>`COALESCE(MAX(${transactions.updatedAt}), 0)`.mapWith(Number),
@@ -62,7 +63,7 @@ export async function buildCandidates(): Promise<InsightDraft[]> {
   const [budget, topExpense, rules, monthTotals, trailingTotals] = await Promise.all([
     budgetStatus('month', periodKey, today),
     topExpenseOfMonth(start, today),
-    db.select().from(recurringRules),
+    asyncDb.select().from(recurringRules),
     monthTotalsOf(periodKey),
     trailingMonthTotals(periodKey, 3),
   ]);
@@ -88,7 +89,7 @@ export async function buildCandidates(): Promise<InsightDraft[]> {
 }
 
 async function topExpenseOfMonth(start: string, end: string) {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       id: transactions.id,
       note: transactions.note,
@@ -117,7 +118,7 @@ async function categorySamples(
   // dateKey 是本地时区固化的 'YYYY-MM-DD'，截止日必须同样在本地计算，
   // 不能用 SQLite 的 date('now')（UTC）否则跨日错位
   const cutoff = dayjs().subtract(days, 'day').format('YYYY-MM-DD');
-  const rows = await db
+  const rows = await asyncDb
     .select({ amount: transactions.amountBaseCents })
     .from(transactions)
     .where(
@@ -135,7 +136,7 @@ async function categorySamples(
 /** 某月收入/支出（本位币分；支出含转账手续费折算，口径同预算/统计） */
 async function monthTotalsOf(monthKey: string) {
   const [start, end] = monthRange(monthKey);
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       income: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amountBaseCents} ELSE 0 END), 0)`.mapWith(Number),
       expense: sql<number>`COALESCE(SUM(CASE
@@ -155,13 +156,13 @@ async function monthTotalsOf(monthKey: string) {
 
 async function trailingMonthTotals(currentMonthKey: string, n: number) {
   const [y, m] = currentMonthKey.split('-').map(Number);
-  const result: { income: number; expense: number }[] = [];
+  const keys: string[] = [];
   for (let i = 1; i <= n; i++) {
     const d = new Date(y!, m! - 1 - i + 1, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    result.push(await monthTotalsOf(key));
+    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
   }
-  return result;
+  // 各月聚合互不依赖：并行查询（等 IO 线程池返回），结果保持时间顺序
+  return Promise.all(keys.map((key) => monthTotalsOf(key)));
 }
 
 /* ------------------------------ 生成与落库 ------------------------------ */

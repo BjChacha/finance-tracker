@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import { asyncDb } from '@/db/async-query';
 import { db, withTransaction } from '@/db/client';
 import {
   accounts,
@@ -24,7 +25,7 @@ import {
 
 /** 未归档项目，按 sortOrder → createdAt 排序 */
 export async function listProjects(): Promise<Project[]> {
-  return db
+  return asyncDb
     .select()
     .from(projects)
     .where(eq(projects.archived, 0))
@@ -57,7 +58,7 @@ function normalizeBudgetCents(value: number | null | undefined): number | null {
 }
 
 export async function getProjectById(id: string): Promise<Project | null> {
-  const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  const [row] = await asyncDb.select().from(projects).where(eq(projects.id, id)).limit(1);
   return row ?? null;
 }
 
@@ -126,34 +127,35 @@ const INCOME_SQL = sql<number>`CASE WHEN ${transactions.type} = 'income' THEN ${
 
 /** 项目列表 + 每笔关联交易的聚合：笔数、支出/收入（本位币分）、日期跨度、币种分布。含已归档项目。 */
 export async function listProjectsWithStats(): Promise<ProjectWithStats[]> {
-  const projectRows = await db
-    .select()
-    .from(projects)
-    .orderBy(asc(projects.archived), asc(projects.sortOrder), asc(projects.createdAt));
-
-  const totals = await db
-    .select({
-      projectId: transactions.projectId,
-      txCount: sql<number>`COUNT(*)`.mapWith(Number),
-      expenseBaseCents: sql<number>`COALESCE(SUM(${EXPENSE_CONTRIBUTION_SQL}), 0)`.mapWith(Number),
-      incomeBaseCents: sql<number>`COALESCE(SUM(${INCOME_SQL}), 0)`.mapWith(Number),
-      minDateKey: sql<string | null>`MIN(${transactions.dateKey})`,
-      maxDateKey: sql<string | null>`MAX(${transactions.dateKey})`,
-    })
-    .from(transactions)
-    .where(isNotNull(transactions.projectId))
-    .groupBy(transactions.projectId);
-
-  const currencyRows = await db
-    .select({
-      projectId: transactions.projectId,
-      currency: transactions.currency,
-      txCount: sql<number>`COUNT(*)`.mapWith(Number),
-      totalCents: sql<number>`COALESCE(SUM(${EXPENSE_CONTRIBUTION_SQL}), 0)`.mapWith(Number),
-    })
-    .from(transactions)
-    .where(isNotNull(transactions.projectId))
-    .groupBy(transactions.projectId, transactions.currency);
+  // 三个聚合互不依赖：并行走只读异步连接，避免 JS 线程被三次同步查询串起来阻塞
+  const [projectRows, totals, currencyRows] = await Promise.all([
+    asyncDb
+      .select()
+      .from(projects)
+      .orderBy(asc(projects.archived), asc(projects.sortOrder), asc(projects.createdAt)),
+    asyncDb
+      .select({
+        projectId: transactions.projectId,
+        txCount: sql<number>`COUNT(*)`.mapWith(Number),
+        expenseBaseCents: sql<number>`COALESCE(SUM(${EXPENSE_CONTRIBUTION_SQL}), 0)`.mapWith(Number),
+        incomeBaseCents: sql<number>`COALESCE(SUM(${INCOME_SQL}), 0)`.mapWith(Number),
+        minDateKey: sql<string | null>`MIN(${transactions.dateKey})`,
+        maxDateKey: sql<string | null>`MAX(${transactions.dateKey})`,
+      })
+      .from(transactions)
+      .where(isNotNull(transactions.projectId))
+      .groupBy(transactions.projectId),
+    asyncDb
+      .select({
+        projectId: transactions.projectId,
+        currency: transactions.currency,
+        txCount: sql<number>`COUNT(*)`.mapWith(Number),
+        totalCents: sql<number>`COALESCE(SUM(${EXPENSE_CONTRIBUTION_SQL}), 0)`.mapWith(Number),
+      })
+      .from(transactions)
+      .where(isNotNull(transactions.projectId))
+      .groupBy(transactions.projectId, transactions.currency),
+  ]);
 
   const totalsByProject = new Map<string, (typeof totals)[number]>();
   for (const row of totals) {
@@ -275,7 +277,7 @@ export async function listClusterableTransactions(
   if (todayDay === null) return [];
   const minDateKey = dayNumberToDateKey(todayDay - CLUSTER_LOOKBACK_DAYS);
   const parent = alias(categories, 'cluster_parent_categories');
-  const rows = await db
+  const rows = await asyncDb
     .select({
       id: transactions.id,
       dateKey: transactions.dateKey,
@@ -387,7 +389,7 @@ function toTxListItem(row: DetailTxRow): TxListItem {
 }
 
 function detailQuery() {
-  return db
+  return asyncDb
     .select(detailTxSelect)
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
