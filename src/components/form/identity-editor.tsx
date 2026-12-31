@@ -83,7 +83,7 @@ export function IdentityEditor({ title, initial, icons, colors: options, placeho
             <Text style={[styles.label, { color: colors.textSecondary }]}>{formLabels.icon}</Text>
             <View style={styles.grid}>
               {visibleIcons.map((option) => (
-                <Pressable key={option} accessibilityRole="radio" accessibilityLabel={option} accessibilityState={{ checked: icon === option }} onPress={() => setIcon(option)} style={({ pressed }) => [styles.option, { borderColor: icon === option ? colors.primary : colors.border, backgroundColor: icon === option ? `${colors.primary}20` : colors.background, opacity: pressed ? 0.6 : 1 }]}>
+                <Pressable key={option} accessibilityRole="radio" accessibilityLabel={option} accessibilityState={{ checked: icon === option }} onPress={() => setIcon(option)} style={({ pressed }) => [styles.option, { borderColor: icon === option ? colors.primary : colors.border, backgroundColor: icon === option ? colors.selection : colors.background, opacity: pressed ? 0.6 : 1 }]}>
                   <Icon name={option} size={22} color={colors.text} />
                 </Pressable>
               ))}
@@ -123,11 +123,11 @@ const styles = StyleSheet.create({
   preview: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 20, marginBottom: 4 },
   previewText: { fontSize: 18, fontWeight: "600", flex: 1 },
   label: { fontSize: 13, fontWeight: "600", marginTop: 16, marginBottom: 10 },
-  input: { minHeight: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
+  input: { minHeight: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   expand: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  option: { width: 48, height: 48, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  swatch: { width: 28, height: 28, borderRadius: 14 },
+  option: { width: 48, height: 48, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  swatch: { width: 28, height: 28, borderRadius: 16 },
   check: { position: "absolute", right: 1, bottom: 1, borderRadius: 8, padding: 2 },
   actions: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
 });

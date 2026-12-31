@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     paddingHorizontal: 16,
     paddingVertical: 9,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   cancelLabel: {
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   doneBtn: {
     paddingHorizontal: 18,
     paddingVertical: 9,
-    borderRadius: 12,
+    borderRadius: 16,
   },
   doneLabel: {
     fontSize: 14,

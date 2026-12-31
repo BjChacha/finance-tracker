@@ -45,7 +45,12 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/components/Icon", () => ({ Icon: () => null }));
 jest.mock("@/theme", () => ({
-  motion: { fast: 80 },
+  motion: {
+    fast: 80,
+    press: 45,
+    spring: { snappy: { damping: 18, stiffness: 320, mass: 0.8 } },
+    curve: { out: [0.23, 1, 0.32, 1] },
+  },
   useTheme: () => ({
     colors: {
       primary: "#F59E0B",

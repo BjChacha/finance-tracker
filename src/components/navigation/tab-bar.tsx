@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/Icon";
 import { dashboardText as copy } from '@/features/dashboard/labels';
-import { useTheme } from "@/theme";
+import { useTheme, withAlpha } from "@/theme";
 import {
 	FLOATING_TAB_BAR_BOTTOM_GAP,
 	FLOATING_TAB_BAR_HEIGHT,
@@ -104,7 +104,13 @@ function AnimatedTabItem(props: {
 					]}
 				>
 					<Icon name={TAB_ICONS[name]} size={22} color={theme.colors.primary} />
-					<Text style={[styles.tabLabel, { color: theme.colors.primary }]}>
+					<Text
+						style={[
+							styles.tabLabel,
+							styles.tabLabelActive,
+							{ color: theme.colors.primary },
+						]}
+					>
 						{TAB_TITLES[name]}
 					</Text>
 				</Animated.View>
@@ -155,7 +161,7 @@ export function FloatingTabBar(props: {
 			<View
 				style={[
 					styles.tabBarSurface,
-					{ borderColor: `${theme.colors.border}B8` },
+					{ borderColor: theme.dark ? withAlpha(theme.colors.text, 0.1) : theme.colors.border },
 				]}
 			>
 				<View
@@ -174,7 +180,7 @@ export function FloatingTabBar(props: {
 							pointerEvents="none"
 							style={[
 								StyleSheet.absoluteFill,
-								{ backgroundColor: `${theme.colors.card}F2` },
+								{ backgroundColor: theme.colors.card },
 							]}
 						/>
 					)}
@@ -192,7 +198,7 @@ export function FloatingTabBar(props: {
 								styles.tabHighlight,
 								{
 									width: indicatorWidth,
-									backgroundColor: `${theme.colors.primary}18`,
+									backgroundColor: theme.colors.selection,
 								},
 								{ transform: [{ translateX: props.pillTranslateX }] },
 							]}
@@ -219,7 +225,7 @@ export function FloatingTabBar(props: {
 								styles.divider,
 								{
 									backgroundColor: theme.dark
-										? `${theme.colors.textSecondary}38`
+										? withAlpha(theme.colors.text, 0.12)
 										: theme.colors.border,
 								},
 							]}
@@ -312,5 +318,6 @@ const styles = StyleSheet.create({
 		bottom: 0,
 		left: 0,
 	},
-	tabLabel: { fontSize: 11 },
+	tabLabel: { fontSize: 11, fontWeight: '500', letterSpacing: 0.2 },
+	tabLabelActive: { fontWeight: '700' },
 });

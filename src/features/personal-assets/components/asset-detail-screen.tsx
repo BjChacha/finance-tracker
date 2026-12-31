@@ -15,7 +15,7 @@ import { useResidentEditor } from '@/components/navigation/resident-editor-sheet
 import { zh } from '@/i18n/zh';
 import { todayKey } from '@/lib/date';
 import { formatCents, formatCentsWithSymbol, parseMoneyToCents } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 import type { PersonalAsset } from '@/db/schema';
 import type { TxListItem } from '@/features/transactions';
 import { useAccountBalances } from '@/features/accounts';
@@ -292,7 +292,7 @@ export function AssetDetailScreen({ assetId }: { assetId: string }) {
                 <View
                   style={[
                     styles.statusChip,
-                    { backgroundColor: asset.installmentClosedDateKey ? `${colors.textSecondary}22` : `${colors.primary}22` },
+                    { backgroundColor: asset.installmentClosedDateKey ? withAlpha(colors.textSecondary, 0.14) : withAlpha(colors.primary, 0.14) },
                   ]}
                 >
                   <Text
@@ -882,7 +882,7 @@ export function AssetListItem({
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 12, padding: 16, marginBottom: 10 },
+  card: { borderRadius: 16, padding: 16, marginBottom: 10 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusChip: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   infoList: { marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 2 },
@@ -940,7 +940,7 @@ const styles = StyleSheet.create({
   },
   incomeRangeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   incomeRangeChip: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     minHeight: 44,
     paddingHorizontal: 8,
   },
@@ -974,7 +974,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     paddingVertical: 12,
   },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
@@ -982,7 +982,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 12,
     marginBottom: 8,
   },

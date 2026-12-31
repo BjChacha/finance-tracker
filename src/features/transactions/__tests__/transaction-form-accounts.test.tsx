@@ -5,6 +5,7 @@ import * as Reanimated from "react-native-reanimated";
 import { useAccountBalances } from "@/features/accounts";
 import { useCategoryTree } from "@/features/categories";
 import { zh } from "@/i18n/zh";
+import { DEFAULT_THEME_PREF, resolveTheme } from "@/theme";
 import {
   TransactionForm,
   type TransactionFormHandle,
@@ -173,14 +174,17 @@ describe("TransactionForm inline account picker", () => {
     expect(screen.getByTestId("destination-account-all")).toHaveTextContent(zh.tx.accountAll(5));
     expect(screen.queryByTestId("destination-account-chip-a1")).toBeNull();
 
-    expect(
-      StyleSheet.flatten(screen.getByTestId("source-account-chip-a1").props.style)
-        .backgroundColor,
-    ).toBe("#F59E0B");
-    expect(
-      StyleSheet.flatten(screen.getByTestId("destination-account-chip-a2").props.style)
-        .backgroundColor,
-    ).toBe("#3B82F6");
+    const theme = resolveTheme(DEFAULT_THEME_PREF, "light");
+    const sourceChip = StyleSheet.flatten(
+      screen.getByTestId("source-account-chip-a1").props.style,
+    );
+    const destinationChip = StyleSheet.flatten(
+      screen.getByTestId("destination-account-chip-a2").props.style,
+    );
+    expect(sourceChip.backgroundColor).toBe(theme.colors.selection);
+    expect(sourceChip.borderColor).toBe(theme.colors.primary);
+    expect(destinationChip.backgroundColor).toBe(theme.colors.selection);
+    expect(destinationChip.borderColor).toBe(theme.colors.transfer);
 
     fireEvent.press(screen.getByTestId("source-account-all"));
     fireEvent.changeText(screen.getByTestId("source-account-search"), "现金");

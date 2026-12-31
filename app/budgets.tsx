@@ -209,7 +209,7 @@ export default function BudgetsScreen() {
           {
             translateY: withTiming(0, {
               duration: motion.enter,
-              easing: Easing.out(Easing.cubic),
+              easing: Easing.bezier(...motion.curve.out),
             }),
           },
         ],
@@ -230,7 +230,7 @@ export default function BudgetsScreen() {
                 style={[styles.segment, active && styles.segmentActive]}
                 onPress={() => selectPeriod(p)}
               >
-                <Text style={{ color: active ? colors.onPrimary : colors.textSecondary, fontSize: 14, fontWeight: '600' }}>
+                <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: 14, fontWeight: '600' }}>
                   {zh.budgets.periods[p]}
                 </Text>
               </Pressable>
@@ -495,26 +495,25 @@ function makeStyles({ colors }: AppTheme) {
     segmentWrap: {
       flexDirection: 'row',
       backgroundColor: colors.card,
-      borderRadius: 10,
+      borderRadius: 14,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       padding: 3,
-      margin: 12,
+      margin: 16,
       marginBottom: 0,
     },
-    segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
-    segmentActive: { backgroundColor: colors.primary },
+    segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10 },
+    segmentActive: { backgroundColor: colors.selection },
     monthBar: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.card,
-      paddingVertical: 10,
-      marginTop: 12,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
+      paddingVertical: 8,
+      marginTop: 4,
     },
     monthArrow: { paddingHorizontal: 24, paddingVertical: 4 },
     monthTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
-    card: { borderRadius: 12, padding: 16, marginBottom: 10 },
+    card: { borderRadius: 16, padding: 16, marginBottom: 10 },
     cardTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
     sectionTitle: { color: colors.textSecondary, fontSize: 13 },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -549,7 +548,7 @@ function makeStyles({ colors }: AppTheme) {
       borderRadius: 16,
       borderWidth: 1,
     },
-    saveBtn: { borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 20 },
+    saveBtn: { borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 20 },
     saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600' },
     deleteBtn: { alignItems: 'center', paddingVertical: 14, marginTop: 4 },
   });

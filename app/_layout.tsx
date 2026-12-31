@@ -191,7 +191,10 @@ function AppShell() {
 	}
 
 	return (
-		<View style={styles.appRoot} onLayout={onAppLayout}>
+		<View
+			style={[styles.appRoot, { backgroundColor: theme.colors.background }]}
+			onLayout={onAppLayout}
+		>
 			<ResidentEditorSheetProvider>
 				<Seeder />
 				<RecurringCatchUpRunner />

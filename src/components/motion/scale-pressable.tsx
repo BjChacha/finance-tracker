@@ -40,17 +40,19 @@ export function ScalePressable({
   const pressed = useRef(false);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.get() }],
   }));
 
   const handlePressIn = useCallback<NonNullable<PressableProps['onPressIn']>>(
     (event) => {
       pressed.current = true;
-      scale.value = withTiming(pressedScale, {
-        duration: motion.press,
-        easing: Easing.out(Easing.cubic),
-        reduceMotion: ReduceMotion.System,
-      });
+      scale.set(
+        withTiming(pressedScale, {
+          duration: motion.press,
+          easing: Easing.bezier(...motion.curve.out),
+          reduceMotion: ReduceMotion.System,
+        }),
+      );
       onPressIn?.(event);
     },
     [onPressIn, pressedScale, scale],
@@ -60,7 +62,12 @@ export function ScalePressable({
     (event) => {
       if (pressed.current) {
         pressed.current = false;
-        scale.value = withSpring(1, motion.spring.snappy);
+        scale.set(
+          withSpring(1, {
+            ...motion.spring.snappy,
+            reduceMotion: ReduceMotion.System,
+          }),
+        );
       }
       onPressOut?.(event);
     },

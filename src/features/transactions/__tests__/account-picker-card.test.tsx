@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
 import { Keyboard, StyleSheet } from "react-native";
 import { zh } from "@/i18n/zh";
+import { DEFAULT_THEME_PREF, resolveTheme } from "@/theme";
 import {
   AccountPickerCard,
   type AccountPickerOption,
@@ -178,7 +179,7 @@ describe("AccountPickerCard", () => {
     expect(screen.queryByPlaceholderText(zh.tx.accountSearch)).toBeNull();
   });
 
-  it("选中胶囊应用 accentColor 并正确暴露无障碍状态，长名称限宽且单行省略", () => {
+  it("选中胶囊用 selection 底 + accentColor 描边并正确暴露无障碍状态，长名称限宽且单行省略", () => {
     render(
       <ControlledCard initialSelectedId="a5" accentColor="#3B82F6" visibleCount={4} />,
     );
@@ -186,7 +187,8 @@ describe("AccountPickerCard", () => {
     const selectedChip = screen.getByRole("radio", { name: sixAccounts[4]!.name });
     expect(selectedChip.props.accessibilityState).toEqual({ checked: true });
     const chipStyle = StyleSheet.flatten(selectedChip.props.style);
-    expect(chipStyle.backgroundColor).toBe("#3B82F6");
+    const theme = resolveTheme(DEFAULT_THEME_PREF, "light");
+    expect(chipStyle.backgroundColor).toBe(theme.colors.selection);
     expect(chipStyle.borderColor).toBe("#3B82F6");
     expect(chipStyle.maxWidth).toBe("100%");
 

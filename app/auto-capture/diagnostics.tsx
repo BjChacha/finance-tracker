@@ -289,7 +289,7 @@ export default function AutoCaptureDiagnosticsScreen() {
 }
 
 const styles = StyleSheet.create({
-  guideCard: { borderRadius: 14, padding: 16, gap: 8 },
+  guideCard: { borderRadius: 16, padding: 16, gap: 8 },
   guideTitle: { fontSize: 15, fontWeight: '700' },
   guideStep: { fontSize: 13, lineHeight: 19 },
   btnRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: { fontSize: 12, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 14, overflow: 'hidden' },
+  card: { borderRadius: 16, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   testBtn: {
     paddingVertical: 13,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },

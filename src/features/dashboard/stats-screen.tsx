@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CalendarHeat,
@@ -24,7 +24,7 @@ import { weekdaySummary } from '@/features/stats/weekday-model';
 import { transactionParams } from '@/features/transactions/filters';
 import { dayjs } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { radius, useTheme, withAlpha } from '@/theme';
 import {
   Card,
   dashboardStyles,
@@ -163,27 +163,37 @@ export function StatsScreen() {
             {range.start} — {range.end}
           </Text>
           <View style={dashboardStyles.row}>
-            {(['expense', 'income'] as const).map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: value === type }}
-                onPress={() => setType(value)}
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 10,
-                  backgroundColor: type === value ? colors.primary : colors.card,
-                }}
-              >
-                <Text
-                  style={{ color: type === value ? colors.onPrimary : colors.text }}
+            {(['expense', 'income'] as const).map((value) => {
+              const selected = type === value;
+              return (
+                <ScalePressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => setType(value)}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    padding: 12,
+                    borderRadius: radius.md + 2,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: selected
+                      ? withAlpha(colors.primary, 0.5)
+                      : colors.border,
+                    backgroundColor: selected ? colors.selection : colors.card,
+                  }}
                 >
-                  {copy[value]}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={{
+                      color: selected ? colors.primary : colors.textSecondary,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {copy[value]}
+                  </Text>
+                </ScalePressable>
+              );
+            })}
           </View>
           <Card title={copy.categoryAnalysis} action={breakdownTabs}>
             <QueryNotice queries={[categories]} />

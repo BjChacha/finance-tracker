@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     marginBottom: 4,
@@ -857,7 +857,7 @@ const styles = StyleSheet.create({
   subChip: { paddingHorizontal: 10, paddingVertical: 5 },
   installmentCard: {
     marginTop: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
   },

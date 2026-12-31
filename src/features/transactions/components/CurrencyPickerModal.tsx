@@ -36,7 +36,7 @@ export function CurrencyPickerModal({ visible, selected, accentColor, onSelect, 
               return (
                 <Pressable
                   key={code}
-                  style={[styles.row, isSelected && { backgroundColor: `${colors.primary}18` }]}
+                  style={[styles.row, isSelected && { backgroundColor: colors.selection }]}
                   onPress={() => {
                     onSelect(code);
                     onClose();
@@ -71,7 +71,7 @@ function makeStyles({ colors }: AppTheme) {
       justifyContent: 'center',
       padding: 24,
     },
-    sheet: { borderRadius: 14, padding: 8, maxHeight: '80%' },
+    sheet: { borderRadius: 16, padding: 8, maxHeight: '80%' },
     title: {
       color: colors.textSecondary,
       fontSize: 13,

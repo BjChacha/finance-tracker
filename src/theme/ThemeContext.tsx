@@ -2,7 +2,7 @@ import { Appearance, useColorScheme } from 'react-native';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSettingSync, setSetting } from '@/db/settings';
 import { syncQuickKeypadTheme } from '@/lib/quickKeypad';
-import { resolveTheme, type AppTheme, type ThemePref } from './themes';
+import { DEFAULT_THEME_PREF, resolveTheme, type AppTheme, type ThemePref } from './themes';
 
 const THEME_KEY = 'theme';
 
@@ -16,10 +16,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /**
  * 同步读取持久化的主题偏好，用作 Provider 初始值——避免冷启动主题闪烁。
- * 首次安装（settings 表尚未迁移）或 JSON 损坏时回退 'auto'。
+ * 首次安装（settings 表尚未迁移）或 JSON 损坏时回退默认深色主题（深墨蓝，非黑）。
  */
 function readInitialPref(): ThemePref {
-  return getSettingSync<ThemePref>(THEME_KEY, 'auto') ?? 'auto';
+  return getSettingSync<ThemePref>(THEME_KEY, DEFAULT_THEME_PREF) ?? DEFAULT_THEME_PREF;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -51,11 +51,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 /**
  * 当前主题对象（保持 `useTheme(): AppTheme` 历史调用契约）。
  * 正常渲染树内由 ThemeProvider 提供；异常路径（如 ErrorBoundary 在 Provider 之外）
- * 回退到 auto + 系统色，确保不会因缺 Provider 而崩溃。
+ * 回退到默认深色主题，确保不会因缺 Provider 而崩溃。
  */
 export function useTheme(): AppTheme {
   const ctx = useContext(ThemeContext);
-  return ctx ? ctx.theme : resolveTheme('auto', Appearance.getColorScheme());
+  return ctx ? ctx.theme : resolveTheme(DEFAULT_THEME_PREF, Appearance.getColorScheme());
 }
 
 /** 主题偏好读写（供选择器页） */
@@ -64,8 +64,8 @@ export function useThemePref(): ThemeContextValue {
   if (ctx) return ctx;
   // 兜底：正常渲染树内不会走到
   return {
-    theme: resolveTheme('auto', Appearance.getColorScheme()),
-    pref: 'auto',
+    theme: resolveTheme(DEFAULT_THEME_PREF, Appearance.getColorScheme()),
+    pref: DEFAULT_THEME_PREF,
     setPref: () => {},
   };
 }

@@ -26,7 +26,7 @@ export function AutomaticBackupPanel({ working, onRestore }: { working: boolean;
     </Pressable>
   );
   return (
-    <View style={{ padding: 16, borderRadius: 12, marginBottom: 16, backgroundColor: colors.card, gap: 8 }}>
+    <View style={{ padding: 16, borderRadius: 16, marginBottom: 16, backgroundColor: colors.card, gap: 8 }}>
       <Text style={{ color: colors.text, fontWeight: '600', fontSize: 17 }}>{labels.title}</Text>
       <Text style={{ color: colors.textSecondary, lineHeight: 20 }}>{labels.schedule}</Text>
       {config.error ? <Text style={{ color: colors.expense }}>{config.error.message}</Text> : null}

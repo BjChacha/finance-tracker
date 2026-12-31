@@ -481,7 +481,7 @@ export default function UpdateScreen() {
 }
 
 const styles = StyleSheet.create({
-	card: { borderRadius: 12, padding: 16, marginBottom: 12 },
+	card: { borderRadius: 16, padding: 16, marginBottom: 12 },
 	infoRow: {
 		flexDirection: "row",
 		justifyContent: "space-between",
@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
 	primaryButton: {
 		alignItems: "center",
 		justifyContent: "center",
-		borderRadius: 12,
+		borderRadius: 16,
 		paddingVertical: 14,
 	},
 	progressTrack: {

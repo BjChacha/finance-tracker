@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -16,7 +16,7 @@ import { sparklineGeometry } from '@/features/stats/charts/sparkline-geometry';
 import type { DateRange } from '@/lib/analytics-range';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { trendColor } from '@/lib/trend';
-import { useTheme } from '@/theme';
+import { typography, useTheme } from '@/theme';
 import { dashboardStyles, QueryNotice } from './components';
 import { dashboardText as copy } from './labels';
 
@@ -44,7 +44,7 @@ export function AssetSummary({
   return (
     <View
       style={{
-        borderTopWidth: 1,
+        borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border,
         paddingTop: 14,
       }}
@@ -64,7 +64,7 @@ export function AssetSummary({
             }}
           >
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
+            <Text style={{ color: colors.textSecondary, ...typography.overline }}>
               {copy.assetSummary}
             </Text>
             <Text
@@ -73,7 +73,7 @@ export function AssetSummary({
               adjustsFontSizeToFit
               style={[
                 dashboardStyles.number,
-                { color: colors.text, fontSize: 21 },
+                { color: colors.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
               ]}
             >
               {formatCentsWithSymbol(data.closing.netWorth)}
@@ -84,7 +84,7 @@ export function AssetSummary({
                   data.accounts.length && delta !== 0
                     ? trendColor(delta, true, colors)
                     : colors.textSecondary,
-                fontSize: 11,
+                ...typography.caption,
               }}
             >
               {data.accounts.length
@@ -120,7 +120,7 @@ export function AssetSummary({
                     strokeDasharray="3 3"
                   />
                 )}
-                {geometry.areaPath ? (
+                {geometry.areaPath && data.points.length >= 3 ? (
                   <Path
                     d={geometry.areaPath}
                     fill={`url(#${gradientId})`}

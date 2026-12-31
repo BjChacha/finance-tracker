@@ -30,7 +30,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { SingleLineTextInput } from "@/components/single-line-text-input";
-import { motion, useTheme } from "@/theme";
+import { elevation, motion, radius, typography, useTheme } from "@/theme";
 
 type SearchSheetScreenProps = {
 	query: string;
@@ -225,7 +225,7 @@ export function SearchSheetScreen({
 					style={styles.cancelButton}
 					onPress={dismiss}
 				>
-					<Text style={[styles.cancelText, { color: colors.onPrimary }]}>
+					<Text style={[styles.cancelText, { color: colors.primary }]}>
 						{cancelLabel}
 					</Text>
 				</Pressable>
@@ -248,7 +248,7 @@ export function SearchSheetScreen({
 						{ backgroundColor: colors.background, borderColor: colors.border },
 					]}
 				>
-					<View style={[styles.sheetHeader, { backgroundColor: colors.card }]}>
+					<View style={[styles.sheetHeader, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
 						<Text style={[styles.sheetTitle, { color: colors.text }]}>
 							{sheetTitle}
 						</Text>
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
 		bottom: 0,
 		left: 0,
 	},
-	scrim: { backgroundColor: "#000000" },
+	scrim: { backgroundColor: "#040A12" },
 	searchRow: {
 		position: "absolute",
 		left: 0,
@@ -291,10 +291,10 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderRadius: 14,
+		borderRadius: radius.lg,
 		paddingHorizontal: 12,
 		gap: 8,
-		boxShadow: "0 6px 20px rgba(0, 0, 0, 0.18)",
+		boxShadow: elevation.raised,
 	},
 	input: {
 		flex: 1,
@@ -318,14 +318,14 @@ const styles = StyleSheet.create({
 		position: "absolute",
 		left: 0,
 		right: 0,
-		borderTopLeftRadius: 28,
-		borderTopRightRadius: 28,
-		boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.18)",
+		borderTopLeftRadius: radius.xxl,
+		borderTopRightRadius: radius.xxl,
+		boxShadow: elevation.sheet,
 	},
 	sheetSurface: {
 		flex: 1,
-		borderTopLeftRadius: 28,
-		borderTopRightRadius: 28,
+		borderTopLeftRadius: radius.xxl,
+		borderTopRightRadius: radius.xxl,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
 		borderBottomWidth: 0,
@@ -338,6 +338,6 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: "rgba(128, 128, 128, 0.22)",
 	},
-	sheetTitle: { fontSize: 16, fontWeight: "600" },
+	sheetTitle: { ...typography.title },
 	sheetBody: { flex: 1 },
 });

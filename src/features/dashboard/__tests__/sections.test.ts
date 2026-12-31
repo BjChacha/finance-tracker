@@ -19,8 +19,8 @@ describe('normalizeLayout', () => {
       'highlights',
       'categories',
       'insights',
-      'report',
       'assets',
+      'report',
       'pace',
     ]);
   });

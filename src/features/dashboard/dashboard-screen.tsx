@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFloatingTabBarInset } from '@/components/navigation/floating-tab-bar';
 import { useCategoryBreakdown } from '@/features/stats/hooks';
 import type { CategorySlice } from '@/features/stats/repository';
@@ -10,7 +10,7 @@ import { LatestReportCard } from '@/features/reports/components/latest-report-ca
 import { reportsText } from '@/features/reports/labels';
 import { TransactionRow } from '@/features/transactions/components/TransactionRow';
 import { transactionParams } from '@/features/transactions/filters';
-import { useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 import { AssetSummary } from './asset-summary';
 import { CategoryList } from './category-list';
 import {
@@ -160,8 +160,10 @@ export function DashboardScreen() {
             <View
               style={{
                 backgroundColor: colors.card,
-                borderRadius: 12,
-                paddingHorizontal: 12,
+                borderRadius: radius.lg,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: colors.border,
+                paddingHorizontal: 14,
                 overflow: 'hidden',
               }}
             >

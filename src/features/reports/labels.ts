@@ -34,7 +34,7 @@ export const reportsText = {
 	latestTag: "最新一期",
 	autoScheduleHint: "周期结束后首次打开应用时自动生成，之后可直接回看",
 	pendingTitle: "本期报告还没生成",
-	pendingBody: "等这个周期结束后，第一次打开应用时会自动生成，不需要手动操作。",
+	pendingBody: "周期结束后会自动生成，无需手动操作。",
 
 	// —— 详情区块 ——
 	moodTitle: "本期消费情绪",

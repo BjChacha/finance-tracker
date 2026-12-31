@@ -54,7 +54,7 @@ export function SlidingIndicator({
     }
     translateX.value = withTiming(target, {
       duration: motion.tab,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(...motion.curve.out),
       reduceMotion: ReduceMotion.System,
     });
   }, [index, step, translateX]);

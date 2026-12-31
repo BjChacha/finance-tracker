@@ -55,7 +55,7 @@ export function ActionButton({ label, onPress, disabled = false, pending = false
       accessibilityState={{ disabled: unavailable, busy }}
       disabled={unavailable}
       onPress={() => void activate()}
-      onPressIn={() => scale.set(withTiming(0.96, { duration: motion.press, easing: Easing.out(Easing.cubic) }))}
+      onPressIn={() => scale.set(withTiming(0.96, { duration: motion.press, easing: Easing.bezier(...motion.curve.out) }))}
       onPressOut={() => scale.set(withSpring(1, motion.spring.snappy))}
       style={[styles.button, { backgroundColor: colors.primary, opacity: unavailable && !busy ? 0.45 : 1 }, animatedStyle]}
     >

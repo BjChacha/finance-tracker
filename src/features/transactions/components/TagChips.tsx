@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
+  FadeIn,
+  FadeOut,
   ReduceMotion,
-  ZoomIn,
-  ZoomOut,
 } from 'react-native-reanimated';
 import { useShakeAnimation } from '@/components/motion/use-shake-animation';
 import { motion, useTheme } from '@/theme';
@@ -35,8 +35,8 @@ export function TagChips({ tags, rejected = false, style }: Props) {
       {tags.map((tag) => (
         <Animated.View
           key={tag}
-          entering={ZoomIn.duration(motion.base).reduceMotion(ReduceMotion.System)}
-          exiting={ZoomOut.duration(motion.fast).reduceMotion(ReduceMotion.System)}
+          entering={FadeIn.duration(motion.fast).reduceMotion(ReduceMotion.System)}
+          exiting={FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System)}
           style={[styles.chip, { borderColor: colors.primary }]}
         >
           <Text style={[styles.label, { color: colors.primary }]} numberOfLines={1}>

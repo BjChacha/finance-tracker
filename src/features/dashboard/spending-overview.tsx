@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { ContrastProgressBar } from '@/components/motion/contrast-progress-bar';
 import { RollingNumber } from '@/components/motion/rolling-number';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useBudgetStatus } from '@/features/budgets';
 import { useCategoryBreakdown } from '@/features/stats/hooks';
 import type { CategorySlice } from '@/features/stats/repository';
@@ -14,7 +15,7 @@ import { amountChange, type DateRange, type PeriodSelection } from '@/lib/analyt
 import { dayjs } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { trendColor } from '@/lib/trend';
-import { useTheme } from '@/theme';
+import { radius, typography, useTheme } from '@/theme';
 import { Amount, dashboardStyles, QueryNotice } from './components';
 import { dashboardText as copy } from './labels';
 
@@ -77,129 +78,146 @@ export function SpendingOverview({
   // 区间跨年时（「全部时间」）必须带年份，否则 2019→2026 的历史会显示成「10.09—11.11」
   const crossYear = range.start.slice(0, 4) !== range.end.slice(0, 4);
   const rangeFmt = crossYear ? 'YYYY.MM.DD' : 'MM.DD';
+  const surfaceBorder = colors.border;
   return (
-    <View style={{ gap: 12 }}>
-      <View style={dashboardStyles.between}>
-        <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-          {copy.periodExpense}
-        </Text>
-        <Text
-          style={{
-            color: colors.textSecondary,
-            fontSize: 10,
-            flexShrink: 1,
-            textAlign: 'right',
-          }}
-        >
-          {dayjs(range.start).format(rangeFmt)}—
-          {dayjs(range.end).format(rangeFmt)}
-          {comparison && comparisonStart
-            ? ` · ${copy.versus} ${comparisonStart}—${dayjs(comparison.end).format('MM.DD')}${comparisonClamped ? copy.samePeriodSuffix : ''}`
-            : ` · ${copy.allHistory}`}
-        </Text>
-      </View>
-      <QueryNotice queries={[totals, previous]} />
-      {totals.data && (change || !comparable) && (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${copy.periodExpense} ${copy.details}`}
-            onPress={() => onTransactions('expense')}
+    <View style={{ gap: 14 }}>
+      {/* 主视觉卡：本期支出 + 环比 + 收入/结余；预算收进卡内底部行，不再单独占一张空卡 */}
+      <View
+        style={[
+          styles.heroCard,
+          { backgroundColor: colors.card, borderColor: surfaceBorder },
+        ]}
+      >
+        <View style={dashboardStyles.between}>
+          <Text style={[styles.overline, { color: colors.textSecondary }]}>
+            {copy.periodExpense}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.range, { color: colors.textSecondary }]}
           >
-            <RollingNumber
-              value={totals.data.expense}
-              formatted={formatCentsWithSymbol(totals.data.expense)}
-              fontSize={36}
-              fontWeight="600"
-              letterSpacing={-0.8}
-              color={colors.text}
-              selectable
+            {dayjs(range.start).format(rangeFmt)}—
+            {dayjs(range.end).format(rangeFmt)}
+            {comparison && comparisonStart
+              ? ` · ${copy.versus} ${comparisonStart}—${dayjs(comparison.end).format('MM.DD')}${comparisonClamped ? copy.samePeriodSuffix : ''}`
+              : ` · ${copy.allHistory}`}
+          </Text>
+        </View>
+        <QueryNotice queries={[totals, previous]} />
+        {totals.data && (change || !comparable) && (
+          <>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel={`${copy.periodExpense} ${copy.details}`}
+              onPress={() => onTransactions('expense')}
+              style={{ gap: 4 }}
+            >
+              <RollingNumber
+                value={totals.data.expense}
+                formatted={formatCentsWithSymbol(totals.data.expense)}
+                fontSize={36}
+                fontWeight="700"
+                letterSpacing={-0.8}
+                color={colors.text}
+                selectable
+              />
+              {change && (
+                <Text
+                  style={{
+                    color: trendColor(change.delta, false, colors),
+                    ...typography.subhead,
+                  }}
+                >
+                  {change.delta === 0
+                    ? copy.sameSpending
+                    : `${change.percent === null ? copy.newExpense : comparisonClamped ? copy.versusPreviousSamePeriod : copy.versusPrevious} ${change.delta > 0 ? '+' : ''}${formatCentsWithSymbol(change.delta)}${change.percent === null ? '' : ` (${change.percent > 0 ? '+' : ''}${change.percent}%)`}`}
+                </Text>
+              )}
+            </ScalePressable>
+            <View
+              style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }}
             />
-            {change && (
+            <View style={{ flexDirection: 'row', gap: 24 }}>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={`${copy.income} ${copy.details}`}
+                onPress={() => onTransactions('income')}
+                style={{ flex: 1 }}
+              >
+                <Amount label={copy.income} value={totals.data.income} />
+              </ScalePressable>
+              <View style={{ flex: 1 }}>
+                <Amount
+                  label={copy.surplus}
+                  value={totals.data.income - totals.data.expense}
+                />
+              </View>
+            </View>
+          </>
+        )}
+        <QueryNotice queries={[budget]} />
+        {budget.data && comparable && (
+          <ScalePressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({ pathname: '/budgets', params: selection })
+            }
+            style={{
+              minHeight: 44,
+              justifyContent: 'center',
+              gap: 8,
+              paddingTop: 12,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: colors.border,
+            }}
+          >
+            <View style={dashboardStyles.between}>
               <Text
+                numberOfLines={1}
+                style={[styles.meta, { color: colors.textSecondary, flexShrink: 1 }]}
+              >
+                {remaining === null
+                  ? copy.budgetUnset
+                  : remaining < 0
+                    ? copy.overBudget
+                    : copy.budgetLeft}
+                {remaining !== null &&
+                  ` ${formatCentsWithSymbol(Math.abs(remaining))}`}
+              </Text>
+              <Text
+                numberOfLines={1}
                 style={{
-                  color: trendColor(change.delta, false, colors),
-                  fontSize: 12,
-                  marginTop: 3,
+                  color:
+                    remaining !== null && remaining < 0
+                      ? colors.expense
+                      : totalBudget
+                        ? colors.textSecondary
+                        : colors.primary,
+                  ...typography.footnote,
+                  fontWeight: totalBudget ? '400' : '600',
+                  flexShrink: 1,
+                  textAlign: 'right',
                 }}
               >
-                {change.delta === 0
-                  ? copy.sameSpending
-                  : `${change.percent === null ? copy.newExpense : comparisonClamped ? copy.versusPreviousSamePeriod : copy.versusPrevious} ${change.delta > 0 ? '+' : ''}${formatCentsWithSymbol(change.delta)}${change.percent === null ? '' : ` (${change.percent > 0 ? '+' : ''}${change.percent}%)`}`}
+                {totalBudget
+                  ? `${copy.usedBudget} ${totalBudget.pct}%`
+                  : copy.budgetSetup}
               </Text>
-            )}
-          </Pressable>
-          <View style={{ flexDirection: 'row', gap: 24 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${copy.income} ${copy.details}`}
-              onPress={() => onTransactions('income')}
-              style={{ flex: 1 }}
-            >
-              <Amount label={copy.income} value={totals.data.income} />
-            </Pressable>
-            <View style={{ flex: 1 }}>
-              <Amount
-                label={copy.surplus}
-                value={totals.data.income - totals.data.expense}
-              />
             </View>
-          </View>
-        </>
-      )}
-      <QueryNotice queries={[budget]} />
-      {budget.data && comparable && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: '/budgets', params: selection })
-          }
-          style={{ minHeight: 44, justifyContent: 'center', gap: 7 }}
-        >
-          <View style={dashboardStyles.between}>
-            <Text
-              numberOfLines={1}
-              style={{
-                color: colors.textSecondary,
-                fontSize: 11,
-                flexShrink: 1,
-              }}
-            >
-              {remaining === null
-                ? copy.budgetSetup
-                : remaining < 0
-                  ? copy.overBudget
-                  : copy.budgetLeft}
-              {remaining !== null &&
-                ` ${formatCentsWithSymbol(Math.abs(remaining))}`}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                color:
-                  remaining !== null && remaining < 0
-                    ? colors.expense
-                    : colors.textSecondary,
-                fontSize: 11,
-                flexShrink: 1,
-                textAlign: 'right',
-              }}
-            >
-              {totalBudget ? `${copy.usedBudget} ${totalBudget.pct}%` : '›'}
-            </Text>
-          </View>
-          {totalBudget && (
-            <ContrastProgressBar
-              percent={totalBudget.pct}
-              color={totalBudget.pct >= 100 ? colors.expense : colors.primary}
-              height={4}
-            />
-          )}
-        </Pressable>
-      )}
+            {totalBudget && (
+              <ContrastProgressBar
+                percent={totalBudget.pct}
+                color={totalBudget.pct >= 100 ? colors.expense : colors.primary}
+                height={4}
+              />
+            )}
+          </ScalePressable>
+        )}
+      </View>
+
       <QueryNotice queries={[categories, previousCategories]} />
       {categories.data && categories.data.length > 1 && (
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: 4 }}>
           <ShareBarChart
             items={categories.data.map((item) => ({
               id: item.categoryId,
@@ -212,20 +230,11 @@ export function SpendingOverview({
             height={12}
           />
           {selectedCategory && (
-            <Pressable
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel={`${selectedCategory.name} ${formatCentsWithSymbol(selectedCategory.total)} ${selectedCategory.pct}% ${copy.details}`}
               onPress={() => onCategory(selectedCategory)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                minHeight: 44,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                backgroundColor: colors.card,
-                borderRadius: 10,
-              }}
+              style={[styles.listRow, { borderTopColor: colors.border }]}
             >
               <View
                 style={{
@@ -237,33 +246,30 @@ export function SpendingOverview({
               />
               <Text
                 numberOfLines={1}
-                style={{ flex: 1, color: colors.text, fontSize: 12 }}
+                style={{ flex: 1, color: colors.text, ...typography.subhead }}
               >
                 {selectedCategory.name} ·{' '}
                 {formatCentsWithSymbol(selectedCategory.total)} ·{' '}
                 {selectedCategory.pct}%
               </Text>
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600' }}>
+              <Text
+                style={{
+                  color: colors.primary,
+                  ...typography.subhead,
+                  fontWeight: '600',
+                }}
+              >
                 {copy.details}
               </Text>
-            </Pressable>
+            </ScalePressable>
           )}
         </View>
       )}
       {driver && (
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
           onPress={() => onCategory(driver.category)}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            minHeight: 44,
-            paddingHorizontal: 12,
-            paddingVertical: 9,
-            backgroundColor: colors.card,
-            borderRadius: 10,
-          }}
+          style={[styles.listRow, { borderTopColor: colors.border }]}
         >
           <View
             style={{
@@ -276,7 +282,7 @@ export function SpendingOverview({
           <Text
             style={{
               flex: 1,
-              fontSize: 12,
+              ...typography.subhead,
               lineHeight: 19,
               color: colors.text,
             }}
@@ -288,9 +294,29 @@ export function SpendingOverview({
             {driver.delta > 0 ? copy.increased : copy.decreased}{' '}
             {formatCentsWithSymbol(Math.abs(driver.delta))}
           </Text>
-          <Icon name="chevron-right" size={14} color={colors.textSecondary} />
-        </Pressable>
+          <Icon name="chevron-right" size={16} color={colors.textSecondary} />
+        </ScalePressable>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  heroCard: {
+    padding: 18,
+    gap: 12,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  overline: { ...typography.overline },
+  range: { ...typography.caption, flexShrink: 1, textAlign: 'right' },
+  meta: { ...typography.footnote },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});

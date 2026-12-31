@@ -33,7 +33,7 @@ export function LatestReportCard() {
 				accessibilityRole="button"
 				accessibilityLabel={copy.pendingTitle}
 				onPress={() => router.push("/reports")}
-				style={[styles.card, { backgroundColor: colors.card }]}
+				style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
 			>
 				<Icon name="sparkles" size={20} color={colors.primary} />
 				<View style={{ flex: 1, gap: 2 }}>
@@ -60,7 +60,7 @@ export function LatestReportCard() {
 					params: { period: report.period, key: report.periodKey },
 				})
 			}
-			style={[styles.card, { backgroundColor: colors.card }]}
+			style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
 		>
 			<Icon name="sparkles" size={20} color={colors.primary} />
 			<View style={{ flex: 1, gap: 3 }}>
@@ -89,7 +89,8 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		gap: 12,
-		borderRadius: 14,
+		borderRadius: 16,
+		borderWidth: StyleSheet.hairlineWidth,
 		padding: 14,
 	},
 	titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },

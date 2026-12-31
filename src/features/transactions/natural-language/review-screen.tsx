@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   emptyButtonLabel: { fontSize: 13, fontWeight: "600" },
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   saveLabel: { fontSize: 15, fontWeight: "700" },
 });

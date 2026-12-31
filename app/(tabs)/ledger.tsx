@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { captureLabels, usePendingCaptureCount } from '@/features/payment-capture';
 import { LedgerScreen } from '@/features/transactions/components/ledger-screen';
 import { useTheme, withAlpha } from '@/theme';
@@ -13,15 +14,15 @@ export default function LedgerTab() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {pendingCount > 0 && (
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
           accessibilityLabel={captureLabels.inboxPendingBadge(pendingCount)}
           onPress={() => router.push('/auto-capture/inbox')}
           style={[
             styles.pill,
             {
-              backgroundColor: withAlpha(colors.primary, 0.12),
-              borderColor: withAlpha(colors.primary, 0.28),
+              backgroundColor: colors.selection,
+              borderColor: withAlpha(colors.primary, 0.35),
             },
           ]}
         >
@@ -30,7 +31,7 @@ export default function LedgerTab() {
             {captureLabels.inboxPendingBadge(pendingCount)}
           </Text>
           <Icon name="chevron-right" size={16} color={colors.primary} />
-        </Pressable>
+        </ScalePressable>
       )}
       <LedgerScreen filters={{}} tab />
     </View>
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   pillText: { flex: 1, fontSize: 13, fontWeight: '600' },

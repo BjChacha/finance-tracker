@@ -12,7 +12,7 @@ import { ShareBarChart } from '@/features/stats/charts/ShareBarChart';
 import { CategoryTreemap } from '@/features/stats/charts/CategoryTreemap';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { trendColor } from '@/lib/trend';
-import { motion, useTheme, withAlpha } from '@/theme';
+import { motion, radius, typography, useTheme, withAlpha } from '@/theme';
 import { CategorySheet } from './category-sheet';
 import { dashboardStyles, TextAction } from './components';
 import { dashboardText as copy } from './labels';
@@ -68,7 +68,7 @@ function CategoryRow({
         accessibilityState={{ selected }}
         accessibilityLabel={`${item.name} ${formatCentsWithSymbol(item.total)} ${item.pct}% ${copy.details}`}
         onPress={onPress}
-        style={{ minHeight: 48, paddingVertical: 8, gap: 5 }}
+        style={{ minHeight: 52, paddingVertical: 10, gap: 6 }}
       >
         <View style={dashboardStyles.between}>
           <View
@@ -87,7 +87,7 @@ function CategoryRow({
                 backgroundColor: item.color,
               }}
             />
-            <Text style={{ color: colors.text, fontSize: 14, flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '500', flex: 1 }}>
               {item.name}
             </Text>
           </View>
@@ -110,7 +110,7 @@ function CategoryRow({
             style={{
               height: 5,
               borderRadius: 3,
-              backgroundColor: colors.border,
+              backgroundColor: colors.rail,
               overflow: 'hidden',
             }}
           >
@@ -125,13 +125,13 @@ function CategoryRow({
           </View>
         )}
         <View style={dashboardStyles.between}>
-          <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+          <Text style={[{ color: colors.textSecondary }, typography.caption]}>
             {copy.percent} {item.pct}%
           </Text>
           {previous && (
             <Text
               style={{
-                fontSize: 11,
+                ...typography.caption,
                 color: trendColor(delta, false, colors),
               }}
             >
@@ -183,7 +183,7 @@ export function CategoryList({
   const visibleItems = expanded || !expandable ? items : items.slice(0, 5);
   return (
     <View style={{ gap: 6 }}>
-      {items.length > 1 && (
+      {items.length > 1 && !showComposition && (
         <ShareBarChart
           items={items.map((item) => ({
             id: item.categoryId,
@@ -196,7 +196,7 @@ export function CategoryList({
           height={12}
         />
       )}
-      {showComposition && (
+      {showComposition && items.length > 1 && (
         <CategoryTreemap
           items={items}
           onPress={(item) => {
@@ -217,7 +217,7 @@ export function CategoryList({
             total={total}
             delta={delta}
             previous={previous}
-            showComposition={showComposition}
+            showComposition={showComposition && items.length > 1}
             selected={selectedId === item.categoryId}
             dimmed={activeExists && selectedId !== item.categoryId}
             onPress={() => {
@@ -245,6 +245,6 @@ export function CategoryList({
 }
 
 const styles = StyleSheet.create({
-  rowWrap: { position: 'relative', borderRadius: 10 },
-  rowHighlight: { borderRadius: 10 },
+  rowWrap: { position: 'relative', borderRadius: radius.md },
+  rowHighlight: { borderRadius: radius.md },
 });

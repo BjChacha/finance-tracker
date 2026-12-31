@@ -1,6 +1,7 @@
 /**
  * 动效 tokens（毫秒）：全 App 过渡动画时长的唯一出处，禁止散落硬编码。
- * 缓动约定：进入用 Easing.out、退出/盖幕用 Easing.in（在使用处引入 reanimated 的 Easing）。
+ * 缓动约定：进入/退出/按压用 `Easing.bezier(...motion.curve.out)`（强 ease-out），
+ * 屏幕内移动用 `Easing.bezier(...motion.curve.inOut)`；禁止用 Easing.in 做 UI 入场。
  * reanimated 4 的 withTiming / entering / exiting 默认 reduceMotion=System：
  * 系统开启「减弱动态效果」时动画跳至终态且回调照常触发，全部过渡自动退化为瞬切。
  */
@@ -22,7 +23,16 @@ export const motion = {
 	/** 卡片/记账键盘向底部退出（与进入同长，保证退出过程完整可见） */
 	sheetExit: 260,
 	/** 统一的「先快后慢」三次贝塞尔曲线控制点 */
-	sheetCurve: [0.22, 1, 0.36, 1] as const,
+	sheetCurve: [0.32, 0.72, 0, 1] as const,
+	/**
+	 * 强缓动曲线（emil 设计工程约定）：
+	 * - out：进入/退出/按压反馈，起步快、收尾稳（比 Easing.out(cubic) 更利落）
+	 * - inOut：屏幕上移动/形变
+	 */
+	curve: {
+		out: [0.23, 1, 0.32, 1] as const,
+		inOut: [0.77, 0, 0.175, 1] as const,
+	},
 	/** 弹簧预设：按场景统一阻尼与刚度 */
 	spring: {
 		/** 按钮松手回弹、刻度/胶囊吸附 */

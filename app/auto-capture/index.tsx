@@ -299,13 +299,13 @@ export default function AutoCaptureHubScreen() {
 const styles = StyleSheet.create({
   subtitle: { fontSize: 13, lineHeight: 19, paddingHorizontal: 4 },
   sectionTitle: { fontSize: 12, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 14, overflow: 'hidden' },
+  card: { borderRadius: 16, overflow: 'hidden' },
   warningCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   switchRow: {

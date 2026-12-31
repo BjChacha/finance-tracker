@@ -111,7 +111,7 @@ export function ReportList({
 }
 
 const styles = StyleSheet.create({
-	card: { borderRadius: 12, overflow: "hidden" },
+	card: { borderRadius: 16, overflow: "hidden" },
 	row: {
 		flexDirection: "row",
 		alignItems: "center",

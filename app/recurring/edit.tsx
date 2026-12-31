@@ -517,7 +517,7 @@ export default function RecurringEditScreen() {
 
 function makeStyles({ colors }: AppTheme) {
   return StyleSheet.create({
-    card: { backgroundColor: colors.card, borderRadius: 12, padding: 12, marginBottom: 12 },
+    card: { backgroundColor: colors.card, borderRadius: 16, padding: 12, marginBottom: 12 },
     sectionLabel: { color: colors.textSecondary, fontSize: 13, marginBottom: 8 },
     sectionLabel2: { color: colors.textSecondary, fontSize: 13, marginBottom: 8, marginTop: 14 },
     segment: {

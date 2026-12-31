@@ -35,7 +35,7 @@ export default function TabLayout() {
 			<View
 				style={[
 					styles.header,
-					{ backgroundColor: theme.colors.card, paddingTop: insets.top },
+					{ backgroundColor: theme.colors.background, paddingTop: insets.top },
 				]}
 			>
 				<TabHeader
@@ -74,6 +74,6 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
 	header: {
 		position: "relative",
-		minHeight: 44,
+		minHeight: 52,
 	},
 });

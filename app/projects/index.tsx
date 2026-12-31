@@ -1170,7 +1170,7 @@ function ProjectEditor({
                     style={{
                       width: 28,
                       height: 28,
-                      borderRadius: 14,
+                      borderRadius: 16,
                       backgroundColor: option,
                     }}
                   />
@@ -1202,7 +1202,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     margin: 12,
     marginBottom: 0,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 3,
     gap: 3,
   },
@@ -1265,12 +1265,12 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { flex: 1, fontSize: 18, fontWeight: '700' },
   fieldLabel: { fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-  input: { minHeight: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
+  input: { minHeight: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   statusRow: { flexDirection: 'row', gap: 10 },
   statusOption: {
     flex: 1,
     minHeight: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1280,7 +1280,7 @@ const styles = StyleSheet.create({
   option: {
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1318,7 +1318,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1331,7 +1331,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     marginBottom: 8,
   },

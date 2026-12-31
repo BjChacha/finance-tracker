@@ -31,7 +31,7 @@ export function DateTimeSemanticCards({
 				style={[styles.card, styles.dateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
 				onPress={onPressDate}
 			>
-				<View style={[styles.icon, { backgroundColor: `${colors.primary}18` }]}>
+				<View style={[styles.icon, { backgroundColor: colors.selection }]}>
 					<Icon name="calendar" size={16} color={colors.primary} />
 				</View>
 				<Text numberOfLines={1} style={[styles.value, { color: colors.text }]}>
@@ -45,7 +45,7 @@ export function DateTimeSemanticCards({
 				style={[styles.card, styles.timeCard, { backgroundColor: colors.card, borderColor: colors.border }]}
 				onPress={onPressTime}
 			>
-				<View style={[styles.icon, { backgroundColor: `${colors.primary}18` }]}>
+				<View style={[styles.icon, { backgroundColor: colors.selection }]}>
 					<Icon name="clock" size={16} color={colors.primary} />
 				</View>
 				<Text numberOfLines={1} style={[styles.value, { color: colors.text }]}>
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 9,
 		paddingHorizontal: 12,
-		borderRadius: 12,
+		borderRadius: 16,
 		borderCurve: "continuous",
 		borderWidth: 1,
 	},

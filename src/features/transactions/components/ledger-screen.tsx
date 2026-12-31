@@ -1,7 +1,8 @@
 import { FlashList } from '@shopify/flash-list';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useFloatingTabBarInset } from '@/components/navigation/floating-tab-bar';
 import {
   Amount,
@@ -14,7 +15,7 @@ import { dashboardText as copy } from '@/features/dashboard/labels';
 import { formatDayHeader } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { useTodayKey } from '@/lib/use-today-key';
-import { useTheme, withAlpha } from '@/theme';
+import { typography, useTheme, withAlpha } from '@/theme';
 import { TRANSFER_FEES_ID, type TxFilters } from '../filters';
 import {
   useDaySummary,
@@ -78,24 +79,33 @@ export function LedgerScreen({
     filters.categoryId === TRANSFER_FEES_ID || filters.type === 'expense';
   const ready =
     !invalid && !totals.isPending && !totals.isError && !pages.isPending;
-  const renderItem = ({ item }: { item: LedgerItem }) => {
+  const renderItem = ({ item, index }: { item: LedgerItem; index: number }) => {
     if (item.kind === 'transaction') {
-      const isToday = item.transaction.dateKey === today;
+      const dayKey = item.transaction.dateKey;
+      const next = items[index + 1];
+      const isLastInDay =
+        !next || next.kind !== 'transaction' || next.transaction.dateKey !== dayKey;
+      const cardBorder =
+        dayKey === today ? withAlpha(colors.primary, 0.5) : colors.border;
       return (
         <View
           style={{
             marginHorizontal: 16,
             paddingHorizontal: 14,
             backgroundColor: colors.card,
-            // 今天的交易加一道主色左沿：单日分组很多，仅靠日期标题难以快速定位。
-            borderLeftWidth: isToday ? 2 : 0,
-            borderLeftColor: withAlpha(colors.primary, 0.6),
+            borderLeftWidth: StyleSheet.hairlineWidth,
+            borderRightWidth: StyleSheet.hairlineWidth,
+            borderColor: cardBorder,
+            borderBottomWidth: isLastInDay ? StyleSheet.hairlineWidth : 0,
+            borderBottomLeftRadius: isLastInDay ? 16 : 0,
+            borderBottomRightRadius: isLastInDay ? 16 : 0,
+            overflow: 'hidden',
           }}
         >
           {item.transaction.dateKey > today && (
             <Text
               style={{
-                fontSize: 11,
+                ...typography.caption,
                 color: colors.textSecondary,
                 paddingTop: 8,
               }}
@@ -107,56 +117,109 @@ export function LedgerScreen({
             tx={item.transaction}
             expenseContribution={feeOnly}
             showBaseAmount
+            showDivider={!isLastInDay}
           />
         </View>
       );
     }
     const title = item.kind === 'day' ? formatDayHeader(item.key) : item.key;
     const isToday = item.kind === 'day' && item.key === today;
-    let headerBackground = colors.background;
-    if (item.kind === 'year') headerBackground = colors.card;
-    if (isToday) headerBackground = withAlpha(colors.primary, 0.12);
+    const isDay = item.kind === 'day';
+    const isYear = item.kind === 'year';
+
+    // 年/月只做轻量折叠标题，不再各占一张卡片；真正的分组卡是「日头 + 当日交易行」同一圆角容器
+    if (!isDay) {
+      return (
+        <ScalePressable
+          pressedScale={0.99}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !item.collapsed }}
+          accessibilityLabel={title}
+          onPress={() => toggle(item.key)}
+          style={{
+            marginHorizontal: 16,
+            marginTop: isYear ? 6 : 0,
+            paddingHorizontal: 12,
+            paddingVertical: isYear ? 6 : 4,
+          }}
+        >
+          <View style={dashboardStyles.between}>
+            <View style={[dashboardStyles.row, { gap: 6 }]}>
+              <Icon
+                name={item.collapsed ? 'chevron-right' : 'chevron-down'}
+                size={14}
+                color={colors.textSecondary}
+              />
+              <Text
+                style={{
+                  color: colors.textSecondary,
+                  fontWeight: isYear ? '600' : '500',
+                  fontSize: isYear ? 13 : 12,
+                  letterSpacing: 0.2,
+                }}
+              >
+                {title}
+              </Text>
+            </View>
+            <Text style={{ color: colors.textSecondary, ...typography.caption }}>
+              {item.count} {copy.count}
+            </Text>
+          </View>
+        </ScalePressable>
+      );
+    }
+
+    const expanded = !item.collapsed;
+    const cardBorder = isToday ? withAlpha(colors.primary, 0.5) : colors.border;
     return (
-      <Pressable
+      <ScalePressable
+        pressedScale={0.995}
         accessibilityRole="button"
-        accessibilityState={{ expanded: !item.collapsed }}
+        accessibilityState={{ expanded }}
         accessibilityLabel={title}
         onPress={() => toggle(item.key)}
         style={{
-          paddingHorizontal: 20,
-          paddingVertical: item.kind === 'day' ? 10 : 14,
-          backgroundColor: headerBackground,
-          borderLeftWidth: isToday ? 3 : 0,
-          borderLeftColor: colors.primary,
-          gap: 5,
+          marginHorizontal: 16,
+          marginTop: 6,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          backgroundColor: colors.card,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: cardBorder,
+          borderBottomWidth: expanded ? 0 : StyleSheet.hairlineWidth,
+          borderTopLeftRadius: 16,
+          borderTopRightRadius: 16,
+          borderBottomLeftRadius: expanded ? 0 : 16,
+          borderBottomRightRadius: expanded ? 0 : 16,
+          gap: 4,
         }}
       >
         <View style={dashboardStyles.between}>
-          <View style={dashboardStyles.row}>
+          <View style={[dashboardStyles.row, { gap: 8 }]}>
             <Icon
               name={item.collapsed ? 'chevron-right' : 'chevron-down'}
-              size={16}
+              size={14}
               color={isToday ? colors.primary : colors.textSecondary}
             />
             <Text
               style={{
-                color: colors.text,
-                fontWeight: isToday ? '700' : item.kind === 'day' ? '400' : '600',
-                fontSize: item.kind === 'year' ? 17 : 13,
+                color: isToday ? colors.primary : colors.text,
+                fontWeight: '600',
+                fontSize: 15,
               }}
             >
               {title}
             </Text>
           </View>
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+          <Text style={{ color: colors.textSecondary, ...typography.caption }}>
             {item.count} {copy.count}
           </Text>
         </View>
-        <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+        <Text style={{ color: colors.textSecondary, ...typography.footnote }}>
           {copy.expense} {formatCentsWithSymbol(item.expense)} · {copy.income}{' '}
           {formatCentsWithSymbol(item.income)}
         </Text>
-      </Pressable>
+      </ScalePressable>
     );
   };
   return (
@@ -179,12 +242,20 @@ export function LedgerScreen({
                     <Amount
                       label={copy.todayIncome}
                       value={todaySummary.data.income}
-                      color={colors.income}
+                      color={
+                        todaySummary.data.income > 0
+                          ? colors.income
+                          : colors.textSecondary
+                      }
                     />
                     <Amount
                       label={copy.todayExpense}
                       value={todaySummary.data.expense}
-                      color={colors.expense}
+                      color={
+                        todaySummary.data.expense > 0
+                          ? colors.expense
+                          : colors.textSecondary
+                      }
                     />
                     <Amount
                       label={copy.todayNet}
@@ -207,7 +278,7 @@ export function LedgerScreen({
                     已迁到「我的」页（避免同一份数字在两处维护）。 */}
                 {!tab && ready && (
                   <Card title={`${summary.count} ${copy.count}`}>
-                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                    <Text style={{ color: colors.textSecondary, ...typography.footnote }}>
                       {filters.range
                         ? `${filters.range.start} — ${filters.range.end}`
                         : copy.unfiltered}

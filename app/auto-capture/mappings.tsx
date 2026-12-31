@@ -232,9 +232,9 @@ export default function AutoCaptureMappingsScreen() {
 
 const styles = StyleSheet.create({
   desc: { fontSize: 13, lineHeight: 19, paddingHorizontal: 4 },
-  emptyCard: { borderRadius: 14, padding: 28, alignItems: 'center' },
+  emptyCard: { borderRadius: 16, padding: 28, alignItems: 'center' },
   emptyText: { fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  card: { borderRadius: 14, overflow: 'hidden' },
+  card: { borderRadius: 16, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   addBtnText: { fontSize: 15, fontWeight: '700' },
   modalBackdrop: {

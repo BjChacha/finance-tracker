@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   View,
@@ -13,7 +12,7 @@ import { ScalePressable } from '@/components/motion/scale-pressable';
 import { SlidingIndicator } from '@/components/motion/sliding-indicator';
 import { formatPeriodTitle, type BudgetPeriod } from '@/lib/date';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { radius, typography, useTheme, withAlpha } from '@/theme';
 import type { PeriodSelection } from '@/lib/analytics-range';
 import { dashboardText as copy } from './labels';
 
@@ -29,6 +28,7 @@ export const dashboardStyles = StyleSheet.create({
   number: { fontVariant: ['tabular-nums'], fontWeight: '600' },
 });
 
+/** 区块标题：编辑式标题（左对齐、粗体、紧凑字距）+ 发丝分隔线，替代通篇圆角卡片 */
 export function Section({
   title,
   action,
@@ -42,9 +42,9 @@ export function Section({
   return (
     <View
       style={{
-        gap: 10,
-        paddingTop: 16,
-        borderTopWidth: 1,
+        gap: 12,
+        paddingTop: 18,
+        borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border,
       }}
     >
@@ -54,8 +54,7 @@ export function Section({
           style={{
             flex: 1,
             color: colors.text,
-            fontSize: 17,
-            fontWeight: '600',
+            ...typography.section,
           }}
         >
           {title}
@@ -80,10 +79,12 @@ export function Card({
   return (
     <View
       style={{
-        padding: 16,
+        padding: 18,
         gap: 14,
-        borderRadius: 16,
+        borderRadius: radius.xl,
         backgroundColor: colors.card,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
       }}
     >
       {(title || action) && (
@@ -93,8 +94,7 @@ export function Card({
             style={{
               flex: 1,
               color: colors.text,
-              fontSize: 16,
-              fontWeight: '600',
+              ...typography.title,
             }}
           >
             {title}
@@ -158,7 +158,7 @@ export function PeriodControl({
     ),
   );
   const [segmentWidth, setSegmentWidth] = useState(0);
-  const padding = compact ? 2 : 4;
+  const padding = compact ? 3 : 4;
   const itemWidth =
     segmentWidth > 0 ? Math.max(0, (segmentWidth - padding * 2) / options.length) : 0;
 
@@ -182,8 +182,10 @@ export function PeriodControl({
         style={{
           flexDirection: 'row',
           padding,
-          borderRadius: 12,
+          borderRadius: radius.md + 2,
           backgroundColor: colors.card,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.border,
           ...(compact
             ? { flexGrow: 1, flexShrink: 1, minWidth: 132, maxWidth: 220 }
             : null),
@@ -193,9 +195,9 @@ export function PeriodControl({
           index={selectedIndex}
           trackWidth={segmentWidth}
           itemWidth={itemWidth}
-          height={compact ? 36 : 40}
-          radius={9}
-          color={compact ? colors.border : colors.primary}
+          height={compact ? 38 : 40}
+          radius={radius.sm}
+          color={colors.selection}
           style={{ top: padding, left: padding }}
         />
         {options.map((period) => {
@@ -211,23 +213,21 @@ export function PeriodControl({
               onPress={() =>
                 period === 'allHistory' ? onSelectAll?.() : setPeriod(period)
               }
+              hitSlop={{ top: 3, bottom: 3 }}
               style={{
                 flex: 1,
-                minHeight: compact ? 36 : 40,
+                minHeight: compact ? 38 : 40,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderRadius: 9,
+                borderRadius: radius.sm,
               }}
             >
               <Text
                 numberOfLines={1}
                 style={{
-                  color: selected
-                    ? compact
-                      ? colors.text
-                      : colors.onPrimary
-                    : colors.textSecondary,
+                  color: selected ? colors.primary : colors.textSecondary,
                   fontWeight: '600',
+                  fontSize: compact ? 13 : 14,
                 }}
               >
                 {period === 'allHistory' ? copy.all : copy[period]}
@@ -251,7 +251,7 @@ export function PeriodControl({
             accessibilityLabel={copy.previousPeriod}
             onPress={() => shift(-1)}
             style={{ padding: compact ? 10 : 12 }}
-            hitSlop={compact ? { left: 2, right: 2 } : undefined}
+            hitSlop={compact ? { left: 2, right: 2, top: 4, bottom: 4 } : undefined}
           >
             <Icon name="chevron-left" color={colors.primary} size={20} />
           </ScalePressable>
@@ -260,7 +260,8 @@ export function PeriodControl({
             ellipsizeMode="tail"
             style={{
               fontWeight: '600',
-              fontSize: compact ? 12 : 15,
+              fontSize: compact ? 13 : 15,
+              letterSpacing: compact ? 0 : -0.1,
               color: colors.text,
               flexShrink: 1,
             }}
@@ -274,11 +275,11 @@ export function PeriodControl({
             accessibilityState={{ disabled: !canNext }}
             onPress={() => shift(1)}
             style={{ padding: compact ? 10 : 12 }}
-            hitSlop={compact ? { left: 2, right: 2 } : undefined}
+            hitSlop={compact ? { left: 2, right: 2, top: 4, bottom: 4 } : undefined}
           >
             <Icon
               name="chevron-right"
-              color={canNext ? colors.primary : colors.border}
+              color={canNext ? colors.primary : withAlpha(colors.textSecondary, 0.35)}
               size={20}
             />
           </ScalePressable>
@@ -304,8 +305,8 @@ export function Amount({
   const { colors } = useTheme();
   const formatted = formatCentsWithSymbol(value);
   return (
-    <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 5 }}>
-      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{label}</Text>
+    <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 }}>
+      <Text style={{ color: colors.textSecondary, ...typography.footnote }}>{label}</Text>
       {animated ? (
         <RollingNumber
           value={value}
@@ -322,7 +323,12 @@ export function Amount({
           adjustsFontSizeToFit
           style={[
             dashboardStyles.number,
-            { color: color ?? colors.text, fontSize: large ? 34 : 16 },
+            {
+              color: color ?? colors.text,
+              fontSize: large ? 34 : 16,
+              fontWeight: large ? '700' : '600',
+              letterSpacing: large ? -0.6 : 0,
+            },
           ]}
         >
           {formatted}

@@ -9,15 +9,15 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
 class QuickKeypadThemeRecord(
-  @Field val isDark: Boolean = false,
+  @Field val isDark: Boolean = true,
   @Field val followsSystem: Boolean = false,
-  @Field val background: String = "#F5F5F4",
-  @Field val surface: String = "#FFFFFF",
-  @Field val text: String = "#1C1917",
-  @Field val secondaryText: String = "#78716C",
-  @Field val border: String = "#E7E5E4",
-  @Field val primary: String = "#F59E0B",
-  @Field val onPrimary: String = "#FFFFFF",
+  @Field val background: String = "#0E1827",
+  @Field val surface: String = "#182840",
+  @Field val text: String = "#EEF4FB",
+  @Field val secondaryText: String = "#93A7C0",
+  @Field val border: String = "#2A3E5C",
+  @Field val primary: String = "#D6A54A",
+  @Field val onPrimary: String = "#101827",
 ) : Record
 
 data class QuickKeypadPalette(
@@ -113,7 +113,7 @@ object QuickKeypadThemeStore {
       ),
       border = context.getColor(R.color.quick_keypad_divider),
       primary = context.getColor(R.color.quick_keypad_ok),
-      onPrimary = Color.WHITE,
+      onPrimary = context.getColor(R.color.quick_keypad_ok_text),
     )
   }
 

@@ -51,7 +51,7 @@ export function InsightsSection() {
                 alignItems: 'center',
                 gap: 10,
                 backgroundColor: colors.card,
-                borderRadius: 12,
+                borderRadius: 16,
                 paddingLeft: 0,
                 overflow: 'hidden',
               }}

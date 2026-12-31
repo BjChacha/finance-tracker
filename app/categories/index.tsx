@@ -167,7 +167,7 @@ export default function CategoriesScreen() {
         <ScrollView contentContainerStyle={{ padding: 12 }}>
           <CategorySuggestionsCard />
           {tab === 'expense' ? <Pressable disabled={organizing} onPress={onOrganize}
-            style={{ padding: 14, borderRadius: 12, backgroundColor: colors.card, marginBottom: 12, opacity: organizing ? 0.5 : 1 }}>
+            style={{ padding: 14, borderRadius: 16, backgroundColor: colors.card, marginBottom: 12, opacity: organizing ? 0.5 : 1 }}>
             <Text style={{ color: colors.primary, fontWeight: '600' }}>{organization.title}</Text>
             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>{organization.hint}</Text>
           </Pressable> : null}
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   rowAction: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   segment: { flexDirection: 'row', margin: 12, borderRadius: 10, padding: 4 },
   segmentItem: { flex: 1, minHeight: 48, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  card: { borderRadius: 12, marginBottom: 8, overflow: 'hidden' },
+  card: { borderRadius: 16, marginBottom: 8, overflow: 'hidden' },
   parentRow: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 10 },
   childRow: {
     minHeight: 48,

@@ -71,7 +71,7 @@ function SeriesLine({
       delayMs,
       withTiming(1, {
         duration: SERIES_DRAW_MS,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.bezier(...motion.curve.out),
         reduceMotion: ReduceMotion.System,
       }),
     );
@@ -115,7 +115,7 @@ function SeriesDot({
       delayMs,
       withTiming(1, {
         duration: motion.fast,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.bezier(...motion.curve.out),
         reduceMotion: ReduceMotion.System,
       }),
     );

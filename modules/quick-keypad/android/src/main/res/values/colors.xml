@@ -1,11 +1,12 @@
 <resources>
   <color name="quick_keypad_panel">#FFFFFF</color>
-  <color name="quick_keypad_divider">#E7E5E4</color>
-  <color name="quick_keypad_key_pressed">#F5F5F4</color>
-  <color name="quick_keypad_ok">#F59E0B</color>
-  <color name="quick_keypad_ok_pressed">#D97706</color>
-  <color name="quick_keypad_accent">#EF4444</color>
-  <color name="quick_handoff_background">#F5F5F4</color>
-  <!-- Match the sheet's 0.38 scrim so the desktop dims while the sheet enters. -->
-  <color name="quick_handoff_scrim">#61000000</color>
+  <color name="quick_keypad_divider">#E5E1D8</color>
+  <color name="quick_keypad_key_pressed">#F4F2ED</color>
+  <color name="quick_keypad_ok">#AD5008</color>
+  <color name="quick_keypad_ok_pressed">#8F4206</color>
+  <color name="quick_keypad_ok_text">#FFFFFF</color>
+  <color name="quick_keypad_accent">#C81E1E</color>
+  <color name="quick_handoff_background">#F4F2ED</color>
+  <!-- Match the sheet's 0.40 scrim so the desktop dims while the sheet enters. -->
+  <color name="quick_handoff_scrim">#66040A12</color>
 </resources>

@@ -144,7 +144,7 @@ function makeStyles({ colors }: AppTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      borderRadius: 12,
+      borderRadius: 16,
       padding: 14,
       marginBottom: 8,
     },

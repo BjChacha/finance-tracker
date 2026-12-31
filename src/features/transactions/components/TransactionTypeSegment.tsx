@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
-	interpolateColor,
 	type SharedValue,
 	useAnimatedStyle,
 } from "react-native-reanimated";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import type { TransactionType } from "@/db/schema";
 import { zh } from "@/i18n/zh";
 import { useTheme } from "@/theme";
@@ -45,8 +45,10 @@ function TransactionTypeTab(props: {
 	}), [props.index, props.visualPosition]);
 
 	return (
-		<Pressable
+		<ScalePressable
 			testID={`transaction-type-tab-${props.type}`}
+			pressedScale={0.98}
+			hitSlop={{ top: 6, bottom: 6 }}
 			accessibilityRole="tab"
 			accessibilityLabel={props.label}
 			accessibilityState={{ selected: props.selected }}
@@ -63,12 +65,12 @@ function TransactionTypeTab(props: {
 					{props.label}
 				</Text>
 				<Animated.View style={[styles.activeLabelLayer, activeStyle]}>
-					<Text style={[styles.label, { color: theme.colors.onPrimary }]}>
+					<Text style={[styles.label, { color: theme.colors.primary }]}>
 						{props.label}
 					</Text>
 				</Animated.View>
 			</View>
-		</Pressable>
+		</ScalePressable>
 	);
 }
 
@@ -81,21 +83,10 @@ export function TransactionTypeSegment(props: {
 	const [width, setWidth] = useState(0);
 	const indicatorWidth = Math.max(0, (width - SEGMENT_PADDING * 2) / 3);
 	const indicatorStyle = useAnimatedStyle(() => ({
-		backgroundColor: interpolateColor(
-			props.visualPosition.get(),
-			[0, 1, 2],
-			[theme.colors.expense, theme.colors.income, theme.colors.transfer],
-		),
 		transform: [
 			{ translateX: props.visualPosition.get() * indicatorWidth },
 		],
-	}), [
-		indicatorWidth,
-		props.visualPosition,
-		theme.colors.expense,
-		theme.colors.income,
-		theme.colors.transfer,
-	]);
+	}), [indicatorWidth, props.visualPosition]);
 
 	return (
 		<View
@@ -109,7 +100,7 @@ export function TransactionTypeSegment(props: {
 					pointerEvents="none"
 					style={[
 						styles.indicator,
-						{ width: indicatorWidth },
+						{ width: indicatorWidth, backgroundColor: theme.colors.selection },
 						indicatorStyle,
 					]}
 				/>

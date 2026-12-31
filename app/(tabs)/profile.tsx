@@ -1,7 +1,8 @@
 import { useRouter, type Href } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import { useFloatingTabBarInset } from "@/components/navigation/floating-tab-bar";
 import { SmartRecognitionCard } from "@/features/llm-usage/smart-recognition-card";
 import { captureLabels } from "@/features/payment-capture/labels";
@@ -16,7 +17,7 @@ import {
 import { zh } from "@/i18n/zh";
 import { dayjs } from "@/lib/date";
 import { formatCentsWithSymbol } from "@/lib/money";
-import { useTheme } from "@/theme";
+import { radius, typography, useTheme } from "@/theme";
 
 type Entry = { icon: IconName; label: string; href: Href | null };
 type Group = { title: string; items: Entry[] };
@@ -37,23 +38,31 @@ function ProfileSummaryCard() {
 		{
 			label: zh.profile.summaryIncome,
 			value: money ? formatCentsWithSymbol(money.income) : "—",
-			color: colors.income,
+			color: money && money.income > 0 ? colors.income : colors.textSecondary,
 		},
 		{
 			label: zh.profile.summaryExpense,
 			value: money ? formatCentsWithSymbol(money.expense) : "—",
-			color: colors.expense,
+			color: money && money.expense > 0 ? colors.expense : colors.textSecondary,
 		},
 		{
 			label: zh.profile.summaryBalance,
 			value: money
 				? formatCentsWithSymbol(money.income - money.expense)
 				: "—",
-			color: colors.text,
+			color:
+				money && money.income - money.expense !== 0
+					? colors.text
+					: colors.textSecondary,
 		},
 	];
 	return (
-		<View style={[styles.summaryCard, { backgroundColor: colors.card }]}>
+		<View
+			style={[
+				styles.summaryCard,
+				{ backgroundColor: colors.card, borderColor: colors.border },
+			]}
+		>
 			<View style={styles.summaryMetaRow}>
 				<Text style={[styles.summaryMeta, { color: colors.textSecondary }]}>
 					{zh.profile.summarySince}{" "}
@@ -85,7 +94,7 @@ function ProfileSummaryCard() {
 						<Text
 							style={[
 								styles.summaryValue,
-								{ color: cell.color, fontSize: 15 },
+								{ color: cell.color },
 							]}
 							numberOfLines={1}
 							adjustsFontSizeToFit
@@ -102,7 +111,8 @@ function ProfileSummaryCard() {
 
 /** 新版本提醒卡片：启动检查发现新版且未被忽略时显示在页顶，点击进更新页。 */
 function UpdateCard() {
-	const { colors } = useTheme();
+	const theme = useTheme();
+	const { colors } = theme;
 	const router = useRouter();
 	const status = deriveUpdateStatus(useLatestRelease());
 	// 本地 visible 态：点「忽略」当次渲染立即隐藏，模块级标记跨页面生效
@@ -113,8 +123,14 @@ function UpdateCard() {
 	if (isUpdateDismissed(release.version) || hidden) return null;
 
 	return (
-		<View style={[styles.updateCard, { backgroundColor: colors.card }]}>
-			<Pressable
+		<View
+			style={[
+				styles.updateCard,
+				{ backgroundColor: colors.card, borderColor: colors.border },
+			]}
+		>
+			<ScalePressable
+				pressedScale={0.985}
 				accessibilityRole="button"
 				accessibilityLabel={zh.update.foundTitle(release.version)}
 				style={styles.updateMain}
@@ -130,8 +146,8 @@ function UpdateCard() {
 					</Text>
 				</View>
 				<Icon name="chevron-right" size={18} color={colors.textSecondary} />
-			</Pressable>
-			<Pressable
+			</ScalePressable>
+			<ScalePressable
 				accessibilityRole="button"
 				accessibilityLabel={zh.common.close}
 				hitSlop={8}
@@ -142,7 +158,7 @@ function UpdateCard() {
 				style={styles.updateClose}
 			>
 				<Icon name="x" size={16} color={colors.textSecondary} />
-			</Pressable>
+			</ScalePressable>
 		</View>
 	);
 }
@@ -211,17 +227,25 @@ export default function ProfileScreen() {
 					<Text style={[styles.groupTitle, { color: colors.textSecondary }]}>
 						{g.title}
 					</Text>
-					<View style={[styles.card, { backgroundColor: colors.card }]}>
+					<View
+						style={[
+							styles.card,
+							{
+								backgroundColor: colors.card,
+								borderColor: colors.border,
+							},
+						]}
+					>
 						{g.items.map((entry, i) => {
 							const disabled = entry.href === null;
 							return (
-								<Pressable
+								<ScalePressable
 									key={entry.label}
+									pressedScale={0.985}
 									accessibilityRole="button"
 									accessibilityLabel={entry.label}
-									style={({ pressed }) => [
+									style={[
 										styles.row,
-										{ backgroundColor: pressed ? colors.background : colors.card },
 										i > 0 && {
 											borderTopWidth: StyleSheet.hairlineWidth,
 											borderTopColor: colors.border,
@@ -231,12 +255,16 @@ export default function ProfileScreen() {
 									disabled={disabled}
 									onPress={() => entry.href && router.push(entry.href)}
 								>
-									<Icon name={entry.icon} size={20} color={colors.primary} />
-									<Text style={{ color: colors.text, fontSize: 15, flex: 1 }}>
+									<Icon
+										name={entry.icon}
+										size={20}
+										color={colors.textSecondary}
+									/>
+									<Text style={{ color: colors.text, ...typography.bodyStrong, flex: 1 }}>
 										{entry.label}
 									</Text>
 									{disabled ? (
-										<Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+										<Text style={{ color: colors.textSecondary, ...typography.footnote }}>
 											{zh.profile.comingSoon}
 										</Text>
 									) : (
@@ -246,7 +274,7 @@ export default function ProfileScreen() {
 											color={colors.textSecondary}
 										/>
 									)}
-								</Pressable>
+								</ScalePressable>
 							);
 						})}
 					</View>
@@ -258,37 +286,46 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
 	groupTitle: {
-		fontSize: 13,
+		...typography.caption,
+		letterSpacing: 0.4,
 		fontWeight: "600",
 		marginBottom: 8,
 		marginLeft: 4,
 	},
-	card: { borderRadius: 12, overflow: "hidden" },
+	card: {
+		borderRadius: radius.lg,
+		overflow: "hidden",
+		borderWidth: StyleSheet.hairlineWidth,
+	},
 	row: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: 12,
+		minHeight: 54,
 		paddingHorizontal: 16,
-		paddingVertical: 15,
+		paddingVertical: 14,
 	},
 	summaryCard: {
-		borderRadius: 12,
-		paddingVertical: 14,
-		paddingHorizontal: 8,
-		gap: 10,
+		borderRadius: radius.xl,
+		paddingVertical: 16,
+		paddingHorizontal: 10,
+		gap: 12,
+		borderWidth: StyleSheet.hairlineWidth,
 	},
 	summaryMetaRow: {
 		flexDirection: "row",
 		justifyContent: "space-between",
 		paddingHorizontal: 8,
 	},
-	summaryMeta: { fontSize: 11, fontVariant: ["tabular-nums"] },
+	summaryMeta: { ...typography.caption, fontVariant: ["tabular-nums"] },
 	summaryRow: { flexDirection: "row" },
 	updateCard: {
 		flexDirection: "row",
 		alignItems: "center",
-		borderRadius: 12,
+		borderRadius: radius.lg,
+		borderWidth: StyleSheet.hairlineWidth,
 		marginBottom: 0,
+		overflow: "hidden",
 	},
 	updateMain: {
 		flex: 1,
@@ -300,9 +337,11 @@ const styles = StyleSheet.create({
 	},
 	updateClose: { paddingVertical: 14, paddingRight: 12 },
 	summaryCell: { flex: 1, alignItems: "center", gap: 4, paddingHorizontal: 6 },
-	summaryLabel: { fontSize: 11 },
+	summaryLabel: { ...typography.caption },
 	summaryValue: {
-		fontWeight: "600",
+		fontSize: 17,
+		fontWeight: "700",
+		letterSpacing: -0.2,
 		fontVariant: ["tabular-nums"],
 	},
 });

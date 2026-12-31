@@ -33,7 +33,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/Icon";
 import { zh } from "@/i18n/zh";
-import { motion, useTheme } from "@/theme";
+import { elevation, motion, radius, typography, useTheme } from "@/theme";
 
 export type SheetVariant = "compact" | "large";
 export type SheetDismiss = (afterDismiss?: () => void) => void;
@@ -306,7 +306,7 @@ export function SecondarySheetSurface({
 					]}
 				>
 					{showHeader && (
-						<View style={[styles.header, { backgroundColor: colors.card }]}>
+						<View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
 							<View style={styles.headerSide}>
 								{headerLeft === undefined ? (
 									<Pressable
@@ -641,7 +641,7 @@ export function SecondarySheetScreen({
 						]}
 					>
 						{showHeader && (
-							<View style={[styles.header, { backgroundColor: colors.card }]}>
+							<View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
 								<View style={styles.headerSide}>
 									{headerLeft === undefined ? (
 										<Pressable
@@ -692,20 +692,20 @@ const styles = StyleSheet.create({
 		justifyContent: "flex-end",
 	},
 	scrim: {
-		backgroundColor: "#000000",
+		backgroundColor: "#040A12",
 	},
 	cardShell: {
 		width: "100%",
-		borderTopLeftRadius: 28,
-		borderTopRightRadius: 28,
-		boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.18)",
+		borderTopLeftRadius: radius.xxl,
+		borderTopRightRadius: radius.xxl,
+		boxShadow: elevation.sheet,
 	},
 	compactShell: {
 		maxHeight: "72%",
 	},
 	cardSurface: {
-		borderTopLeftRadius: 28,
-		borderTopRightRadius: 28,
+		borderTopLeftRadius: radius.xxl,
+		borderTopRightRadius: radius.xxl,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
 		borderBottomWidth: 0,
@@ -718,15 +718,15 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	header: {
-		minHeight: 52,
+		minHeight: 56,
 		flexDirection: "row",
 		alignItems: "center",
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: "rgba(128, 128, 128, 0.22)",
 	},
 	headerSide: {
-		minWidth: 52,
-		minHeight: 52,
+		minWidth: 56,
+		minHeight: 56,
 		paddingHorizontal: 4,
 		alignItems: "center",
 		justifyContent: "center",
@@ -740,7 +740,6 @@ const styles = StyleSheet.create({
 	headerTitle: {
 		flex: 1,
 		textAlign: "center",
-		fontSize: 16,
-		fontWeight: "600",
+		...typography.title,
 	},
 });

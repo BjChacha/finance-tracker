@@ -1,5 +1,6 @@
 import { View, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
+import { withAlpha } from '@/theme/color';
 
 type IconBubbleProps = {
   name: IconName;
@@ -21,8 +22,8 @@ export function IconBubble({ name, color, size = 36, style }: IconBubbleProps) {
         {
           width: size,
           height: size,
-          borderRadius: size * 0.28,
-          backgroundColor: `${color}33`,
+          borderRadius: size * 0.32,
+          backgroundColor: withAlpha(color, 0.18),
           alignItems: 'center',
           justifyContent: 'center',
         },

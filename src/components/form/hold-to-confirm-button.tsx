@@ -85,7 +85,7 @@ export function HoldToConfirmButton({
   const unavailable = disabled || isBusy;
 
   const toneColor = tone === "danger" ? colors.expense : colors.primary;
-  const onToneColor = tone === "danger" ? "#FFFFFF" : colors.onPrimary;
+  const onToneColor = colors.onPrimary;
   const activeText = holding ? (holdingLabel ?? label) : label;
 
   const clearHoldTimers = useCallback(() => {
@@ -138,7 +138,7 @@ export function HoldToConfirmButton({
             stopMotion();
             pressScale.value = withTiming(0.97, {
               duration: motion.press,
-              easing: Easing.out(Easing.cubic),
+              easing: Easing.bezier(...motion.curve.out),
               reduceMotion: ReduceMotion.System,
             });
             fillProgress.value = withTiming(1, {

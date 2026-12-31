@@ -9,7 +9,7 @@ import { TrendLineChart } from '@/features/stats/charts/TrendLineChart';
 import { cumulativeComparison } from '@/features/stats/spending-comparison';
 import type { DateRange } from '@/lib/analytics-range';
 import type { TrendGranularity } from '@/features/stats/transform';
-import { useTheme } from '@/theme';
+import { typography, useTheme } from '@/theme';
 import { QueryNotice, Section, TextAction } from './components';
 import { dashboardText as copy } from './labels';
 
@@ -105,8 +105,8 @@ export function SpendingPace({
               <Text
                 style={{
                   color: active ? colors.text : colors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: active ? '600' : '400',
+                  ...typography.subhead,
+                  fontWeight: active ? '600' : '500',
                 }}
               >
                 {item.label}
@@ -115,7 +115,7 @@ export function SpendingPace({
           );
         })}
       </View>
-      <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+      <Text style={{ ...typography.caption, color: colors.textSecondary }}>
         {view === 'gauge'
           ? copy.paceGaugeHint
           : `${copy.cumulativeSpending} · ${copy.alignedProgress}`}

@@ -2,7 +2,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Icon } from '@/components/Icon';
 import type { CategorySlice } from '@/features/stats/repository';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { radius, typography, useTheme } from '@/theme';
 import { CategoryList } from './category-list';
 import { dashboardText as copy } from './labels';
 
@@ -46,11 +46,11 @@ export function CategorySheet({
             <View style={{ flex: 1 }}>
               <Text
                 accessibilityRole="header"
-                style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}
+                style={{ color: colors.text, ...typography.title }}
               >
                 {copy.allCategories}
               </Text>
-              <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+              <Text style={{ color: colors.textSecondary, ...typography.caption, marginTop: 2 }}>
                 {copy.percent} · {items.length}
               </Text>
             </View>
@@ -90,14 +90,14 @@ export function CategorySheet({
               borderTopColor: colors.border,
             }}
           >
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+            <Text style={{ color: colors.textSecondary, ...typography.footnote }}>
               {copy.sheetTotal}
             </Text>
             <Text
               style={{
                 color: colors.text,
-                fontSize: 14,
-                fontWeight: '600',
+                fontSize: 15,
+                fontWeight: '700',
                 fontVariant: ['tabular-nums'],
               }}
             >
@@ -113,15 +113,15 @@ export function CategorySheet({
 const styles = StyleSheet.create({
   mask: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(3, 7, 13, 0.55)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 8,
     maxHeight: '76%',
   },

@@ -5,9 +5,9 @@ import { dashboardText } from './labels';
 /** 可定制模块的 key（SpendingOverview 大数字区固定置顶，不参与定制） */
 export const DASHBOARD_SECTION_KEYS = [
   'insights',
-  'report',
   'assets',
   'categories',
+  'report',
   'pace',
   'highlights',
 ] as const;

@@ -12,7 +12,7 @@ import {
 import { zh } from '@/i18n/zh';
 import { resolveIconKey } from '@/lib/iconResolvers';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 import type { TxListItem } from '@/features/transactions';
 import {
   AI_CANDIDATE_COPY,
@@ -237,7 +237,7 @@ export function AssetCandidatesScreen() {
                 {title}
               </Text>
               {quantity > 1 && (
-                <View style={[styles.qtyBadge, { backgroundColor: `${colors.primary}1F` }]}>
+                <View style={[styles.qtyBadge, { backgroundColor: colors.selection }]}>
                   <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '600' }}>
                     {AI_CANDIDATE_COPY.quantityBadge(quantity)}
                   </Text>
@@ -254,8 +254,8 @@ export function AssetCandidatesScreen() {
                     styles.reasonPill,
                     {
                       backgroundColor: muted
-                        ? `${colors.textSecondary}1E`
-                        : `${colors.primary}1E`,
+                        ? withAlpha(colors.textSecondary, 0.12)
+                        : withAlpha(colors.primary, 0.12),
                     },
                   ]}
                 >
@@ -363,7 +363,7 @@ export function AssetCandidatesScreen() {
                 testID="ai-enriching-pill"
                 style={[
                   styles.enrichPill,
-                  { backgroundColor: `${colors.primary}14`, borderColor: `${colors.primary}33` },
+                  { backgroundColor: withAlpha(colors.primary, 0.1), borderColor: withAlpha(colors.primary, 0.24) },
                 ]}
               >
                 <ActivityIndicator size="small" color={colors.primary} />
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 16,
     marginBottom: 8,
     paddingLeft: 12,
   },

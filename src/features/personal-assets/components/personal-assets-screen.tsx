@@ -1,19 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { ScalePressable } from '@/components/motion/scale-pressable';
 import { IconBubble } from '@/components/IconBubble';
 import { useFloatingTabBarInset } from '@/components/navigation/floating-tab-bar';
+import { QueryNotice } from '@/features/dashboard/components';
 import { DonutChart } from '@/features/stats/charts/DonutChart';
 import { HBarList } from '@/features/stats/charts/HBarList';
 import { TrendLineChart, type LinePoint } from '@/features/stats/charts/TrendLineChart';
 import { zh } from '@/i18n/zh';
 import { formatCents, formatCentsWithSymbol } from '@/lib/money';
-import { useTheme } from '@/theme';
+import { radius, typography, useTheme, withAlpha } from '@/theme';
 import type { AssetStatus } from '@/db/schema';
 import { AssetListItem } from './asset-detail-screen';
 import {
-  ASSET_STATUS_COLOR,
   assetHealth,
   categoryBreakdown,
   computeAssetStats,
@@ -35,7 +36,8 @@ type StatusFilter = 'all' | AssetStatus;
  */
 export function PersonalAssetsScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const copy = zh.personalAssets;
   const tabBarInset = useFloatingTabBarInset();
   const [filter, setFilter] = useState<StatusFilter>('all');
@@ -75,9 +77,9 @@ export function PersonalAssetsScreen() {
 
   const filterChips: Array<{ key: StatusFilter; label: string; count: number; color: string }> = [
     { key: 'all', label: copy.filterAll, count: stats.counts.all, color: colors.primary },
-    { key: 'holding', label: copy.status.holding, count: stats.counts.holding, color: ASSET_STATUS_COLOR.holding },
-    { key: 'sold', label: copy.status.sold, count: stats.counts.sold, color: ASSET_STATUS_COLOR.sold },
-    { key: 'disposed', label: copy.status.disposed, count: stats.counts.disposed, color: ASSET_STATUS_COLOR.disposed },
+    { key: 'holding', label: copy.status.holding, count: stats.counts.holding, color: colors.income },
+    { key: 'sold', label: copy.status.sold, count: stats.counts.sold, color: colors.transfer },
+    { key: 'disposed', label: copy.status.disposed, count: stats.counts.disposed, color: colors.textSecondary },
   ];
 
   /** 概览三指标（金额分 / 件数）：现役件数、已实现收益、累计投入 */
@@ -106,26 +108,42 @@ export function PersonalAssetsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
-        contentContainerStyle={{ padding: 12, paddingBottom: tabBarInset }}
+        contentContainerStyle={{
+          padding: 16,
+          paddingBottom: tabBarInset,
+          flexGrow: 1,
+        }}
         showsVerticalScrollIndicator={false}
       >
-        {!hasAssets ? (
-          <>
+        {assetsQuery.isPending || assetsQuery.isError ? (
+          <View style={{ paddingTop: 24 }}>
+            <QueryNotice queries={[assetsQuery]} />
+          </View>
+        ) : !hasAssets ? (
+          <View style={{ flex: 1, justifyContent: 'center', paddingBottom: 48, gap: 4 }}>
             <EmptyState />
             <AddAssetButton onPress={() => router.push('/personal-assets/edit')} />
             <FindFromLedgerLink centered onPress={() => router.push('/personal-assets/candidates')} />
-          </>
+          </View>
         ) : (
           <>
             {/* 总览卡：持有成本大数字 + 三指标；主操作「新增」并入卡片右上角 */}
-            <View style={[styles.card, { backgroundColor: colors.card }]}>
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <View style={styles.heroHeader}>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{copy.holdingCost}</Text>
+                <Text style={{ color: colors.textSecondary, ...typography.overline }}>{copy.holdingCost}</Text>
                 <HeroAddPill onPress={() => router.push('/personal-assets/edit')} />
               </View>
               <Text
                 testID="assets-kpi-holding-cost"
-                style={{ color: colors.text, fontSize: 30, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                style={{ color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}
               >
                 {formatCentsWithSymbol(stats.holdingCostCents)}
               </Text>
@@ -135,11 +153,11 @@ export function PersonalAssetsScreen() {
                     key={cell.label}
                     style={[styles.kpiCell, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border }]}
                   >
-                    <Text style={{ color: colors.textSecondary, fontSize: 11 }} numberOfLines={1}>
+                    <Text style={{ color: colors.textSecondary, ...typography.caption }} numberOfLines={1}>
                       {cell.label}
                     </Text>
                     <Text
-                      style={{ color: cell.color, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}
+                      style={{ color: cell.color, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.7}
@@ -152,28 +170,40 @@ export function PersonalAssetsScreen() {
             </View>
 
             {/* 分段切换：清单 / 统计（样式与预算页周期切换一致） */}
-            <View style={[styles.segmentWrap, { backgroundColor: colors.card }]}>
+            <View
+              style={[
+                styles.segmentWrap,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               {(['list', 'stats'] as const).map((key) => {
                 const active = mode === key;
                 return (
-                  <Pressable
+                  <ScalePressable
                     key={key}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={key === 'list' ? copy.segmentList : copy.segmentStats}
-                    style={[styles.segment, active && { backgroundColor: colors.primary }]}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    style={[
+                      styles.segment,
+                      active && { backgroundColor: colors.selection },
+                    ]}
                     onPress={() => setMode(key)}
                   >
                     <Text
                       style={{
-                        color: active ? colors.onPrimary : colors.textSecondary,
+                        color: active ? colors.primary : colors.textSecondary,
                         fontSize: 14,
                         fontWeight: '600',
                       }}
                     >
                       {key === 'list' ? copy.segmentList : copy.segmentStats}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 );
               })}
             </View>
@@ -181,13 +211,29 @@ export function PersonalAssetsScreen() {
             {mode === 'stats' ? (
               <>
                 {/* 类别分布 */}
-                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Text style={cardTitleStyle(colors.text)}>{copy.categoryTitle}</Text>
                   <DonutChart data={slices.map((s) => ({ ...s, pct: 0 }))} centerLabel={copy.holdingCost} />
                 </View>
 
                 {/* 持有成本趋势 */}
-                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Text style={cardTitleStyle(colors.text)}>{copy.trendTitle}</Text>
                   <TrendLineChart
                     points={trendPoints}
@@ -198,7 +244,15 @@ export function PersonalAssetsScreen() {
                 </View>
 
                 {/* 累计实现收益 */}
-                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Text style={cardTitleStyle(colors.text)}>{copy.realizedTrendTitle}</Text>
                   <TrendLineChart
                     points={realizedTrendPoints}
@@ -210,7 +264,15 @@ export function PersonalAssetsScreen() {
                 </View>
 
                 {/* 资产体检 */}
-                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Text style={cardTitleStyle(colors.text)}>{copy.healthTitle}</Text>
                   <View style={styles.healthRow}>
                     {[
@@ -258,7 +320,15 @@ export function PersonalAssetsScreen() {
                 </View>
 
                 {/* 价值 Top */}
-                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Text style={cardTitleStyle(colors.text)}>{copy.topTitle}</Text>
                   <HBarList items={topItems} />
                 </View>
@@ -270,22 +340,35 @@ export function PersonalAssetsScreen() {
                   {filterChips.map((chip) => {
                     const selected = filter === chip.key;
                     return (
-                      <Pressable
+                      <ScalePressable
                         key={chip.key}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={`${chip.label} ${chip.count}`}
+                        hitSlop={{ top: 5, bottom: 5 }}
                         style={[
                           styles.filterChip,
-                          { borderColor: selected ? chip.color : colors.border },
-                          selected && { backgroundColor: chip.color },
+                          {
+                            borderColor: selected
+                              ? withAlpha(chip.color, 0.45)
+                              : colors.border,
+                            backgroundColor: selected
+                              ? colors.selection
+                              : 'transparent',
+                          },
                         ]}
                         onPress={() => setFilter(chip.key)}
                       >
-                        <Text style={{ color: selected ? colors.onPrimary : colors.text, fontSize: 13 }}>
+                        <Text
+                          style={{
+                            color: selected ? chip.color : colors.text,
+                            fontSize: 13,
+                            fontWeight: selected ? '600' : '400',
+                          }}
+                        >
                           {chip.label} {chip.count}
                         </Text>
-                      </Pressable>
+                      </ScalePressable>
                     );
                   })}
                 </View>
@@ -323,18 +406,16 @@ function HeroAddPill({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const copy = zh.personalAssets;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={copy.add}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.heroAddPill,
-        { borderColor: colors.primary, opacity: pressed ? 0.6 : 1 },
-      ]}
+      style={[styles.heroAddPill, { borderColor: colors.primary }]}
     >
       <Icon name="plus" size={13} color={colors.primary} />
       <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600' }}>{copy.addShort}</Text>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
@@ -343,18 +424,15 @@ function AddAssetButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const copy = zh.personalAssets;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={copy.add}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.addButton,
-        { borderColor: colors.primary, opacity: pressed ? 0.6 : 1 },
-      ]}
+      style={[styles.addButton, { backgroundColor: colors.primary }]}
     >
-      <Icon name="plus" size={18} color={colors.primary} />
-      <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '600' }}>{copy.add}</Text>
-    </Pressable>
+      <Icon name="plus" size={18} color={colors.onPrimary} />
+      <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: '600' }}>{copy.add}</Text>
+    </ScalePressable>
   );
 }
 
@@ -363,19 +441,15 @@ function FindFromLedgerLink({ onPress, centered }: { onPress: () => void; center
   const { colors } = useTheme();
   const copy = zh.personalAssets;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={copy.findFromLedger}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.findAction,
-        centered && styles.findActionCentered,
-        { opacity: pressed ? 0.6 : 1 },
-      ]}
+      style={[styles.findAction, centered && styles.findActionCentered]}
     >
-      <Icon name="sparkles" size={14} color={colors.primary} />
-      <Text style={{ color: colors.primary, fontSize: 12 }}>{copy.findFromLedger}</Text>
-    </Pressable>
+      <Icon name="sparkles" size={16} color={colors.primary} />
+      <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '500' }}>{copy.findFromLedger}</Text>
+    </ScalePressable>
   );
 }
 
@@ -389,8 +463,8 @@ function EmptyState() {
   const { colors } = useTheme();
   const copy = zh.personalAssets;
   return (
-    <View style={{ alignItems: 'center', padding: 32, gap: 12 }}>
-      <IconBubble name="package" color={colors.primary} size={56} />
+    <View style={{ alignItems: 'center', paddingHorizontal: 32, paddingBottom: 20, gap: 12 }}>
+      <IconBubble name="package" color={colors.primary} size={56} style={{ backgroundColor: colors.raised }} />
       <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>{copy.empty}</Text>
       <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
         {copy.emptyHint}
@@ -401,13 +475,19 @@ function EmptyState() {
 
 const cardTitleStyle = (textColor: string) => ({
   color: textColor,
-  fontSize: 15,
+  fontSize: 16,
   fontWeight: '600' as const,
+  letterSpacing: -0.1,
   marginBottom: 12,
 });
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 12, padding: 16, marginBottom: 10 },
+  card: {
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    marginBottom: 12,
+  },
   heroHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -419,18 +499,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 5,
     minHeight: 30,
   },
   segmentWrap: {
     flexDirection: 'row',
-    borderRadius: 10,
+    borderRadius: radius.md + 2,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 3,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
+  segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: radius.sm },
   kpiRow: { flexDirection: 'row', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   kpiCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
@@ -444,24 +525,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderStyle: 'dashed',
+    gap: 8,
     borderRadius: 12,
-    paddingVertical: 12,
-    marginBottom: 10,
-    minHeight: 44,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    marginBottom: 6,
+    minHeight: 52,
   },
   healthRow: { flexDirection: 'row' },
   healthCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  listTitle: { fontSize: 13, fontWeight: '600', marginHorizontal: 4, marginTop: 4, marginBottom: 8 },
+  listTitle: { ...typography.caption, letterSpacing: 0.4, fontWeight: '600', marginHorizontal: 4, marginTop: 4, marginBottom: 8 },
   findAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    minHeight: 32,
-    paddingHorizontal: 4,
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
   },
-  findActionCentered: { justifyContent: 'center', marginTop: 12 },
+  findActionCentered: { justifyContent: 'center', marginTop: 4 },
 });

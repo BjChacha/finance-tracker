@@ -6,6 +6,7 @@
     "scheme": "finance-tracker",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "backgroundColor": "#0E1827",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true

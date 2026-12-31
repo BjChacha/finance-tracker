@@ -87,7 +87,7 @@ export function DownloadRingButton({
     const clamped = Math.min(1, Math.max(0, progress));
     progressValue.value = withTiming(clamped, {
       duration: motion.fast,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(...motion.curve.out),
       reduceMotion: ReduceMotion.System,
     });
   }, [progress, progressValue, state]);

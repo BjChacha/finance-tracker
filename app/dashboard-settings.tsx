@@ -19,7 +19,7 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     card: {
       backgroundColor: colors.card,
-      borderRadius: 14,
+      borderRadius: 16,
       paddingHorizontal: 16,
       paddingVertical: 4,
     },

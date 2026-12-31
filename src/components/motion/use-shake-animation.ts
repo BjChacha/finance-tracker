@@ -33,7 +33,7 @@ export function useShakeAnimation() {
       withTiming(amp * 0.35, { duration: step, reduceMotion: ReduceMotion.System }),
       withTiming(0, {
         duration: step * 2,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.bezier(...motion.curve.out),
         reduceMotion: ReduceMotion.System,
       }),
     );

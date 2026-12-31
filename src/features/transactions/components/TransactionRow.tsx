@@ -8,7 +8,7 @@ import { zh } from '@/i18n/zh';
 import { dayjs, formatTime, todayKey, yesterdayKey } from '@/lib/date';
 import { resolveIconKey } from '@/lib/iconResolvers';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme, withAlpha, type AppTheme } from '@/theme';
+import { radius, typography, useTheme, withAlpha, type AppTheme } from '@/theme';
 import { usePrefetchTransaction } from '../hooks';
 import type { TxListItem } from '../repository';
 import { dashboardText as copy } from '@/features/dashboard/labels';
@@ -106,7 +106,7 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
         {formatCentsWithSymbol(displayAmount, tx.currency)}
       </Text>
       {showBaseAmount && tx.currency !== 'CNY' && (!isTransfer || feeOnly) &&
-        <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{formatCentsWithSymbol(baseAmount)}</Text>}
+        <Text style={{ color: colors.textSecondary, ...typography.caption }}>{formatCentsWithSymbol(baseAmount)}</Text>}
       </View>
     </ScalePressable>
   );
@@ -114,7 +114,7 @@ export function TransactionRow({ tx, showDivider = true, style, expenseContribut
 
 function makeStyles({ colors }: AppTheme) {
   return StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 10 },
+    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 12 },
     rowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
@@ -122,15 +122,15 @@ function makeStyles({ colors }: AppTheme) {
     leadIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     title: { color: colors.text, fontSize: 15, fontWeight: '500', flexShrink: 1 },
-    sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-    amount: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    sub: { color: colors.textSecondary, ...typography.footnote, marginTop: 2 },
+    amount: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
     projectChip: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 3,
       paddingHorizontal: 6,
       paddingVertical: 1,
-      borderRadius: 7,
+      borderRadius: radius.xs,
       flexShrink: 1,
       maxWidth: 110,
     },

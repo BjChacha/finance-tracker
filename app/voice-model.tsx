@@ -328,7 +328,7 @@ export default function VoiceModelScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: { borderRadius: 14, padding: 14, gap: 8 },
+  card: { borderRadius: 16, padding: 14, gap: 8 },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 12,
   },

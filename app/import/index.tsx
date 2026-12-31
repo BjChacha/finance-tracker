@@ -34,7 +34,7 @@ import { invalidateTransactionData } from '@/features/transactions';
 import { zh } from '@/i18n/zh';
 import { pickDocument } from '@/lib/fs';
 import { formatCentsWithSymbol } from '@/lib/money';
-import { useTheme, type AppTheme } from '@/theme';
+import { useTheme, withAlpha, type AppTheme } from '@/theme';
 
 const t = zh.imp;
 
@@ -711,7 +711,7 @@ export default function ImportScreen() {
                 {formatCentsWithSymbol(row.amountCents, row.currency)}
               </Text>
               {duplicate ? (
-                <View style={[styles.dupBadge, { backgroundColor: `${colors.expense}22` }]}>
+                <View style={[styles.dupBadge, { backgroundColor: withAlpha(colors.expense, 0.14) }]}>
                   <Text style={{ color: colors.expense, fontSize: 10 }}>{t.dupBadge}</Text>
                 </View>
               ) : null}
@@ -820,7 +820,7 @@ export default function ImportScreen() {
             </Text>
             <ScrollView style={{ maxHeight: 420 }}>
               <Pressable
-                style={[styles.modalOption, current.action === 'create' && { backgroundColor: `${colors.primary}18` }]}
+                style={[styles.modalOption, current.action === 'create' && { backgroundColor: colors.selection }]}
                 onPress={() => select({ action: 'create' })}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -838,7 +838,7 @@ export default function ImportScreen() {
                 return (
                   <Pressable
                     key={o.id}
-                    style={[styles.modalOption, selected && { backgroundColor: `${colors.primary}18` }]}
+                    style={[styles.modalOption, selected && { backgroundColor: colors.selection }]}
                     onPress={() => select({ action: 'existing', targetId: o.id })}
                   >
                     <Text style={{ color: selected ? colors.primary : colors.text, fontSize: 15 }}>
@@ -913,7 +913,7 @@ function makeStyles({ colors }: AppTheme) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       backgroundColor: colors.card,
-      borderRadius: 12,
+      borderRadius: 16,
       paddingVertical: 10,
       paddingHorizontal: 12,
       marginBottom: 12,
@@ -926,12 +926,12 @@ function makeStyles({ colors }: AppTheme) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    card: { backgroundColor: colors.card, borderRadius: 12, padding: 14, marginBottom: 12 },
+    card: { backgroundColor: colors.card, borderRadius: 16, padding: 14, marginBottom: 12 },
     cardTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
     cardDesc: { color: colors.textSecondary, fontSize: 12, marginTop: 4, marginBottom: 8, lineHeight: 17 },
     sectionLabel: { color: colors.textSecondary, fontSize: 13, marginBottom: 8 },
     primaryBtn: {
-      borderRadius: 12,
+      borderRadius: 16,
       paddingVertical: 13,
       alignItems: 'center',
       justifyContent: 'center',
@@ -939,7 +939,7 @@ function makeStyles({ colors }: AppTheme) {
     },
     primaryBtnText: { fontSize: 15, fontWeight: '600' },
     secondaryBtn: {
-      borderRadius: 12,
+      borderRadius: 16,
       paddingVertical: 13,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1014,7 +1014,7 @@ function makeStyles({ colors }: AppTheme) {
       justifyContent: 'center',
       padding: 24,
     },
-    modalSheet: { borderRadius: 14, padding: 16 },
+    modalSheet: { borderRadius: 16, padding: 16 },
     modalOption: {
       paddingVertical: 12,
       paddingHorizontal: 10,

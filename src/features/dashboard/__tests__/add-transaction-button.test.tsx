@@ -12,6 +12,7 @@ jest.mock("@/theme", () => ({
     fast: 100,
     spring: { snappy: { damping: 18, stiffness: 320, mass: 0.8 } },
     hold: { quickEntryMs: 380 },
+    curve: { out: [0.23, 1, 0.32, 1] },
   },
   useTheme: () => ({
     colors: {

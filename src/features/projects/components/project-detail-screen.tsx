@@ -785,14 +785,14 @@ const styles = StyleSheet.create({
   statusOption: {
     flex: 1,
     minHeight: 42,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   outlineBtn: {
     minHeight: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -802,7 +802,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     minHeight: 46,
-    borderRadius: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

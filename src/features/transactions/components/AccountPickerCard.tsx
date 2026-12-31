@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { Icon } from "@/components/Icon";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import { SingleLineTextInput } from "@/components/single-line-text-input";
 import { zh } from "@/i18n/zh";
 import { resolveIconKey } from "@/lib/iconResolvers";
@@ -136,10 +137,11 @@ export function AccountPickerCard({
         <View style={styles.chipGrid}>
           {displayedAccounts.map((account) => {
             const selected = selectedId === account.id;
-            const foreground = selected ? colors.onPrimary : colors.text;
+            const foreground = colors.text;
             return (
-              <Pressable
+              <ScalePressable
                 key={account.id}
+                pressedScale={0.97}
                 testID={
                   testIDPrefix
                     ? `${testIDPrefix}-chip-${account.id}`
@@ -151,7 +153,7 @@ export function AccountPickerCard({
                 style={[
                   styles.chip,
                   selected && {
-                    backgroundColor: accentColor,
+                    backgroundColor: colors.selection,
                     borderColor: accentColor,
                   },
                 ]}
@@ -160,7 +162,7 @@ export function AccountPickerCard({
                 <Icon
                   name={resolveIconKey(account.icon, "account")}
                   size={14}
-                  color={foreground}
+                  color={selected ? accentColor : foreground}
                 />
                 <Text
                   numberOfLines={1}
@@ -169,7 +171,7 @@ export function AccountPickerCard({
                 >
                   {account.name}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             );
           })}
         </View>
@@ -198,7 +200,7 @@ function makeStyles({ colors }: AppTheme) {
   return StyleSheet.create({
     card: {
       backgroundColor: colors.card,
-      borderRadius: 12,
+      borderRadius: 16,
       padding: 12,
       marginBottom: 12,
     },

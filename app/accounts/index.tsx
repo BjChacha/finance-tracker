@@ -14,7 +14,7 @@ import {
 import { zh } from '@/i18n/zh';
 import { formatCentsWithSymbol } from '@/lib/money';
 import { resolveIconKey } from '@/lib/iconResolvers';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 
 type EditorState = { kind: 'create' } | { kind: 'edit'; accountId: string };
 
@@ -92,7 +92,7 @@ export default function AccountsScreen() {
           contentContainerStyle={{ padding: 16 }}
         >
           <View style={[styles.totalCard, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.totalLabel, { color: `${colors.onPrimary}D9` }]}>
+            <Text style={[styles.totalLabel, { color: withAlpha(colors.onPrimary, 0.85) }]}>
               {zh.accounts.totalAssets}
             </Text>
             <Text style={[styles.totalValue, { color: colors.onPrimary }]}>
@@ -149,13 +149,13 @@ export default function AccountsScreen() {
 }
 
 const styles = StyleSheet.create({
-  totalCard: { borderRadius: 14, padding: 20, marginBottom: 16 },
+  totalCard: { borderRadius: 16, padding: 20, marginBottom: 16 },
   totalLabel: { fontSize: 13 },
   totalValue: { fontSize: 30, fontWeight: '700', marginTop: 6 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 12,
     marginBottom: 8,
     gap: 12,

@@ -48,7 +48,7 @@ export function GrowBar({
         delay,
         withTiming(clamped / 100, {
           duration: motion.base * 2,
-          easing: Easing.out(Easing.cubic),
+          easing: Easing.bezier(...motion.curve.out),
           reduceMotion: ReduceMotion.System,
         }),
       );

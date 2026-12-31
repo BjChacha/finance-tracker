@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { ChartStage } from "@/components/motion/chart-stage";
 import { zh } from "@/i18n/zh";
-import { useTheme } from "@/theme";
+import { radius, typography, useTheme } from "@/theme";
 import { useSmartRecognitionSummary } from "./hooks";
 import { formatCostYuan } from "./pricing";
 
@@ -52,13 +52,23 @@ export function SmartRecognitionCard() {
     },
   ];
   const tokens = (total?.promptTokens ?? 0) + (total?.completionTokens ?? 0);
+  const emptyValue = !hasUsage && generated === 0;
   return (
     <ChartStage variant="rise">
       <View>
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>
           {zh.profile.smartTitle}
         </Text>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.card,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.border,
+            },
+          ]}
+        >
           <View style={styles.cells}>
             {cells.map((cell, index) => (
               <View
@@ -75,7 +85,10 @@ export function SmartRecognitionCard() {
                   {cell.label}
                 </Text>
                 <Text
-                  style={[styles.cellValue, { color: colors.text }]}
+                  style={[
+                    styles.cellValue,
+                    { color: emptyValue ? colors.textSecondary : colors.text },
+                  ]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.6}
@@ -97,20 +110,27 @@ export function SmartRecognitionCard() {
 }
 
 const styles = StyleSheet.create({
-  groupTitle: { fontSize: 13, fontWeight: "600", marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 12, overflow: "hidden" },
-  cells: { flexDirection: "row", paddingVertical: 14 },
-  cell: { flex: 1, alignItems: "center", gap: 4, paddingHorizontal: 4 },
-  cellLabel: { fontSize: 11 },
-  cellValue: {
-    fontSize: 14,
+  groupTitle: {
+    ...typography.caption,
+    letterSpacing: 0.4,
     fontWeight: "600",
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  card: { borderRadius: radius.lg, overflow: "hidden" },
+  cells: { flexDirection: "row", paddingTop: 16, paddingBottom: 14 },
+  cell: { flex: 1, alignItems: "center", gap: 4, paddingHorizontal: 4 },
+  cellLabel: { ...typography.caption },
+  cellValue: {
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: -0.2,
     fontVariant: ["tabular-nums"],
   },
   footnote: {
-    fontSize: 11,
+    ...typography.caption,
     textAlign: "center",
-    paddingBottom: 12,
+    paddingBottom: 14,
     paddingHorizontal: 12,
   },
 });

@@ -5,9 +5,9 @@ import Animated, {
   FadeInDown,
   FadeOut,
   ReduceMotion,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { motion } from '@/theme';
+import { softZoomIn } from './enter';
 
 export type ChartStageVariant = 'rise' | 'fade' | 'scale';
 
@@ -36,15 +36,15 @@ export function ChartStage({
 }: Props) {
   const entering =
     variant === 'rise'
-      ? FadeInDown.duration(motion.base).delay(delay)
+      ? FadeInDown.duration(motion.base).delay(delay).reduceMotion(ReduceMotion.System)
       : variant === 'scale'
-        ? ZoomIn.duration(motion.base).delay(delay)
-        : FadeIn.duration(motion.base).delay(delay);
+        ? softZoomIn(motion.base, delay)
+        : FadeIn.duration(motion.base).delay(delay).reduceMotion(ReduceMotion.System);
 
   return (
     <Animated.View
       testID={testID}
-      entering={entering.reduceMotion(ReduceMotion.System)}
+      entering={entering}
       exiting={FadeOut.duration(motion.exit).reduceMotion(ReduceMotion.System)}
       style={style}
     >

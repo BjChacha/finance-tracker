@@ -16,6 +16,7 @@ import { Icon } from "@/components/Icon";
 import { FLOATING_TAB_BAR_ACTION_SIZE } from "@/components/navigation/floating-tab-bar";
 import { fireSelectionHaptic } from "@/lib/haptics";
 import { isQuickKeypadAvailable, openKeypad } from "@/lib/quickKeypad";
+import { elevation } from "@/theme/tokens";
 import { motion, useTheme } from "@/theme";
 import { dashboardText as copy } from "./labels";
 import naturalCopy from "@/features/transactions/natural-language/labels.json";
@@ -177,7 +178,7 @@ export function AddTransactionButton() {
           scale.set(
             withTiming(0.92, {
               duration: pressDuration,
-              easing: Easing.out(Easing.cubic),
+              easing: Easing.bezier(...motion.curve.out),
               reduceMotion: ReduceMotion.System,
             }),
           );
@@ -203,7 +204,7 @@ export function AddTransactionButton() {
         style={[
           styles.button,
           {
-            backgroundColor: `${colors.primary}18`,
+            backgroundColor: colors.selection,
           },
           feedback,
         ]}
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.14)",
+    boxShadow: elevation.raised,
   },
   hintText: {
     fontSize: 12,

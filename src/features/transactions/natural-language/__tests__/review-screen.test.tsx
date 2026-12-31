@@ -35,7 +35,13 @@ jest.mock("@/components/Icon", () => ({
 }));
 
 jest.mock("@/theme", () => ({
-  motion: { fast: 120, base: 180 },
+  motion: {
+    fast: 120,
+    base: 180,
+    press: 45,
+    spring: { snappy: { damping: 18, stiffness: 320, mass: 0.8 } },
+    curve: { out: [0.23, 1, 0.32, 1] },
+  },
   useTheme: () => ({
     dark: false,
     colors: {

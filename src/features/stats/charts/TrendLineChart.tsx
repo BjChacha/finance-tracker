@@ -108,7 +108,7 @@ export function TrendLineChart({
     transition.value = 0;
     transition.value = withTiming(1, {
       duration: motion.base * 1.5,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(...motion.curve.out),
       reduceMotion: ReduceMotion.System,
     });
   }, [signature, transition]);

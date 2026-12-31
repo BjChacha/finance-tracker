@@ -1,11 +1,12 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
 	type SharedValue,
 	useAnimatedStyle,
 } from "react-native-reanimated";
 import { Icon } from "@/components/Icon";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import { zh } from "@/i18n/zh";
-import { useTheme } from "@/theme";
+import { typography, useTheme } from "@/theme";
 import { TAB_TITLES } from "./tab-bar";
 import {
 	canonicalTabIndex,
@@ -83,15 +84,15 @@ function TabHeaderLayer(props: {
 				{TAB_TITLES[props.name]}
 			</Text>
 			{(props.name === "index" || props.name === "ledger") && (
-				<Pressable
+				<ScalePressable
 					onPress={props.onSearch}
 					disabled={!actionEnabled}
-					hitSlop={12}
+					hitSlop={8}
 					style={styles.rightAction}
 					accessibilityLabel={zh.txList.searchAction}
 				>
-					<Icon name="search" size={23} color={theme.colors.text} />
-				</Pressable>
+					<Icon name="search" size={22} color={theme.colors.text} />
+				</ScalePressable>
 			)}
 		</Animated.View>
 	);
@@ -128,7 +129,7 @@ export function TabHeader(props: {
 const styles = StyleSheet.create({
 	bar: {
 		position: "relative",
-		height: 32,
+		height: 52,
 		overflow: "hidden",
 	},
 	layer: {
@@ -137,15 +138,17 @@ const styles = StyleSheet.create({
 		right: 0,
 		bottom: 0,
 		left: 0,
-		alignItems: "center",
+		alignItems: "flex-start",
 		justifyContent: "center",
+		paddingHorizontal: 16,
+		paddingRight: 56,
 	},
-	title: { fontSize: 17, fontWeight: "600" },
+	title: { ...typography.largeTitle },
 	rightAction: {
 		position: "absolute",
 		right: 8,
-		width: 32,
-		height: 32,
+		width: 44,
+		height: 44,
 		alignItems: "center",
 		justifyContent: "center",
 	},

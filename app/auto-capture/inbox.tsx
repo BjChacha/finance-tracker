@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   batchBtn: {
     flex: 1,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -315,21 +315,21 @@ const styles = StyleSheet.create({
   batchBtnSecondary: {
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   batchBtnSecondaryText: { fontSize: 13, fontWeight: '600' },
   emptyCard: {
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 40,
     paddingHorizontal: 20,
     alignItems: 'center',
     gap: 10,
   },
   emptyText: { fontSize: 14 },
-  itemCard: { borderRadius: 14, padding: 14, gap: 8 },
+  itemCard: { borderRadius: 16, padding: 14, gap: 8 },
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: { fontSize: 12, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
-  historyCard: { borderRadius: 14, overflow: 'hidden' },
+  historyCard: { borderRadius: 16, overflow: 'hidden' },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',

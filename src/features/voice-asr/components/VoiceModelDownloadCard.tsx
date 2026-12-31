@@ -220,13 +220,13 @@ const styles = StyleSheet.create({
   primaryBtn: {
     paddingHorizontal: 16,
     paddingVertical: 9,
-    borderRadius: 12,
+    borderRadius: 16,
   },
   primaryBtnText: { fontSize: 13, fontWeight: "700" },
   secondaryBtn: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   secondaryBtnText: { fontSize: 13, fontWeight: "600" },

@@ -1,15 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  ZoomIn,
-  ZoomOut,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import { softZoomIn, softZoomOut } from '@/components/motion/enter';
 import { ScalePressable } from '@/components/motion/scale-pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { motion, useTheme } from '@/theme';
+import { elevation, motion, radius, typography, useTheme } from '@/theme';
 import {
   dismissDialog,
   getDialogSnapshot,
@@ -28,7 +23,8 @@ export function DialogHost() {
     getDialogSnapshot,
   );
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const stacked = (dialog?.buttons.length ?? 0) > 2;
 
   return (
@@ -43,7 +39,16 @@ export function DialogHost() {
         }}
       >
         {dialog && (
-          <View style={styles.overlay}>
+          <View
+            style={[
+              styles.overlay,
+              {
+                backgroundColor: theme.dark
+                  ? 'rgba(3, 7, 13, 0.66)'
+                  : 'rgba(15, 23, 35, 0.4)',
+              },
+            ]}
+          >
             <Pressable
               accessible={false}
               accessibilityElementsHidden
@@ -55,8 +60,14 @@ export function DialogHost() {
             />
             <Animated.View
               accessibilityViewIsModal
-              entering={ZoomIn.duration(motion.base).reduceMotion(ReduceMotion.System)}
-              style={[styles.card, { backgroundColor: colors.card }]}
+              entering={softZoomIn(motion.base)}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
             >
               <View style={styles.body}>
                 <Text
@@ -116,8 +127,8 @@ export function DialogHost() {
         <Animated.View
           key={toast.id}
           pointerEvents="none"
-          entering={ZoomIn.duration(motion.base).reduceMotion(ReduceMotion.System)}
-          exiting={ZoomOut.duration(motion.exit).reduceMotion(ReduceMotion.System)}
+          entering={softZoomIn(motion.base)}
+          exiting={softZoomOut(motion.exit)}
           style={[styles.toastLayer, { bottom: insets.bottom + 96 }]}
         >
           <View style={[styles.toast, { backgroundColor: colors.text }]}>
@@ -147,33 +158,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.38)',
   },
   card: {
     width: '100%',
     maxWidth: 320,
-    borderRadius: 18,
+    borderRadius: radius.xl,
     borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    boxShadow: '0 12px 40px rgba(0, 0, 0, 0.24)',
+    boxShadow: elevation.overlay,
   },
-  body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, gap: 6 },
-  title: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  message: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  body: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 18, gap: 6 },
+  title: { ...typography.title, textAlign: 'center' },
+  message: { ...typography.callout, lineHeight: 21, textAlign: 'center' },
   actions: { borderTopWidth: StyleSheet.hairlineWidth },
   actionsRow: { flexDirection: 'row' },
   actionsStacked: { flexDirection: 'column' },
   button: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   buttonRow: { flex: 1 },
   buttonStacked: { minHeight: 46 },
-  buttonText: { fontSize: 15, fontWeight: '600' },
+  buttonText: { ...typography.bodyStrong },
   toastLayer: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   toast: {
     maxWidth: '86%',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 999,
-    opacity: 0.92,
+    borderRadius: radius.pill,
+    opacity: 0.94,
   },
-  toastText: { fontSize: 13, fontWeight: '500' },
+  toastText: { ...typography.subhead },
 });

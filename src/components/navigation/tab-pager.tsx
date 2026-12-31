@@ -17,7 +17,6 @@ import Animated, {
 	useDerivedValue,
 	useSharedValue,
 	withTiming,
-	type EasingFunction,
 	type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
@@ -205,7 +204,7 @@ function startVisualTiming(
 		displacement * widthValue.value,
 		{
 			duration: durationMs,
-			easing: Easing.out(Easing.cubic) as EasingFunction,
+			easing: Easing.bezier(...motion.curve.out),
 		},
 		(finished) => {
 			if (
@@ -225,7 +224,7 @@ function startVisualTiming(
 	);
 	pillPosition.value = withTiming(pillTargetIndex, {
 		duration: durationMs,
-		easing: Easing.out(Easing.cubic) as EasingFunction,
+		easing: Easing.bezier(...motion.curve.out),
 	});
 }
 

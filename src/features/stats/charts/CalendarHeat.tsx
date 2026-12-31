@@ -19,7 +19,7 @@ import { zh } from '@/i18n/zh';
 import { dayjs } from '@/lib/date';
 import { fireSelectionHaptic } from '@/lib/haptics';
 import { formatCentsWithSymbol, formatCompactCents } from '@/lib/money';
-import { motion, useTheme } from '@/theme';
+import { motion, useTheme, withAlpha } from '@/theme';
 import { heatLevel } from '../transform';
 import { dashboardChartLayout } from './chart-layout';
 
@@ -74,7 +74,7 @@ function HeatCellView({
         accessibilityLabel={`${dateKey}, ${zh.tx.expense} ${formatCentsWithSymbol(expense)}, ${zh.tx.income} ${formatCentsWithSymbol(income)}`}
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        android_ripple={{ color: `${theme.colors.primary}20`, borderless: false }}
+        android_ripple={{ color: withAlpha(theme.colors.primary, 0.12), borderless: false }}
         onPress={onPress}
         pressedScale={0.94}
         style={[
@@ -151,10 +151,10 @@ export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
   const levelColors = [
     // 无记录日与卡片同色，避免深色主题下出现突兀的黑色格子
     theme.colors.card,
-    `${theme.colors.expense}12`,
-    `${theme.colors.expense}1F`,
-    `${theme.colors.expense}2E`,
-    `${theme.colors.expense}40`,
+    withAlpha(theme.colors.expense, 0.07),
+    withAlpha(theme.colors.expense, 0.12),
+    withAlpha(theme.colors.expense, 0.18),
+    withAlpha(theme.colors.expense, 0.25),
   ];
 
   const selectDay = (next: string | null, haptic: boolean) => {

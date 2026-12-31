@@ -195,12 +195,12 @@ export default function BackupScreen() {
 }
 
 const styles = StyleSheet.create({
-  infoCard: { borderRadius: 12, padding: 16, marginBottom: 16 },
+  infoCard: { borderRadius: 16, padding: 16, marginBottom: 16 },
   actionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 10,
   },

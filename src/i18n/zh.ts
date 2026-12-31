@@ -205,7 +205,7 @@ export const zh = {
 		trendCost: "成本",
 		listTitle: "资产清单",
 		empty: "还没有资产",
-		emptyHint: "点下方「新增资产」手动添加，或在支出详情里点「生成资产」自动带入金额",
+		emptyHint: "点下方「新增资产」，或从已有支出生成",
 		sell: "标记出售",
 		dispose: "标记处置",
 		reactivate: "恢复持有",
@@ -478,7 +478,7 @@ export const zh = {
 	},
 	settings: {
 		groups: {
-			appearance: "外观",
+			appearance: "显示与首页",
 			accountsCats: "账户与分类",
 			data: "数据",
 			importExport: "导入导出",
@@ -489,10 +489,11 @@ export const zh = {
 	appearance: {
 		title: "外观",
 		followSystem: "跟随系统",
-		light: "浅色",
-		tiffany: "蒂芙尼蓝",
-		mint: "薄荷绿",
-		dark: "深色",
+		light: "浅色 · 暖纸",
+		tiffany: "青瓷",
+		mint: "薄荷",
+		dark: "深色 · 墨蓝",
+		moreTitle: "更多主题",
 		hapticTitle: "按键震动",
 		hapticOff: "关闭",
 		hapticLight: "轻柔",

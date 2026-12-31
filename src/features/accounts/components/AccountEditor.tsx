@@ -647,9 +647,9 @@ export const AccountEditor = forwardRef<
 
 const styles = StyleSheet.create({
 	summaryRoot: { flex: 1, padding: 16, gap: 12 },
-	summaryBalanceCard: { borderRadius: 14, padding: 16 },
+	summaryBalanceCard: { borderRadius: 16, padding: 16 },
 	summaryIdentityCard: {
-		borderRadius: 12,
+		borderRadius: 16,
 		padding: 14,
 		flexDirection: "row",
 		alignItems: "center",
@@ -658,19 +658,19 @@ const styles = StyleSheet.create({
 	summaryIcon: {
 		width: 44,
 		height: 44,
-		borderRadius: 12,
+		borderRadius: 16,
 		alignItems: "center",
 		justifyContent: "center",
 	},
 	summaryIdentityText: { flex: 1, minWidth: 0 },
 	summaryName: { fontSize: 17, fontWeight: "600" },
 	summaryType: { fontSize: 13, marginTop: 3 },
-	balanceCard: { borderRadius: 12, padding: 16, marginBottom: 16 },
+	balanceCard: { borderRadius: 16, padding: 16, marginBottom: 16 },
 	balanceLabel: { fontSize: 13, marginBottom: 8 },
 	balanceRow: { flexDirection: "row", alignItems: "baseline", gap: 6 },
 	balanceSymbol: { fontSize: 22, fontWeight: "600" },
 	balanceAmount: { flex: 1, fontSize: 34, fontWeight: "700" },
-	card: { borderRadius: 12, padding: 16, marginBottom: 16 },
+	card: { borderRadius: 16, padding: 16, marginBottom: 16 },
 	label: { fontSize: 13, marginBottom: 8, marginTop: 14 },
 	input: {
 		minHeight: 48,

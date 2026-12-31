@@ -43,6 +43,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
+import { ScalePressable } from "@/components/motion/scale-pressable";
 import { FormActionBar, type ActionBarRect } from "@/components/form/form-action-bar";
 import { isTapOnSaveBar, shouldRescueMissedSaveTap } from "@/components/form/missed-save-tap";
 import { scrollInputIntoView } from "@/components/form/scroll-input-into-view";
@@ -76,7 +77,7 @@ import {
 } from "@/lib/money";
 import { isQuickKeypadAvailable, openKeypad } from "@/lib/quickKeypad";
 import { useProgressiveMount } from "@/lib/use-progressive-mount";
-import { motion, useTheme, type AppTheme } from "@/theme";
+import { motion, useTheme, withAlpha, type AppTheme } from "@/theme";
 import { computeAmountPreview } from "../amountPreview";
 import { VISIBLE_ACCOUNT_COUNT } from "../visible-accounts";
 import { buildVisibleCategoryTree } from "../visible-categories";
@@ -1275,7 +1276,7 @@ function TransactionFormComponent(
 		typeVisualPosition.set(
 			withTiming(TRANSACTION_TYPE_INDEX[typeTransition.to], {
 				duration: motion.tab,
-				easing: Easing.out(Easing.cubic),
+				easing: Easing.bezier(...motion.curve.out),
 			}),
 		);
 	}, [
@@ -1481,14 +1482,15 @@ function TransactionFormComponent(
 		const visualCategory = selectedChild ?? node;
 		const hasChildren = node.children.length > 0;
 		return (
-			<Pressable
+			<ScalePressable
 				key={node.id}
+				pressedScale={0.97}
 				accessibilityRole="radio"
 				accessibilityLabel={visualCategory.name}
 				accessibilityState={{ checked: selected }}
 				style={[
 					styles.categoryChip,
-					selected && { backgroundColor: typeColor, borderColor: typeColor },
+					selected && { backgroundColor: colors.selection },
 				]}
 				onPress={() => {
 					setCategoryTouched(true);
@@ -1501,12 +1503,12 @@ function TransactionFormComponent(
 				<Icon
 					name={resolveIconKey(visualCategory.icon, "category")}
 					size={14}
-					color={selected ? colors.onPrimary : colors.text}
+					color={selected ? colors.primary : colors.text}
 				/>
 				<Text
 					style={[
 						styles.categoryChipName,
-						{ color: selected ? colors.onPrimary : colors.text },
+						{ color: selected ? colors.primary : colors.text, fontWeight: selected ? "600" : "400" },
 					]}
 					numberOfLines={1}
 				>
@@ -1529,11 +1531,11 @@ function TransactionFormComponent(
 						<Icon
 							name="chevron-down"
 							size={14}
-							color={selected ? colors.onPrimary : colors.textSecondary}
+							color={selected ? colors.primary : colors.textSecondary}
 						/>
 					</Pressable>
 				)}
-			</Pressable>
+			</ScalePressable>
 		);
 	}
 
@@ -1555,7 +1557,7 @@ function TransactionFormComponent(
 				animations: {
 					originX: withTiming(values.targetOriginX, {
 						duration: motion.tab,
-						easing: Easing.out(Easing.cubic),
+						easing: Easing.bezier(...motion.curve.out),
 					}),
 				},
 				callback: (finished: boolean) => {
@@ -1581,7 +1583,7 @@ function TransactionFormComponent(
 							typeSlideDirection * typeSlideDistance,
 						{
 							duration: motion.tab,
-							easing: Easing.out(Easing.cubic),
+							easing: Easing.bezier(...motion.curve.out),
 						},
 					),
 				},
@@ -1593,7 +1595,7 @@ function TransactionFormComponent(
 	// Full editor mode mounts every block together and therefore skips this animation.
 	const revealEntering =
 		renderMode === "staged-editor"
-			? FadeIn.duration(motion.base).easing(Easing.out(Easing.cubic))
+			? FadeIn.duration(motion.base).easing(Easing.bezier(...motion.curve.out))
 			: undefined;
 	// Once the type changes, the keyed page shell owns the transition.
 	const blockEntering = typeSwitchedRef.current ? undefined : revealEntering;
@@ -1617,7 +1619,7 @@ function TransactionFormComponent(
 				<View
 					style={[
 						styles.summaryTypePill,
-						{ backgroundColor: `${typeColor}22` },
+						{ backgroundColor: withAlpha(typeColor, 0.16) },
 					]}
 				>
 					<Text style={[styles.summaryTypeText, { color: typeColor }]}>
@@ -1627,7 +1629,7 @@ function TransactionFormComponent(
 				<View
 					style={[styles.summaryAmountCard, { backgroundColor: colors.card }]}
 				>
-					<Text selectable style={[styles.summaryAmount, { color: typeColor }]}>
+					<Text selectable style={[styles.summaryAmount, { color: colors.text }]}>
 						{currencySymbol(currency)}
 						{summaryAmount !== null
 							? formatCents(Math.abs(summaryAmount))
@@ -1808,7 +1810,8 @@ function TransactionFormComponent(
 						>
 						{/* 金额 */}
 						<Animated.View style={[styles.amountBox, amountShake.animatedStyle]}>
-							<Pressable
+							<ScalePressable
+								pressedScale={0.94}
 								style={styles.currencySymbolBtn}
 								hitSlop={8}
 								onPress={() => {
@@ -1816,23 +1819,24 @@ function TransactionFormComponent(
 									setCurrencyPickerOpen(true);
 								}}
 							>
-								<Text style={[styles.currencySymbol, { color: typeColor }]}>
+								<Text style={[styles.currencySymbol, { color: colors.primary }]}>
 									{currencySymbol(currency)}
 								</Text>
-							</Pressable>
-							<Pressable
+							</ScalePressable>
+							<ScalePressable
+								pressedScale={0.99}
 								style={{ flex: 1 }}
 								onPress={() => void openAmountKeypad()}
 							>
 								<Text
 									style={[
 										styles.amountInput,
-										{ color: amountText ? typeColor : colors.border },
+										{ color: amountText ? colors.text : colors.textSecondary },
 									]}
 								>
 									{amountText || zh.txList.amountPlaceholder}
 								</Text>
-							</Pressable>
+							</ScalePressable>
 							{preview !== null && (
 								<Text style={[styles.preview, { color: colors.textSecondary }]}>
 									= {formatCents(preview, { grouping: false })}
@@ -1867,7 +1871,8 @@ function TransactionFormComponent(
 								)}
 								{editorStage >= categoryAllStage &&
 									categoryTree.length > mountedCategoryCount && (
-										<Pressable
+										<ScalePressable
+											pressedScale={0.98}
 											style={[styles.allBtn, { borderColor: colors.border }]}
 											onPress={() => setCategoryPickerOpen(true)}
 										>
@@ -1889,7 +1894,7 @@ function TransactionFormComponent(
 												size={16}
 												color={colors.textSecondary}
 											/>
-										</Pressable>
+										</ScalePressable>
 									)}
 							</Animated.View>
 						)}
@@ -2309,7 +2314,7 @@ function TransactionFormComponent(
 										key={child.id}
 										style={[
 											styles.submenuRow,
-											sel && { backgroundColor: `${typeColor}18` },
+											sel && { backgroundColor: withAlpha(typeColor, 0.12) },
 										]}
 										onPress={() => {
 											setCategoryTouched(true);
@@ -2359,7 +2364,9 @@ function makeStyles({ colors }: AppTheme) {
 		},
 		summaryTypeText: { fontSize: 14, fontWeight: "600" },
 		summaryAmountCard: {
-			borderRadius: 14,
+			borderRadius: 16,
+			borderWidth: StyleSheet.hairlineWidth,
+			borderColor: colors.border,
 			paddingHorizontal: 16,
 			paddingVertical: 18,
 		},
@@ -2375,7 +2382,7 @@ function makeStyles({ colors }: AppTheme) {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 8,
-			borderRadius: 12,
+			borderRadius: 16,
 			padding: 12,
 		},
 		summaryDetailWide: { flexBasis: "100%" },
@@ -2396,7 +2403,9 @@ function makeStyles({ colors }: AppTheme) {
 			flexDirection: "row",
 			alignItems: "center",
 			backgroundColor: colors.card,
-			borderRadius: 12,
+			borderRadius: 16,
+			borderWidth: StyleSheet.hairlineWidth,
+			borderColor: colors.border,
 			paddingHorizontal: 16,
 			marginBottom: 12,
 		},
@@ -2411,7 +2420,9 @@ function makeStyles({ colors }: AppTheme) {
 		preview: { fontSize: 16, fontWeight: "500", flexShrink: 1 },
 		card: {
 			backgroundColor: colors.card,
-			borderRadius: 12,
+			borderRadius: 16,
+			borderWidth: StyleSheet.hairlineWidth,
+			borderColor: colors.border,
 			padding: 12,
 			marginBottom: 12,
 		},
@@ -2447,12 +2458,11 @@ function makeStyles({ colors }: AppTheme) {
 			minHeight: 44,
 			flexDirection: "row",
 			alignItems: "center",
-			gap: 4,
-			paddingHorizontal: 12,
+			gap: 6,
+			paddingHorizontal: 10,
 			paddingVertical: 7,
-			borderRadius: 16,
-			borderWidth: 1,
-			borderColor: colors.border,
+			borderRadius: 10,
+			backgroundColor: colors.raised,
 		},
 		categoryChipName: { fontSize: 13 },
 		categoryMoreBtn: { marginLeft: 2, padding: 2 },
