@@ -6,13 +6,38 @@ type MigrationBundle = {
 const migrationBundle = require('../migrations/migrations').default as MigrationBundle;
 
 describe('migrations', () => {
-  it('registers the projects upgrade migration as the latest one', () => {
+  it('registers the performance covering indexes migration as the latest one', () => {
     expect(migrationBundle.journal.entries.at(-1)).toMatchObject({
-      idx: 19,
-      tag: '0019_projects_upgrade',
+      idx: 20,
+      tag: '0020_perf_covering_indexes',
     });
-    expect(migrationBundle.migrations.m0019).toEqual(expect.any(String));
-    expect(migrationBundle.migrations.m0019.length).toBeGreaterThan(0);
+    expect(migrationBundle.migrations.m0020).toEqual(expect.any(String));
+    expect(migrationBundle.migrations.m0020.length).toBeGreaterThan(0);
+  });
+
+  it('0020 adds covering indexes for stats/ledger/balance aggregations and the smart-tag partial index', () => {
+    const sql = migrationBundle.migrations.m0020;
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_stats_date` ON `transactions` (`date_key`,`type`,`amount_base_cents`,`fee`,`exchange_rate`,`category_id`)',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_stats_category` ON `transactions` (`category_id`,`type`,`date_key`,`amount_base_cents`)',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_stats_account` ON `transactions` (`account_id`,`date_key`,`type`,`amount`,`fee`,`to_amount`,`amount_base_cents`,`exchange_rate`)',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_stats_to_account` ON `transactions` (`to_account_id`,`date_key`,`type`,`to_amount`,`amount`)',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_history_out` ON `transactions` (`date_key`,`account_id`,`type`,`amount`,`fee`)',
+    );
+    expect(sql).toContain(
+      'CREATE INDEX `idx_tx_history_in` ON `transactions` (`date_key`,`to_account_id`,`type`,`to_amount`,`amount`)',
+    );
+    expect(sql).toContain(
+      "CREATE INDEX `idx_tx_smart_tag` ON `transactions` (`id`) WHERE instr(`tags`, '智能') > 0",
+    );
   });
 
   it('0019 adds project lifecycle fields and the derived project reports table', () => {

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateTransactionData } from '@/features/transactions/invalidate';
+import { scheduleAfterFrames } from '@/lib/after-frames';
 import { drainStagedEvents } from './drain';
 import { invalidateCaptureQueries } from './hooks';
 
@@ -33,11 +34,16 @@ export function PaymentCaptureRunner() {
         });
     };
 
-    run();
+    // 冷启动 drain 会在 JS 线程做同步 SQLite 读写：排到首帧之后，避免和首屏渲染抢帧；
+    // 回前台仍立即执行（暂存事件晚几百毫秒落库无感知影响，通知/短信仍留在系统收件箱）。
+    const cancelDeferred = scheduleAfterFrames(500, run);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') run();
     });
-    return () => sub.remove();
+    return () => {
+      cancelDeferred();
+      sub.remove();
+    };
   }, [qc]);
 
   return null;

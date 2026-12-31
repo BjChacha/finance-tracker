@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import { categories, type Category, type CategoryType } from '@/db/schema';
 import { newId } from '@/lib/id';
@@ -7,7 +8,7 @@ export type CategoryNode = Category & { children: Category[] };
 
 /** 按类型取未归档分类，组装成两级树 */
 export async function listCategoryTree(type: CategoryType): Promise<CategoryNode[]> {
-  const rows = await db
+  const rows = await asyncDb
     .select()
     .from(categories)
     .where(and(eq(categories.type, type), eq(categories.archived, 0)))

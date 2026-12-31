@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { asyncDb } from "@/db/async-query";
 import { categories, transactions } from "@/db/schema";
 import { budgetStatus } from "@/features/budgets/repository";
 import { categoryBreakdown } from "@/features/stats/repository";
@@ -292,7 +292,9 @@ export async function buildReportSnapshot(
   const { range, comparison, elapsedDays } = resolvePeriod(selection, today);
   const [, fullEnd] = periodRange(selection.period, selection.key);
 
-  const [current] = await db
+  // 以下查询只依赖 range / comparison，彼此独立：一次性发起，全部在只读异步连接上并行执行，
+  // 后续按使用顺序 await 已就绪的结果（原先串行 10 余次往返会让报告首屏白屏更久）。
+  const currentQuery = Promise.resolve(asyncDb
     .select({
       expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
       incomeCents: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
@@ -307,17 +309,17 @@ export async function buildReportSnapshot(
       ),
     })
     .from(transactions)
-    .where(inRange(range));
+    .where(inRange(range)));
 
-  const [previous] = await db
+  const previousQuery = Promise.resolve(asyncDb
     .select({
       expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
       incomeCents: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
     })
     .from(transactions)
-    .where(inRange(comparison));
+    .where(inRange(comparison)));
 
-  const daily = await db
+  const dailyQuery = Promise.resolve(asyncDb
     .select({
       dateKey: transactions.dateKey,
       expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
@@ -328,9 +330,9 @@ export async function buildReportSnapshot(
     .from(transactions)
     .where(inRange(range))
     .groupBy(transactions.dateKey)
-    .orderBy(asc(transactions.dateKey));
+    .orderBy(asc(transactions.dateKey)));
 
-  const previousDaily = await db
+  const previousDailyQuery = Promise.resolve(asyncDb
     .select({
       dateKey: transactions.dateKey,
       expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
@@ -338,13 +340,85 @@ export async function buildReportSnapshot(
     .from(transactions)
     .where(inRange(comparison))
     .groupBy(transactions.dateKey)
-    .orderBy(asc(transactions.dateKey));
+    .orderBy(asc(transactions.dateKey)));
+
+  const slicesQuery = categoryBreakdown(range, "expense");
+
+  const bucketRowsQuery = Promise.resolve(asyncDb
+    .select({
+      bucket: AMOUNT_BUCKET_INDEX,
+      count: sql<number>`COUNT(*)`.mapWith(Number),
+      totalCents: sql<number>`COALESCE(SUM(${transactions.amountBaseCents}), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(and(inRange(range), eq(transactions.type, "expense")))
+    .groupBy(AMOUNT_BUCKET_INDEX));
+
+  const topRowsQuery = Promise.resolve(asyncDb
+    .select({
+      category: sql<string>`COALESCE(${parentCategory.name}, ${categories.name}, ${reportsText.uncategorized})`,
+      amountCents: transactions.amountBaseCents,
+      dateKey: transactions.dateKey,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
+    .where(and(inRange(range), eq(transactions.type, "expense")))
+    .orderBy(desc(transactions.amountBaseCents))
+    .limit(TOP_EXPENSE_LIMIT));
+
+  const recurringQuery = Promise.resolve(asyncDb
+    .select({
+      recurringCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+      discretionaryCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+      recurringCount: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL AND ${transactions.type} = 'expense' THEN 1 ELSE 0 END), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(inRange(range)));
+
+  const budgetQuery = budgetStatus(selection.period, selection.key, today);
+  const previousGoalsOutcomeQuery = evaluateGoalsForPeriod(
+    selection.period,
+    selection.key,
+    range,
+  );
+  const monthKey = sql<string>`substr(${transactions.dateKey}, 6, 2)`;
+  const monthRowsQuery: Promise<Array<{ month: string; incomeCents: number; expenseCents: number }>> =
+    selection.period === "year"
+      ? Promise.resolve(
+          asyncDb
+            .select({
+              month: monthKey,
+              incomeCents: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
+              expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
+            })
+            .from(transactions)
+            .where(inRange(range))
+            .groupBy(monthKey),
+        )
+      : Promise.resolve([]);
+
+  const [current] = await currentQuery;
+
+  const [previous] = await previousQuery;
+
+  const daily = await dailyQuery;
+
+  const previousDaily = await previousDailyQuery;
   const previousElapsedDays = Math.max(
     1,
     dayjs(comparison.end).diff(dayjs(comparison.start), "day") + 1,
   );
 
-  const slices = await categoryBreakdown(range, "expense");
+  const slices = await slicesQuery;
   const topSlices = slices.slice(0, CATEGORY_LIMIT);
   const remainingSlices = slices.slice(CATEGORY_LIMIT);
   const categoryTotal = slices.reduce((sum, row) => sum + row.total, 0);
@@ -368,34 +442,13 @@ export async function buildReportSnapshot(
     });
   }
 
-  const bucketRows = await db
-    .select({
-      bucket: AMOUNT_BUCKET_INDEX,
-      count: sql<number>`COUNT(*)`.mapWith(Number),
-      totalCents: sql<number>`COALESCE(SUM(${transactions.amountBaseCents}), 0)`.mapWith(
-        Number,
-      ),
-    })
-    .from(transactions)
-    .where(and(inRange(range), eq(transactions.type, "expense")))
-    .groupBy(AMOUNT_BUCKET_INDEX);
+  const bucketRows = await bucketRowsQuery;
   const amountBuckets = AMOUNT_BUCKET_LABELS.map((label, index) => {
     const row = bucketRows.find((entry) => Number(entry.bucket) === index);
     return { label, count: row?.count ?? 0, totalCents: row?.totalCents ?? 0 };
   });
 
-  const topRows = await db
-    .select({
-      category: sql<string>`COALESCE(${parentCategory.name}, ${categories.name}, ${reportsText.uncategorized})`,
-      amountCents: transactions.amountBaseCents,
-      dateKey: transactions.dateKey,
-    })
-    .from(transactions)
-    .leftJoin(categories, eq(transactions.categoryId, categories.id))
-    .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
-    .where(and(inRange(range), eq(transactions.type, "expense")))
-    .orderBy(desc(transactions.amountBaseCents))
-    .limit(TOP_EXPENSE_LIMIT);
+  const topRows = await topRowsQuery;
 
   let weekdayExpenseCents = 0;
   let weekendExpenseCents = 0;
@@ -422,27 +475,14 @@ export async function buildReportSnapshot(
     avgCents: bucket.count > 0 ? Math.round(bucket.totalCents / bucket.count) : 0,
   }));
 
-  const [recurring] = await db
-    .select({
-      recurringCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
-        Number,
-      ),
-      discretionaryCents: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NULL THEN ${expenseAmount()} ELSE 0 END), 0)`.mapWith(
-        Number,
-      ),
-      recurringCount: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.recurringRuleId} IS NOT NULL AND ${transactions.type} = 'expense' THEN 1 ELSE 0 END), 0)`.mapWith(
-        Number,
-      ),
-    })
-    .from(transactions)
-    .where(inRange(range));
+  const [recurring] = await recurringQuery;
   const recurringCents = recurring?.recurringCents ?? 0;
   const discretionaryCents = recurring?.discretionaryCents ?? 0;
 
   const expenseCents = current?.expenseCents ?? 0;
   const incomeCents = current?.incomeCents ?? 0;
 
-  const budget = await budgetStatus(selection.period, selection.key, today);
+  const budget = await budgetQuery;
   const budgetExecution: ReportSnapshotBudgetExecution = {
     totalBudgetCents: budget.total?.amount ?? 0,
     totalSpentCents: budget.total?.spent ?? expenseCents,
@@ -457,24 +497,11 @@ export async function buildReportSnapshot(
     })),
   };
 
-  const previousGoalsOutcome = await evaluateGoalsForPeriod(
-    selection.period,
-    selection.key,
-    range,
-  );
+  const previousGoalsOutcome = await previousGoalsOutcomeQuery;
 
   let incomeSeries: ReportSnapshot["incomeSeries"] = [];
   if (selection.period === "year") {
-    const monthKey = sql<string>`substr(${transactions.dateKey}, 6, 2)`;
-    const monthRows = await db
-      .select({
-        month: monthKey,
-        incomeCents: sql<number>`COALESCE(SUM(${incomeAmount()}), 0)`.mapWith(Number),
-        expenseCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),
-      })
-      .from(transactions)
-      .where(inRange(range))
-      .groupBy(monthKey);
+    const monthRows = await monthRowsQuery;
     incomeSeries = Array.from({ length: 12 }, (_, index) => {
       const month = String(index + 1).padStart(2, "0");
       const row = monthRows.find((entry) => entry.month === month);

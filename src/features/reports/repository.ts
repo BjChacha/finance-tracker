@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import { asyncDb } from "@/db/async-query";
 import { db } from "@/db/client";
 import { reports } from "@/db/schema";
 import type { BudgetPeriod } from "@/lib/date";
@@ -51,7 +52,7 @@ export async function getReport(
 	periodKey: string,
 	options: { includeLegacy?: boolean } = {},
 ): Promise<StoredReport | null> {
-	const [row] = await db
+	const [row] = await asyncDb
 		.select()
 		.from(reports)
 		.where(and(eq(reports.period, period), eq(reports.periodKey, periodKey)))
@@ -87,7 +88,7 @@ export async function getReport(
  * showing a card that cannot open would be worse than showing nothing.
  */
 export async function listReports(limit = 60): Promise<ReportSummary[]> {
-	const rows = await db
+	const rows = await asyncDb
 		.select({
 			period: reports.period,
 			periodKey: reports.periodKey,

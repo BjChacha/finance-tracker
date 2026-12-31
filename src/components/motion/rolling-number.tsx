@@ -16,9 +16,15 @@ import Animated, {
 } from "react-native-reanimated";
 import { motion } from "@/theme";
 
+/**
+ * 滚轮字条：0-9 后再补一个 0（索引 10）用于 9→0 / 0→9 的循环过渡。
+ * 旧实现铺了 0-9 两整圈（20 个 Text），单个金额的每个数字位都常驻 20 个原生文本节点，
+ * 首屏 + 周期切换时一次挂载上百个节点；实际上只有进位/借位的那一位需要 10 号槽，
+ * 相邻数字变化直接滚到目标即可，因此压缩为 11 个，节点数近乎减半。
+ */
 const DIGIT_STRIP = [
   "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+  "0",
 ] as const;
 
 const MAX_ANIMATED_LENGTH = 14;
@@ -49,14 +55,16 @@ const DigitWheel = memo(function DigitWheel({
     cancelAnimation(slot);
     const current = ((slot.value % 10) + 10) % 10;
 
-    if (direction > 0 && digit < prev) {
-      slot.value = current;
-      slot.value = withSpring(10 + digit, motion.spring.gentle, (finished) => {
-        if (finished) slot.value = digit;
+    if (direction > 0 && prev === 9 && digit === 0) {
+      // 递增进位：9 → （额外槽 0）→ 0
+      slot.value = 9;
+      slot.value = withSpring(10, motion.spring.gentle, (finished) => {
+        if (finished) slot.value = 0;
       });
-    } else if (direction < 0 && digit > prev) {
-      slot.value = 10 + current;
-      slot.value = withSpring(digit, motion.spring.gentle);
+    } else if (direction < 0 && prev === 0 && digit === 9) {
+      // 递减借位：0（额外槽）→ 9
+      slot.value = 10;
+      slot.value = withSpring(9, motion.spring.gentle);
     } else {
       slot.value = current;
       slot.value = withSpring(digit, motion.spring.gentle);

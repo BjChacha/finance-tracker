@@ -130,6 +130,33 @@ export const transactions = sqliteTable(
     index('idx_tx_fingerprint').on(t.fingerprint),
     index('idx_tx_batch').on(t.importBatchId),
     uniqueIndex('uq_tx_client_tag').on(t.clientTag),
+    // 统计/记账列表的热查询覆盖索引（迁移 0020 同步创建）：
+    // - stats_date：按日期范围聚合（流水日汇总、趋势、分类占比、总收支）走覆盖索引，免回表
+    // - stats_category：按分类聚合（分类排行/占比）
+    // - stats_account / stats_to_account：账户余额与资产历史的分组聚合
+    index('idx_tx_stats_date').on(
+      t.dateKey,
+      t.type,
+      t.amountBaseCents,
+      t.fee,
+      t.exchangeRate,
+      t.categoryId,
+    ),
+    index('idx_tx_stats_category').on(t.categoryId, t.type, t.dateKey, t.amountBaseCents),
+    index('idx_tx_stats_account').on(
+      t.accountId,
+      t.dateKey,
+      t.type,
+      t.amount,
+      t.fee,
+      t.toAmount,
+      t.amountBaseCents,
+      t.exchangeRate,
+    ),
+    index('idx_tx_stats_to_account').on(t.toAccountId, t.dateKey, t.type, t.toAmount, t.amount),
+    // 资产历史曲线按日期范围分组求和（转出侧 / 转入侧各一条覆盖索引）
+    index('idx_tx_history_out').on(t.dateKey, t.accountId, t.type, t.amount, t.fee),
+    index('idx_tx_history_in').on(t.dateKey, t.toAccountId, t.type, t.toAmount, t.amount),
   ],
 );
 

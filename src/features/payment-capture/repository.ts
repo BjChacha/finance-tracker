@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, lt, ne, or } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import {
   accounts,
@@ -16,7 +17,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function listPendingInbox(): Promise<CaptureInboxRow[]> {
-  return db
+  return asyncDb
     .select()
     .from(captureInbox)
     .where(inArray(captureInbox.status, ['pending', 'deferred']))
@@ -24,7 +25,7 @@ export async function listPendingInbox(): Promise<CaptureInboxRow[]> {
 }
 
 export async function listHistoryInbox(limit = 30): Promise<CaptureInboxRow[]> {
-  return db
+  return asyncDb
     .select()
     .from(captureInbox)
     .where(inArray(captureInbox.status, ['confirmed', 'auto_merged', 'dismissed']))
@@ -33,7 +34,7 @@ export async function listHistoryInbox(limit = 30): Promise<CaptureInboxRow[]> {
 }
 
 export async function countPendingInbox(): Promise<number> {
-  const rows = await db
+  const rows = await asyncDb
     .select({ id: captureInbox.id })
     .from(captureInbox)
     .where(inArray(captureInbox.status, ['pending', 'deferred']));
@@ -42,7 +43,7 @@ export async function countPendingInbox(): Promise<number> {
 
 export async function getInboxItemByIdOrStagedId(id: string): Promise<CaptureInboxRow | null> {
   if (!id) return null;
-  const rows = await db
+  const rows = await asyncDb
     .select()
     .from(captureInbox)
     .where(or(eq(captureInbox.id, id), eq(captureInbox.stagedId, id)))
@@ -142,7 +143,7 @@ export type CaptureMappingWithAccount = CaptureAccountMapping & {
 };
 
 export async function listCaptureMappings(): Promise<CaptureMappingWithAccount[]> {
-  return db
+  return asyncDb
     .select({
       id: captureAccountMappings.id,
       matchKind: captureAccountMappings.matchKind,
@@ -159,7 +160,7 @@ export async function listCaptureMappings(): Promise<CaptureMappingWithAccount[]
 }
 
 export async function listRawCaptureMappings(): Promise<CaptureAccountMapping[]> {
-  return db.select().from(captureAccountMappings);
+  return asyncDb.select().from(captureAccountMappings);
 }
 
 export async function upsertCaptureMapping(input: {

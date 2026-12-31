@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { db } from "@/db/client";
+import { asyncDb } from "@/db/async-query";
 import { categories, transactions } from "@/db/schema";
 import { getSetting, setSetting } from "@/db/settings";
 import { upsertBudget } from "@/features/budgets/repository";
@@ -165,7 +165,7 @@ export async function evaluateGoalsForPeriod(
 
   const parentCategory = alias(categories, "goal_parent_category");
   const groupId = sql<string>`COALESCE(${parentCategory.id}, ${categories.id})`;
-  const rows = await db
+  const rows = await asyncDb
     .select({
       categoryId: groupId,
       totalCents: sql<number>`COALESCE(SUM(${expenseAmount()}), 0)`.mapWith(Number),

@@ -1,4 +1,5 @@
 ﻿import { desc, eq, sql } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db } from '@/db/client';
 import { categorizationRules, categories, transactions } from '@/db/schema';
 import { getSetting, setSetting } from '@/db/settings';
@@ -45,7 +46,7 @@ export type RuleCandidateListItem = RuleCandidate & {
 
 /** Any transaction change invalidates the shared category/account baseline. */
 async function txSignature(): Promise<TxSignature> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       count: sql<number>`COUNT(*)`.mapWith(Number),
       maxUpdatedAt: sql<number>`COALESCE(MAX(${transactions.updatedAt}), 0)`.mapWith(Number),
@@ -57,7 +58,7 @@ async function txSignature(): Promise<TxSignature> {
 /** Fetch the minimal projection used by every suggestion target kind. */
 async function fetchBaselineRows(): Promise<BaselineRow[]> {
   const sinceKey = dayjs().subtract(BASELINE_WINDOW_DAYS, 'day').format('YYYY-MM-DD');
-  const rows = await db
+  const rows = await asyncDb
     .select({
       type: transactions.type,
       categoryId: transactions.categoryId,
@@ -207,7 +208,7 @@ async function fetchRuleDiscoveryRows(): Promise<RuleCandidateTx[]> {
   const sinceKey = dayjs()
     .subtract(RULE_DISCOVERY_WINDOW_DAYS, 'day')
     .format('YYYY-MM-DD');
-  const rows = await db
+  const rows = await asyncDb
     .select({
       type: transactions.type,
       categoryId: transactions.categoryId,
@@ -229,7 +230,7 @@ async function fetchRuleDiscoveryRows(): Promise<RuleCandidateTx[]> {
 }
 
 async function listEnabledRulesForDiscovery(): Promise<MatchableRule[]> {
-  const rows = await db
+  const rows = await asyncDb
     .select({
       enabled: categorizationRules.enabled,
       keyword: categorizationRules.keyword,
@@ -314,7 +315,7 @@ export async function refreshRuleCandidates(): Promise<RuleCandidateListItem[]> 
     listEnabledRulesForDiscovery(),
     getDismissedRuleCandidates(),
     getSuggestionCorrections(),
-    db.select({ id: categories.id, name: categories.name }).from(categories),
+    asyncDb.select({ id: categories.id, name: categories.name }).from(categories),
   ]);
   const discovered = discoverRuleCandidates({
     transactions: txRows,

@@ -93,7 +93,7 @@ export function validateBudgetAllocation(
 
 /** 该周期全部预算（含停用）：总预算排最前，其余按创建时间 */
 export async function listBudgets(period: BudgetPeriod): Promise<BudgetListItem[]> {
-  return db
+  return asyncDb
     .select({
       id: budgets.id,
       period: budgets.period,
@@ -131,7 +131,7 @@ async function sumCategoryAllocations(
   if (excludeCategoryId !== undefined) {
     conds.push(ne(budgets.categoryId, excludeCategoryId));
   }
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ total: sql<number>`COALESCE(SUM(${budgets.amount}), 0)`.mapWith(Number) })
     .from(budgets)
     .where(and(...conds));
@@ -147,7 +147,7 @@ async function findBudgetRow(
     categoryId === null
       ? and(eq(budgets.period, period), isNull(budgets.categoryId))
       : and(eq(budgets.period, period), eq(budgets.categoryId, categoryId));
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ id: budgets.id, amount: budgets.amount })
     .from(budgets)
     .where(cond)
@@ -196,7 +196,7 @@ export async function upsertBudget(input: BudgetInput): Promise<string> {
 
 /** 删除预算。删除总预算时若仍有分类预算则拒绝，保持分配一致性。 */
 export async function removeBudget(id: string): Promise<void> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({ period: budgets.period, categoryId: budgets.categoryId })
     .from(budgets)
     .where(eq(budgets.id, id))

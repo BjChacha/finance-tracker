@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { asyncDb } from '@/db/async-query';
 import { db, withTransaction } from '@/db/client';
 import {
   categories,
@@ -77,20 +78,20 @@ export function validateAssetInput(input: AssetInput): string | null {
 
 /** 全部资产，取得日期新 → 旧 */
 export async function listAssets(): Promise<PersonalAsset[]> {
-  return db
+  return asyncDb
     .select()
     .from(personalAssets)
     .orderBy(desc(personalAssets.acquiredDateKey), desc(personalAssets.createdAt));
 }
 
 export async function getAssetById(id: string): Promise<PersonalAsset | null> {
-  const [row] = await db.select().from(personalAssets).where(eq(personalAssets.id, id)).limit(1);
+  const [row] = await asyncDb.select().from(personalAssets).where(eq(personalAssets.id, id)).limit(1);
   return row ?? null;
 }
 
 /** 某笔支出已生成的资产（「生成资产」入口的重复提示用） */
 export async function findAssetsBySourceTransaction(transactionId: string): Promise<PersonalAsset[]> {
-  return db
+  return asyncDb
     .select()
     .from(personalAssets)
     .where(eq(personalAssets.sourceTransactionId, transactionId))
@@ -455,7 +456,7 @@ export async function deleteAsset(assetId: string): Promise<void> {
 
 /** 已生成过资产的来源交易 id（资产候选需排除，避免重复生成） */
 export async function listLinkedSourceTransactionIds(): Promise<string[]> {
-  const rows = await db
+  const rows = await asyncDb
     .select({ sourceTransactionId: personalAssets.sourceTransactionId })
     .from(personalAssets);
   return rows
@@ -528,7 +529,7 @@ export async function loadCandidateBase(): Promise<AssetCandidate[]> {
 
 /** 支出交易 id → updatedAt（毫秒）映射，用于 AI 语义缓存的增量失效判断 */
 export async function listExpenseUpdatedAtMap(): Promise<Map<string, number>> {
-  const rows = await db
+  const rows = await asyncDb
     .select({ id: transactions.id, updatedAt: transactions.updatedAt })
     .from(transactions)
     .where(eq(transactions.type, 'expense'));
@@ -554,7 +555,7 @@ export async function loadCandidateContext(): Promise<CandidateContext> {
 }
 
 async function expenseTableStats(): Promise<{ count: number; maxUpdatedAt: number }> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       count: sql<number>`COUNT(*)`.mapWith(Number),
       maxUpdatedAt: sql<number>`COALESCE(MAX(${transactions.updatedAt}), 0)`.mapWith(Number),
@@ -565,7 +566,7 @@ async function expenseTableStats(): Promise<{ count: number; maxUpdatedAt: numbe
 }
 
 async function assetTableStats(): Promise<{ count: number; maxUpdatedAt: number }> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       count: sql<number>`COUNT(*)`.mapWith(Number),
       maxUpdatedAt: sql<number>`COALESCE(MAX(${personalAssets.updatedAt}), 0)`.mapWith(Number),

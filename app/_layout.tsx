@@ -74,17 +74,32 @@ const queryClient = new QueryClient({
 	defaultOptions: { queries: { staleTime: Infinity, gcTime: 5 * 60 * 1000 } },
 });
 
-/** 首次启动播种 + 一次性分类数据迁移：幂等、后台执行，不阻塞渲染（非首次启动为几次轻量查询）。 */
+/**
+ * 首次启动播种 + 一次性分类数据迁移：幂等、后台执行，不阻塞渲染（非首次启动为几次轻量查询）。
+ * 播种先跑（首屏分类/账户可能依赖它立刻可见），两个一次性迁移排到首帧绘制之后：
+ * 它们只在升级后首次启动做什么也不做（已记 setting 标记），不该跟首帧抢 JS 线程。
+ */
 function Seeder() {
 	useEffect(() => {
+		let cancelled = false;
+		let cancelMigrations: (() => void) | null = null;
 		void (async () => {
 			await seedIfEmpty().catch(() => {
 				/* 播种失败不阻塞 UI；下次启动会重试 */
 			});
+			if (cancelled) return;
 			// 迁移串行执行：后者依赖前者的最终态（迁移本身幂等，失败下次启动重试）
-			await migrateMealCategoriesOnce().catch(() => {});
-			await migrateCategoryConsolidationOnce().catch(() => {});
+			cancelMigrations = scheduleAfterFrames(0, () => {
+				void (async () => {
+					await migrateMealCategoriesOnce().catch(() => {});
+					await migrateCategoryConsolidationOnce().catch(() => {});
+				})();
+			});
 		})();
+		return () => {
+			cancelled = true;
+			cancelMigrations?.();
+		};
 	}, []);
 	return null;
 }
@@ -107,11 +122,16 @@ function RecurringCatchUpRunner() {
 				void qc.invalidateQueries({ queryKey: ["recurring"] });
 			});
 		};
-		run();
+		// 冷启动补账可能批量写入交易（同步 SQLite 写）：让首帧与启动动画先落地，
+		// 再检查到期规则；回前台仍立即触发（用户已看到界面）。
+		const cancelDeferred = scheduleAfterFrames(400, run);
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state === "active") run();
 		});
-		return () => sub.remove();
+		return () => {
+			cancelDeferred();
+			sub.remove();
+		};
 	}, [qc]);
 
 	return null;

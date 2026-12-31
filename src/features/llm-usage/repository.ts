@@ -1,8 +1,8 @@
 import { count, eq, sql } from "drizzle-orm";
+import { asyncDb } from "@/db/async-query";
 import { db } from "@/db/client";
 import { llmUsage, transactions, type LLMUsageSource } from "@/db/schema";
 import { newId } from "@/lib/id";
-import { SMART_TAG } from "@/features/transactions/tags";
 import { costMicros, priceTierAt, type TokenUsage } from "./pricing";
 
 export type LLMUsageTotals = {
@@ -57,7 +57,7 @@ export async function recordLLMUsage(
  * Only recognition calls are aggregated: report generation is a separate, explicit action.
  */
 async function recognitionUsageSummary(monthStart: number): Promise<LLMUsageSummary> {
-  const [row] = await db
+  const [row] = await asyncDb
     .select({
       totalCalls: sql<number>`COUNT(*)`,
       totalCost: sql<number>`COALESCE(SUM(${llmUsage.costMicros}), 0)`,
@@ -92,18 +92,19 @@ async function recognitionUsageSummary(monthStart: number): Promise<LLMUsageSumm
  * ——标签本身不超过两个字，不会出现「包含该片段的更长的标签」。
  */
 async function smartTagStats(): Promise<{ generated: number; transactions: number }> {
-  const pattern = `%"${SMART_TAG}"%`;
-  const [row] = await db
-    .select({
-      transactions: count(),
-      generated: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.tags} LIKE ${pattern} THEN 1 ELSE 0 END), 0)`.mapWith(
-        Number,
-      ),
-    })
-    .from(transactions);
+  // WHERE 表达式必须与迁移 0020 部分索引 `idx_tx_smart_tag` 的谓词字面一致
+  // （instr(tags, '智能') > 0），否则 SQLite 无法命中索引、退化成全表扫描。
+  // 标签长度不超过两个字，「智能」只可能是精确标签本身。
+  const [all, generated] = await Promise.all([
+    asyncDb.select({ value: count() }).from(transactions).where(sql`1 = 1`),
+    asyncDb
+      .select({ value: count() })
+      .from(transactions)
+      .where(sql`instr(${transactions.tags}, '智能') > 0`),
+  ]);
   return {
-    generated: Number(row?.generated ?? 0),
-    transactions: Number(row?.transactions ?? 0),
+    generated: Number(generated[0]?.value ?? 0),
+    transactions: Number(all[0]?.value ?? 0),
   };
 }
 

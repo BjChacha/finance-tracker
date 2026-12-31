@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { useFloatingTabBarInset } from '@/components/navigation/floating-tab-bar';
@@ -27,6 +27,16 @@ import {
   type LedgerItem,
 } from '../ledger-model';
 import { TransactionRow } from './TransactionRow';
+
+const EMPTY_ROWS: LedgerItem[] = [];
+
+function ledgerKeyExtractor(item: LedgerItem) {
+  return `${item.kind}-${item.key}`;
+}
+
+function ledgerItemType(item: LedgerItem) {
+  return item.kind;
+}
 
 export function LedgerScreen({
   filters,
@@ -63,22 +73,29 @@ export function LedgerScreen({
     () => buildLedgerItems(rows, groups, collapsed),
     [rows, groups, collapsed],
   );
-  const toggle = (key: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const loadNext = () => {
-    if (pages.hasNextPage && !pages.isFetchingNextPage && !pages.isError)
-      void pages.fetchNextPage();
-  };
+  const toggle = useCallback(
+    (key: string) =>
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    [],
+  );
+  const hasNextPage = pages.hasNextPage;
+  const isFetchingNextPage = pages.isFetchingNextPage;
+  const isPagesError = pages.isError;
+  const fetchNextPage = pages.fetchNextPage;
+  const loadNext = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage && !isPagesError)
+      void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isPagesError, fetchNextPage]);
   const feeOnly =
     filters.categoryId === TRANSFER_FEES_ID || filters.type === 'expense';
   const ready =
     !invalid && !totals.isPending && !totals.isError && !pages.isPending;
-  const renderItem = ({ item }: { item: LedgerItem }) => {
+  const renderItem = useCallback(({ item }: { item: LedgerItem }) => {
     if (item.kind === 'transaction') {
       const isToday = item.transaction.dateKey === today;
       return (
@@ -158,14 +175,14 @@ export function LedgerScreen({
         </Text>
       </Pressable>
     );
-  };
+  }, [colors, feeOnly, today, toggle]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlashList
-        data={ready ? items : []}
+        data={ready ? items : EMPTY_ROWS}
         renderItem={renderItem}
-        keyExtractor={(item) => `${item.kind}-${item.key}`}
-        getItemType={(item) => item.kind}
+        keyExtractor={ledgerKeyExtractor}
+        getItemType={ledgerItemType}
         onEndReached={loadNext}
         onEndReachedThreshold={0.4}
         contentContainerStyle={{ paddingBottom: tab ? tabInset : 32 }}
