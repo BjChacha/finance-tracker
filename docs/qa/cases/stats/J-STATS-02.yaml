@@ -1,0 +1,44 @@
+schema: ft.ui-case/v1
+id: J-STATS-02
+title: 分类占比 环形/旭日/矩形 视图切换
+module: stats
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+  - categories-many
+steps:
+  - launch:
+      route: /stats
+  - wait_for:
+      text: 分类分析
+  - sleep:
+      ms: 500
+  - tap:
+      text: 旭日
+    shot: stats-sunburst
+  - sleep:
+      ms: 300
+  - tap:
+      text: 矩形
+    shot: stats-treemap
+  - sleep:
+      ms: 300
+  - tap:
+      text: 环形
+    shot: stats-donut
+  - sleep:
+      ms: 300
+ui_review:
+  surfaces:
+    - stats-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - overflow
+  dynamic:
+    - tab-slide
+    - chart-update
+    - chart-enter

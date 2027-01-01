@@ -1,0 +1,51 @@
+schema: ft.ui-case/v1
+id: J-UPDATE-01
+title: 检查更新 发现新版本下载、安装并在系统安装器完成更新
+module: update
+type: real-device
+priority: P0
+device: real-device
+preconditions:
+  - real-device-only
+  - release-newer-available
+steps:
+  - launch:
+      route: /update
+  - wait_for:
+      text: 检查更新
+      timeout_ms: 10000
+  - sleep:
+      ms: 800
+  - shot: update-available
+  - assert_visible:
+      visible:
+        - 当前版本
+        - 最新版本
+        - 发布时间
+        - 更新内容
+        - 下载更新
+  - tap:
+      text: 下载更新
+    shot: update-downloading
+  - wait_for:
+      text: 安装更新
+      timeout_ms: 180000
+  - shot: update-downloaded
+  - tap:
+      text: 安装更新
+    shot: update-installer-open
+ui_review:
+  surfaces:
+    - update-page
+    - system-installer
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+  dynamic:
+    - loading-transition
+    - button-feedback
+    - toast

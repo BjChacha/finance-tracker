@@ -1,0 +1,92 @@
+schema: ft.ui-case/v1
+id: J-CAP-02
+title: 自动记账 主开关/渠道开关/可选增强开关
+module: auto-capture
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - capture-ready
+steps:
+  - launch:
+      route: /auto-capture
+  - wait_for:
+      text: 自动记账
+  - sleep:
+      ms: 400
+  - shot: capture-hub-on
+  - assert_visible:
+      visible:
+        - 正在后台离线监听所选渠道的支付通知
+        - 微信支付
+        - 支付宝
+        - 云闪付
+        - 银行 App
+  - tap:
+      point:
+        - 1054
+        - 839
+    expect:
+      visible:
+        - 默认关闭；开启前不会读取任何通知内容
+    shot: capture-master-off
+  - tap:
+      point:
+        - 1054
+        - 839
+    expect:
+      visible:
+        - 正在后台离线监听所选渠道的支付通知
+    shot: capture-master-on
+  - swipe:
+      direction: up
+    shot: capture-channels
+  - assert_visible:
+      visible:
+        - 银行动账短信
+        - 美团（可选）
+        - 京东（可选）
+        - 可选增强（默认关闭）
+        - 智能补全低置信度消息
+  - tap:
+      point:
+        - 1054
+        - 830
+    shot: capture-channel-toggle
+  - sleep:
+      ms: 500
+  - shot: capture-channel-toggle-settled
+  - tap:
+      point:
+        - 1054
+        - 2430
+    shot: capture-ai-fallback
+  - sleep:
+      ms: 300
+  - swipe:
+      direction: up
+    shot: capture-channels-bottom
+  - assert_visible:
+      visible:
+        - 通知栏一键快速入账
+        - 仅在高置信度、非退款且已匹配账户与分类时允许通知栏直接入账
+  - tap:
+      point:
+        - 1054
+        - 2345
+    shot: capture-quick-confirm
+ui_review:
+  surfaces:
+    - capture-hub
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+    - disabled-state
+  dynamic:
+    - expand-collapse
+    - list-scroll
+    - button-feedback

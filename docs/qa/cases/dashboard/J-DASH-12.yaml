@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-DASH-12
+title: 总览图表入场与周期切换动画检视
+module: dashboard
+type: ui-dynamic
+priority: P2
+device: emulator
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 看板
+  - sleep:
+      ms: 150
+  - shot: dash-chart-enter-mid
+  - sleep:
+      ms: 800
+  - shot: dash-chart-enter-end
+  - tap:
+      text: 季
+  - sleep:
+      ms: 120
+  - shot: dash-chart-switch-mid
+  - sleep:
+      ms: 600
+  - shot: dash-chart-switch-end
+ui_review:
+  surfaces:
+    - dashboard
+  static:
+    - contrast
+    - alignment
+    - clipping
+  dynamic:
+    - chart-enter
+    - chart-update
+    - tab-slide
+    - button-feedback

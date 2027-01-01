@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-CAT-07
+title: 分类页 空态/长分类名/层级静态检视
+module: categories
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - empty-db
+steps:
+  - launch:
+      route: /categories
+  - wait_for:
+      text: 分类管理
+  - sleep:
+      ms: 400
+  - shot: categories-empty
+  - assert_visible:
+      visible:
+        - 暂无分类
+ui_review:
+  surfaces:
+    - categories-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - long-text
+    - overlap
+    - contrast
+    - safe-area
+  dynamic:
+    - list-scroll
+    - expand-collapse

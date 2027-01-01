@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-ACCOUNT-08
+title: 账户页 空态/类型列表/长文案静态检视
+module: accounts
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - empty-db
+steps:
+  - launch:
+      route: /accounts
+  - wait_for:
+      text: 账户管理
+  - sleep:
+      ms: 400
+  - shot: accounts-empty
+  - assert_visible:
+      visible:
+        - 暂无账户，点击右上角新增
+ui_review:
+  surfaces:
+    - accounts-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - list-scroll

@@ -1,0 +1,41 @@
+schema: ft.ui-case/v1
+id: J-ASSET-09
+title: 删除资产永久删除确认
+module: personal-assets
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - assets-present
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 相机
+    expect:
+      visible:
+        - 删除
+    shot: asset-detail-delete
+  - tap:
+      text: 删除
+    expect:
+      visible:
+        - 将永久删除该资产，此操作不可恢复。
+    shot: asset-delete-confirm
+  - tap:
+      text: 取消
+ui_review:
+  surfaces:
+    - asset-detail
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop

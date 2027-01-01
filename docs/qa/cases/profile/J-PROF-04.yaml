@@ -1,0 +1,40 @@
+schema: ft.ui-case/v1
+id: J-PROF-04
+title: 智能识别卡 有记录/无记录与占比格式
+module: profile
+type: branch
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - llm-usage-empty
+steps:
+  - launch:
+      route: /profile
+      cold: true
+  - wait_for:
+      text: 我的
+  - wait_for:
+      text: 智能识别
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - shot: smart-card-empty
+  - assert_visible:
+      visible:
+        - 智能生成
+        - 占总交易
+        - 本月花费
+        - 累计花费
+        - 还没有识别记录
+ui_review:
+  surfaces:
+    - profile-smart-card
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+  dynamic:
+    - list-scroll

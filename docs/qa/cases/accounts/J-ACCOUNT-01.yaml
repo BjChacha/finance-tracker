@@ -1,0 +1,88 @@
+schema: ft.ui-case/v1
+id: J-ACCOUNT-01
+title: 新增账户 校验/类型图标颜色/保存
+module: accounts
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /accounts
+      cold: true
+  - wait_for:
+      text: 账户管理
+  - sleep:
+      ms: 400
+  - shot: accounts-home
+  - tap:
+      desc: 新增账户
+    expect:
+      visible:
+        - 名称
+    shot: account-editor-new
+  - wait_for:
+      text: 保存
+      timeout_ms: 4000
+  - assert_visible:
+      visible:
+        - 请输入账户名称
+  - sleep:
+      ms: 300
+  - shot: account-empty-name-disabled
+  - input:
+      text: 测试钱包
+  - sleep:
+      ms: 200
+  - shot: account-name-typed
+  - wait_for:
+      text: 类型
+    shot: account-type-list
+  - assert_visible:
+      visible:
+        - 现金
+        - 银行账户
+        - 电子钱包
+        - text_contains: 信用卡
+  - tap:
+      text: 电子钱包
+    shot: account-type-selected
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 图标
+    shot: account-icon-grid
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 颜色
+    shot: account-color-grid
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - text_contains: 测试钱包
+    shot: accounts-saved
+ui_review:
+  surfaces:
+    - accounts-sheet
+    - account-editor
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+    - overflow
+  dynamic:
+    - sheet-enter
+    - expand-collapse
+    - list-scroll
+    - keyboard-occlusion
+    - button-feedback
+    - toast

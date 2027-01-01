@@ -1,0 +1,35 @@
+schema: ft.ui-case/v1
+id: J-DASH-09
+title: 智能洞察卡片点击跳转与知道了移除
+module: dashboard
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - insights-present
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 知道了
+      timeout_ms: 20000
+  - sleep:
+      ms: 500
+  - shot: dash-insights
+  - tap:
+      text: 知道了
+    expect:
+      absent:
+        - 知道了
+    shot: dash-insight-ack
+ui_review:
+  surfaces:
+    - dashboard-insights
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - expand-collapse
+    - button-feedback

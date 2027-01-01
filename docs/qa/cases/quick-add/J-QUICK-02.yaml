@@ -1,0 +1,54 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-02
+title: 快捷记一笔 取消/返回不落库退出桌面
+module: quick-add
+type: negative
+priority: P0
+device: emulator
+preconditions:
+  - quick-add-cold
+steps:
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - tap:
+      id: btnC
+    shot: keypad-cancel
+  - sleep:
+      ms: 500
+  - assert_absent:
+      visible:
+        - 记一笔
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - tap:
+      id: btn1
+  - tap:
+      id: btnOk
+  - wait_for:
+      text: 记一笔
+      timeout_ms: 8000
+  - back: true
+    shot: quick-add-cancel
+  - sleep:
+      ms: 800
+  - assert_absent:
+      visible:
+        - 保存
+ui_review:
+  surfaces:
+    - native-keypad
+    - quick-add-screen
+  static:
+    - touch-target
+    - contrast
+    - safe-area
+    - alignment
+  dynamic:
+    - button-feedback
+    - sheet-exit

@@ -1,0 +1,64 @@
+schema: ft.ui-case/v1
+id: J-CAT-01
+title: 新增支出分类并保存
+module: categories
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /categories
+      cold: true
+  - wait_for:
+      text: 分类管理
+  - sleep:
+      ms: 400
+  - shot: categories-home
+  - tap:
+      desc: 新增分类
+    expect:
+      visible:
+        - 名称
+        - 图标
+        - 颜色
+    shot: category-editor-new
+  - input:
+      text: 测试分类
+  - wait_for:
+      text: 保存
+  - tap:
+      text: 保存
+  - sleep:
+      ms: 500
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+    expect:
+      visible:
+        - text_contains: 测试分类
+    shot: categories-saved
+ui_review:
+  surfaces:
+    - categories-sheet
+    - category-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - keyboard-occlusion
+    - button-feedback
+    - toast

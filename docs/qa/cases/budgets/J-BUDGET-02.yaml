@@ -1,0 +1,84 @@
+schema: ft.ui-case/v1
+id: J-BUDGET-02
+title: 分类预算 校验/新增/编辑与删除确认
+module: budgets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - budgets-present
+steps:
+  - launch:
+      route: /budgets
+  - wait_for:
+      text: 预算
+  - wait_for:
+      text: 新增
+  - tap:
+      text: 新增
+    expect:
+      visible:
+        - text_contains: 新增预算
+    shot: budget-editor-add
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 请选择分类
+    shot: budget-err-category
+  - tap:
+      text: 知道了
+  - tap:
+      text: 交通
+    shot: budget-category-selected
+  - input:
+      text: abc
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 请输入有效额度
+    shot: budget-err-amount
+  - tap:
+      text: 知道了
+  - input:
+      text: "1500"
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 分类预算
+        - text_contains: 交通
+    shot: budget-category-saved
+  - tap:
+      text_contains: 餐饮
+    expect:
+      visible:
+        - text_contains: 编辑预算
+    shot: budget-editor-edit
+  - tap:
+      text: 删除
+    expect:
+      visible:
+        - text_contains: 确定删除该预算吗
+    shot: budget-delete-confirm
+  - tap:
+      text: 取消
+  - back: true
+ui_review:
+  surfaces:
+    - budgets-sheet
+    - budget-editor
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - keyboard-occlusion
+    - sheet-exit
+    - button-feedback

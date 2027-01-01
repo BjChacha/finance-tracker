@@ -1,0 +1,71 @@
+schema: ft.ui-case/v1
+id: J-CAP-03
+title: 待确认收件箱 一键确认已匹配与全部忽略
+module: auto-capture
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - capture-inbox-pending
+steps:
+  - launch:
+      route: /auto-capture/inbox
+  - wait_for:
+      text: 待确认收件箱
+  - sleep:
+      ms: 500
+  - shot: capture-inbox
+  - assert_visible:
+      visible:
+        - text_contains: 一键确认已匹配
+        - 全部忽略
+        - 近期已处理
+        - text_contains: 已入账
+  - tap:
+      text_contains: 一键确认已匹配
+    expect:
+      visible:
+        - text_contains: 将确认 1 笔已匹配账户与分类的记录
+        - 取消
+        - 确认
+    shot: capture-batch-confirm-dialog
+  - tap:
+      text: 确认
+    shot: capture-batch-confirm-busy
+  - sleep:
+      ms: 1200
+  - shot: capture-batch-confirm-done
+  - assert_visible:
+      visible:
+        - text_contains: 一键确认已匹配 (0)
+  - tap:
+      text: 全部忽略
+    expect:
+      visible:
+        - text_contains: 确定忽略全部 1 笔待确认通知？
+        - 全部忽略
+        - 取消
+    shot: capture-batch-ignore-dialog
+  - tap:
+      text: 取消
+    shot: capture-batch-ignore-cancel
+ui_review:
+  surfaces:
+    - capture-inbox
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - empty-state
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - loading-transition
+    - toast
+    - expand-collapse
+    - list-scroll

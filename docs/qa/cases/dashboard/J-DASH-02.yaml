@@ -1,0 +1,70 @@
+schema: ft.ui-case/v1
+id: J-DASH-02
+title: 总览周期切换 月/季/年/全部 与前后周期边界
+module: dashboard
+type: branch
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 看板
+  - tap:
+      text: 季
+    expect:
+      visible:
+        - text_contains: 2026年 Q4
+        - 本期支出
+  - sleep:
+      ms: 400
+  - shot: dash-quarter
+  - tap:
+      text: 年
+    expect:
+      visible:
+        - text_contains: 2026年
+        - 本期支出
+  - sleep:
+      ms: 400
+  - shot: dash-year
+  - tap:
+      text: 全部
+    expect:
+      visible:
+        - text_contains: 全部历史
+  - sleep:
+      ms: 400
+  - shot: dash-all
+  - tap:
+      text: 月
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 上一周期
+    expect:
+      visible:
+        - text_contains: 2026年11月
+    shot: dash-prev
+  - tap:
+      desc: 下一周期
+    expect:
+      visible:
+        - text_contains: 2026年12月
+        - 看板
+ui_review:
+  surfaces:
+    - dashboard
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - tab-slide
+    - chart-update
+    - chart-enter

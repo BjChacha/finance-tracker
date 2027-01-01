@@ -1,0 +1,55 @@
+schema: ft.ui-case/v1
+id: J-PROF-01
+title: 我的页汇总卡片与各入口分组
+module: profile
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /profile
+      cold: true
+  - wait_for:
+      text: 我的
+  - sleep:
+      ms: 500
+  - shot: profile-home
+  - assert_visible:
+      visible:
+        - 外观
+        - 首页模块
+  - swipe:
+      direction: up
+    shot: profile-scrolled
+  - assert_visible:
+      visible:
+        - 账户管理
+        - 分类管理
+        - 项目管理
+        - 汇率
+        - 预算
+        - 周期记账
+        - 自动分类规则
+        - 离线语音
+        - 自动记账
+        - 数据备份
+        - 数据导入
+        - 检查更新
+ui_review:
+  surfaces:
+    - profile
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+    - touch-target
+  dynamic:
+    - list-scroll
+    - tab-slide
+    - button-feedback

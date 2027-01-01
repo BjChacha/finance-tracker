@@ -1,0 +1,79 @@
+schema: ft.ui-case/v1
+id: J-CAP-04
+title: 收件箱 核对单笔预填表单并确认入账
+module: auto-capture
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - capture-inbox-pending
+steps:
+  - launch:
+      route: /auto-capture/inbox
+  - wait_for:
+      text: 待确认收件箱
+  - sleep:
+      ms: 500
+  - shot: capture-inbox-rows
+  - tap:
+      text: 核对
+    expect:
+      visible:
+        - 核对捕获记录
+    shot: capture-review-loading
+  - wait_for:
+      text: 保存
+      timeout_ms: 8000
+  - sleep:
+      ms: 400
+  - shot: capture-review-form
+  - assert_visible:
+      visible:
+        - text_contains: 支付宝 超市 ¥58.00
+        - 保存
+  - tap:
+      text: 餐饮
+  - tap:
+      text: 现金
+  - tap:
+      text: 保存
+    shot: capture-review-saving
+  - wait_for:
+      text_contains: 同时创建分类规则
+      timeout_ms: 8000
+  - shot: capture-review-rule-dialog
+  - assert_visible:
+      visible:
+        - text_contains: 备注含「超市」时自动推荐当前分类
+        - 创建规则
+        - 不了
+  - tap:
+      text: 不了
+  - wait_for:
+      text: 待确认收件箱
+      timeout_ms: 8000
+  - sleep:
+      ms: 500
+  - shot: capture-review-returned-inbox
+  - assert_visible:
+      visible:
+        - 超市
+        - 午餐
+ui_review:
+  surfaces:
+    - capture-inbox
+    - capture-review
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+    - loading-state
+  dynamic:
+    - sheet-enter
+    - sheet-handoff
+    - loading-transition
+    - toast
+    - dialog-pop

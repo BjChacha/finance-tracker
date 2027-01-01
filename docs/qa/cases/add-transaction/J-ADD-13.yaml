@@ -1,0 +1,70 @@
+schema: ft.ui-case/v1
+id: J-ADD-13
+title: 编辑交易 未保存修改返回时确认放弃
+module: add-transaction
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - tap:
+      desc: 餐饮, 12:00 · 现金 · 午餐, -¥35.00
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-open-discard
+  - sleep:
+      ms: 500
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 午餐
+  - input:
+      target:
+        text: 午餐
+      text: 临时改动
+  - sleep:
+      ms: 300
+  - shot: editor-dirty
+  - back: true
+  - sleep:
+      ms: 400
+  - back: true
+    expect:
+      visible:
+        - 放弃未保存的修改？
+    shot: editor-discard-dialog
+  - tap:
+      text: 继续编辑
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-continue-edit
+  - back: true
+  - wait_for:
+      text: 放弃未保存的修改？
+  - tap:
+      text: 放弃修改
+    expect:
+      absent:
+        - 保存修改
+    shot: editor-discarded
+ui_review:
+  surfaces:
+    - transaction-editor
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - sheet-exit

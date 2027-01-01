@@ -1,0 +1,73 @@
+schema: ft.ui-case/v1
+id: J-ASSET-08
+title: 标记处置确认与分期未结清阻断
+module: personal-assets
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - assets-present
+  - asset-installment-active
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 400
+  - tap:
+      text: 手机
+  - wait_for:
+      text: 标记处置
+  - tap:
+      text: 标记处置
+  - wait_for:
+      text: 确认处置
+  - assert_visible:
+      visible:
+        - 处置日期
+        - 确认处置
+    shot: asset-dispose-panel
+  - tap:
+      text: 确认处置
+  - wait_for:
+      text_contains: 处置后资产退出持有
+  - expect:
+      visible:
+        - text_contains: 处置后资产退出持有
+        - 取消
+        - 确认
+    shot: asset-dispose-confirm
+  - tap:
+      text: 取消
+  - back: true
+  - wait_for:
+      text: 资产
+  - tap:
+      text: 相机
+  - wait_for:
+      text: 标记处置
+  - tap:
+      text: 标记处置
+  - wait_for:
+      text_contains: 该资产分期尚未结清
+  - expect:
+      visible:
+        - text_contains: 该资产分期尚未结清，请先「提前结清分期」再出售/处置
+        - 知道了
+    shot: asset-dispose-blocked
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - asset-detail
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - long-text
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - toast

@@ -1,0 +1,66 @@
+schema: ft.ui-case/v1
+id: J-BACKUP-05
+title: 自动备份面板 开关/选择文件夹/立即备份/记录恢复
+module: backup
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /backup
+      cold: true
+  - wait_for:
+      text: 自动备份
+  - sleep:
+      ms: 400
+  - shot: backup-auto-panel
+  - assert_visible:
+      visible:
+        - text_contains: 未开启
+        - "最近成功备份: 尚无"
+        - 开启自动备份
+        - 选择手机备份文件夹
+        - 立即备份
+  - tap:
+      text: 开启自动备份
+  - wait_for:
+      text_contains: 已开启
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - 已开启
+        - 暂停自动备份
+    shot: backup-auto-enabled
+  - tap:
+      text: 立即备份
+  - sleep:
+      ms: 1500
+  - swipe:
+      direction: up
+  - wait_for:
+      text_contains: auto-backup-
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - 本机备份记录
+        - text_contains: auto-backup-
+    shot: backup-auto-result
+ui_review:
+  surfaces:
+    - backup-sheet
+    - auto-backup-panel
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - empty-state
+    - error-state
+  dynamic:
+    - expand-collapse
+    - loading-transition
+    - toast
+    - dialog-pop

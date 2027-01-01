@@ -1,0 +1,75 @@
+schema: ft.ui-case/v1
+id: J-NL-01
+title: 一句话记账 识别多笔→核对→批量保存
+module: natural-language
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+      cold: true
+  - wait_for:
+      text: 一句话记账
+  - sleep:
+      ms: 300
+  - shot: nl-input
+  - input:
+      text: 午饭 28，打车 15
+  - sleep:
+      ms: 300
+  - shot: nl-typed
+  - tap:
+      text: 识别
+    shot: nl-parsing
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - shot: nl-review
+  - assert_visible:
+      visible:
+        - text_contains: "共 "
+        - text_contains: 保存
+        - text_contains: 笔
+  - tap:
+      text_contains: 保存
+  - sleep:
+      ms: 800
+  - shot: nl-saved
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - shot: nl-saved-ledger
+  - assert_visible:
+      visible:
+        - text_contains: 午饭
+        - text_contains: 打车
+ui_review:
+  surfaces:
+    - nl-input
+    - nl-review
+    - nl-item-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+    - touch-target
+  dynamic:
+    - loading-transition
+    - sheet-enter
+    - expand-collapse
+    - toast
+    - button-feedback

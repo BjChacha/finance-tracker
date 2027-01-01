@@ -1,0 +1,63 @@
+schema: ft.ui-case/v1
+id: J-ADD-04
+title: 记一笔 计算表达式加减乘除与 C/退格
+module: add-transaction
+type: branch
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /add-transaction
+  - wait_for:
+      text: OK
+  - sleep:
+      ms: 300
+  - tap:
+      text: "1"
+  - tap:
+      text: "0"
+  - tap:
+      text: ÷
+  - tap:
+      text: "4"
+  - sleep:
+      ms: 200
+  - assert_visible:
+      visible:
+        - text_contains: "= 2.50"
+  - shot: add-calc-divide
+  - tap:
+      text: C
+  - tap:
+      text: "2"
+  - tap:
+      text: ×
+  - tap:
+      text: "3"
+  - tap:
+      text: ⌫
+  - tap:
+      text: "4"
+  - sleep:
+      ms: 200
+  - assert_visible:
+      visible:
+        - text_contains: "= 8.00"
+  - tap:
+      text: OK
+  - wait_for:
+      text: 保存
+  - shot: add-calc-result
+ui_review:
+  surfaces:
+    - amount-keypad
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - button-feedback
+    - sheet-handoff

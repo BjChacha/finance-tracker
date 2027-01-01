@@ -1,0 +1,52 @@
+schema: ft.ui-case/v1
+id: J-PROJ-04
+title: 发现疑似专题 忽略/查看并归集/合并到已有项目
+module: projects
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - project-suggestions-present
+steps:
+  - launch:
+      route: /projects
+  - wait_for:
+      text: 项目管理
+  - sleep:
+      ms: 500
+  - shot: projects-suggestions
+  - assert_visible:
+      visible:
+        - text_contains: 发现疑似专题
+  - tap:
+      text: 查看并归集
+  - wait_for:
+      text_contains: 已选 4/4 笔
+  - assert_visible:
+      visible:
+        - text_contains: 已选 4/4 笔
+        - 项目名称
+        - 取消全选
+        - text_contains: 创建项目并归集 4 笔交易
+        - 合并到已有项目
+    shot: project-suggestion-modal
+  - tap:
+      text: 忽略
+  - sleep:
+      ms: 600
+  - shot: project-suggestion-ignored
+ui_review:
+  surfaces:
+    - projects-sheet
+    - project-suggestion-modal
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - overflow
+  dynamic:
+    - expand-collapse
+    - dialog-pop
+    - list-scroll

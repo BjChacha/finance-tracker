@@ -1,0 +1,40 @@
+schema: ft.ui-case/v1
+id: J-CAT-05
+title: 整理支出分类 备份并整理确认/完成
+module: categories
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - categories-legacy-many
+steps:
+  - launch:
+      route: /categories
+  - wait_for:
+      text: 分类管理
+  - tap:
+      text_contains: 整理支出分类
+    expect:
+      visible:
+        - text_contains: 备份并整理
+    shot: category-merge-confirm
+  - tap:
+      text_contains: 备份并整理
+    shot: category-merge-done
+  - sleep:
+      ms: 800
+  - shot: category-merge-result
+ui_review:
+  surfaces:
+    - categories-sheet
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+    - loading-state
+  dynamic:
+    - dialog-pop
+    - loading-transition
+    - toast

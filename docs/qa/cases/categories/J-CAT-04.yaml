@@ -1,0 +1,37 @@
+schema: ft.ui-case/v1
+id: J-CAT-04
+title: 分类类型 tabs 支出/收入/转账与推荐卡
+module: categories
+type: branch
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /categories
+  - wait_for:
+      text: 分类管理
+  - sleep:
+      ms: 400
+  - tap:
+      text: 收入
+    shot: categories-income
+  - tap:
+      text: 转账
+    shot: categories-transfer
+  - tap:
+      text: 支出
+    shot: categories-expense-tab
+  - assert_visible:
+      visible:
+        - text_contains: 整理支出分类
+ui_review:
+  surfaces:
+    - categories-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - tab-slide
+    - list-scroll

@@ -1,0 +1,87 @@
+schema: ft.ui-case/v1
+id: J-CAP-05
+title: 核对入账后 保存账户映射与创建分类规则弹窗
+module: auto-capture
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - capture-review-mapping-candidate
+steps:
+  - launch:
+      route: /auto-capture/inbox
+  - wait_for:
+      text: 待确认收件箱
+  - sleep:
+      ms: 400
+  - tap:
+      text: 核对
+  - wait_for:
+      text: 保存
+      timeout_ms: 8000
+  - sleep:
+      ms: 400
+  - tap:
+      text: 餐饮
+  - tap:
+      text: 现金
+  - tap:
+      text: 保存
+  - wait_for:
+      text_contains: 记住账户映射
+      timeout_ms: 8000
+  - sleep:
+      ms: 300
+  - shot: capture-mapping-dialog
+  - assert_visible:
+      visible:
+        - text_contains: 以后看到「招商银行尾号1234」时，自动匹配到「现金」
+        - 保存映射
+        - 不了
+  - tap:
+      text: 保存映射
+  - wait_for:
+      text_contains: 同时创建分类规则
+      timeout_ms: 8000
+  - sleep:
+      ms: 300
+  - shot: capture-rule-dialog
+  - assert_visible:
+      visible:
+        - text_contains: 备注含「星巴克」时自动推荐当前分类
+        - 创建规则
+        - 不了
+  - tap:
+      text: 创建规则
+  - sleep:
+      ms: 1000
+  - shot: capture-rule-created
+  - launch:
+      route: /auto-capture/mappings
+      cold: true
+  - wait_for:
+      text: 账户映射
+      timeout_ms: 10000
+  - sleep:
+      ms: 500
+  - shot: capture-mappings-saved
+  - assert_visible:
+      visible:
+        - text_contains: 招商银行 1234
+        - text_contains: → 现金
+ui_review:
+  surfaces:
+    - capture-review
+    - dialog
+    - capture-mappings
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - touch-target
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - toast
+    - button-feedback

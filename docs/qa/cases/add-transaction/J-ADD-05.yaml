@@ -1,0 +1,61 @@
+schema: ft.ui-case/v1
+id: J-ADD-05
+title: 记一笔 币种选择与外币预览
+module: add-transaction
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - rates-present
+steps:
+  - launch:
+      route: /add-transaction
+  - wait_for:
+      text: OK
+  - sleep:
+      ms: 300
+  - tap:
+      text: ¥
+    shot: add-currency-open
+  - assert_visible:
+      visible:
+        - 选择币种
+        - text_contains: CNY
+  - sleep:
+      ms: 300
+  - shot: add-currency-sheet
+  - tap:
+      text_contains: USD
+    shot: add-currency-usd
+  - sleep:
+      ms: 300
+  - tap:
+      text: "1"
+  - tap:
+      text: "0"
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - text_contains: ≈
+  - shot: add-foreign-preview
+  - tap:
+      text: OK
+  - wait_for:
+      text: 保存
+  - shot: add-form-usd
+ui_review:
+  surfaces:
+    - amount-keypad
+    - currency-picker
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - keyboard-occlusion
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - button-feedback

@@ -1,0 +1,64 @@
+schema: ft.ui-case/v1
+id: J-ADD-15
+title: 编辑交易：删除并确认
+module: add-transaction
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - tap:
+      desc: 餐饮, 12:00 · 现金 · 午餐, -¥35.00
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-open-delete
+  - tap:
+      desc: 删除
+    expect:
+      visible:
+        - 确定删除这笔交易吗？
+    shot: editor-delete-dialog
+  - tap:
+      text: 取消
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 确定删除这笔交易吗？
+    shot: editor-delete-cancel
+  - tap:
+      desc: 删除
+  - wait_for:
+      text: 确定删除这笔交易吗？
+  - tap:
+      desc: 删除
+  - wait_for:
+      absent: true
+      text: 保存修改
+  - sleep:
+      ms: 500
+  - assert_absent:
+      visible:
+        - 保存修改
+    shot: editor-deleted
+ui_review:
+  surfaces:
+    - transaction-editor
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - sheet-exit
+    - toast

@@ -1,0 +1,72 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-09
+title: 搜索 空查询/无匹配/清空/收起键盘/返回
+module: ledger
+type: branch
+priority: P1
+device: emulator
+tags:
+  - empty-state
+  - keyboard
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - tap:
+      desc: 搜索交易
+  - wait_for:
+      text: 搜索交易
+  - assert_visible:
+      visible:
+        - 搜索全部历史交易
+  - shot: search-empty-query
+  - input:
+      text: zzz-no-such-交易
+  - sleep:
+      ms: 700
+  - shot: search-no-match
+  - assert_visible:
+      visible:
+        - text_contains: 未找到
+  - tap:
+      desc: 清空搜索
+    expect:
+      visible:
+        - 搜索全部历史交易
+    shot: search-cleared
+  - input:
+      text: "100"
+  - sleep:
+      ms: 400
+  - shot: search-keyboard-open
+  - tap:
+      desc: 收起键盘
+    shot: search-keyboard-dismissed
+  - input:
+      text: 餐饮
+  - sleep:
+      ms: 500
+  - tap:
+      text: 取消
+    expect:
+      visible:
+        - 流水
+ui_review:
+  surfaces:
+    - search-sheet
+    - search-results
+  static:
+    - empty-state
+    - error-state
+    - loading-state
+    - keyboard-occlusion
+    - safe-area
+    - alignment
+    - contrast
+  dynamic:
+    - keyboard-occlusion
+    - loading-transition
+    - sheet-exit

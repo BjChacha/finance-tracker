@@ -1,0 +1,72 @@
+schema: ft.ui-case/v1
+id: J-ASSET-11
+title: 疑似资产消费候选 范围切换与批量生成
+module: personal-assets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - asset-candidates-present
+steps:
+  - launch:
+      route: /personal-assets/candidates
+  - wait_for:
+      text: 疑似资产消费
+  - sleep:
+      ms: 600
+  - shot: asset-candidates
+  - assert_visible:
+      visible:
+        - 近30天
+        - text_contains: 已选 0 笔
+        - text_contains: 近 90 天
+  - tap:
+      text: 近1年
+  - sleep:
+      ms: 400
+  - assert_visible:
+      visible:
+        - text_contains: 近 1 年支出中筛出以下候选
+    shot: asset-candidates-range
+  - tap:
+      desc: 相机
+  - tap:
+      desc: 手机
+  - wait_for:
+      text_contains: 已选 2 笔
+  - shot: asset-candidates-selected
+  - tap:
+      text_contains: 生成所选资产
+  - wait_for:
+      text: 生成资产
+  - assert_visible:
+      visible:
+        - 生成资产
+        - text_contains: 将生成 2 条资产
+    shot: asset-candidates-confirm
+  - tap:
+      text: 确认
+  - wait_for:
+      text_contains: 已生成 2 条资产
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - text_contains: 已生成 2 条资产
+    shot: asset-candidates-created
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - asset-candidates
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - overflow
+  dynamic:
+    - tab-slide
+    - expand-collapse
+    - list-scroll
+    - dialog-pop

@@ -1,0 +1,40 @@
+schema: ft.ui-case/v1
+id: J-ACCOUNT-05
+title: 长按账户归档确认
+module: accounts
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - accounts-present
+steps:
+  - launch:
+      route: /accounts
+  - wait_for:
+      text: 账户管理
+  - sleep:
+      ms: 400
+  - long_press:
+      text_contains: 现金
+    expect:
+      visible:
+        - text_contains: 归档「
+    shot: account-archive-confirm
+  - tap:
+      text: 取消
+    shot: account-archive-cancel
+  - assert_visible:
+      visible:
+        - 长按账户可归档
+ui_review:
+  surfaces:
+    - accounts-sheet
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - button-feedback

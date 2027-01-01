@@ -1,0 +1,32 @@
+schema: ft.ui-case/v1
+id: J-RATE-02
+title: 汇率刷新失败沿用上次汇率
+module: rates
+type: negative
+priority: P2
+device: emulator
+preconditions:
+  - network-offline
+steps:
+  - launch:
+      route: /rates
+  - wait_for:
+      text: 汇率
+  - sleep:
+      ms: 500
+  - shot: rates-cached
+  - tap:
+      text: 刷新
+  - sleep:
+      ms: 1200
+  - shot: rates-refresh-failed
+ui_review:
+  surfaces:
+    - rates-sheet
+  static:
+    - error-state
+    - alignment
+    - contrast
+  dynamic:
+    - loading-transition
+    - toast

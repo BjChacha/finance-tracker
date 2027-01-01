@@ -1,0 +1,44 @@
+schema: ft.ui-case/v1
+id: J-NL-05
+title: 一句话记账 未识别到交易显示还差一点信息
+module: natural-language
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 今天天气不错
+  - tap:
+      text: 识别
+  - wait_for:
+      text: 还差一点信息
+      timeout_ms: 15000
+  - shot: nl-clarify
+  - assert_visible:
+      visible:
+        - text_contains: 没有识别到可以记账的交易。
+        - 修改原文
+        - 手动记账
+  - tap:
+      text: 修改原文
+    shot: nl-clarify-back
+ui_review:
+  surfaces:
+    - nl-clarify
+    - nl-input
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - loading-transition

@@ -1,0 +1,53 @@
+schema: ft.ui-case/v1
+id: J-NL-04
+title: 一句话记账 网络/超时/服务失败映射与重试/修改原文
+module: natural-language
+type: negative
+priority: P1
+device: emulator
+tags:
+  - network
+preconditions:
+  - network-offline
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 午饭 28
+  - tap:
+      text: 识别
+  - wait_for:
+      text: 识别没有成功
+      timeout_ms: 20000
+  - shot: nl-failure-network
+  - assert_visible:
+      visible:
+        - 重试
+        - 修改原文
+        - 手动记账
+  - tap:
+      text: 修改原文
+    expect:
+      visible:
+        - 一句话记账
+    shot: nl-edit-text
+  - tap:
+      text: 识别
+  - sleep:
+      ms: 500
+  - back: true
+ui_review:
+  surfaces:
+    - nl-failure
+    - nl-input
+  static:
+    - error-state
+    - alignment
+    - long-text
+    - contrast
+    - keyboard-occlusion
+  dynamic:
+    - loading-transition
+    - button-feedback

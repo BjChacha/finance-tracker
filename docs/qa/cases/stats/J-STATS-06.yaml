@@ -1,0 +1,31 @@
+schema: ft.ui-case/v1
+id: J-STATS-06
+title: 统计空数据与加载骨架
+module: stats
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - empty-db
+steps:
+  - launch:
+      route: /stats
+  - shot: stats-loading
+  - wait_for:
+      text: 分类分析
+  - sleep:
+      ms: 800
+  - shot: stats-empty
+ui_review:
+  surfaces:
+    - stats-sheet
+  static:
+    - empty-state
+    - loading-state
+    - alignment
+    - contrast
+  dynamic:
+    - chart-enter
+    - loading-transition

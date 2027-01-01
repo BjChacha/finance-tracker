@@ -1,0 +1,41 @@
+schema: ft.ui-case/v1
+id: J-ASSET-12
+title: 疑似资产候选 编辑资产信息/忽略/空态
+module: personal-assets
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - asset-candidates-present
+steps:
+  - launch:
+      route: /personal-assets/candidates
+  - wait_for:
+      text: 疑似资产消费
+  - sleep:
+      ms: 500
+  - tap:
+      text_contains: 编辑资产信息
+    expect:
+      visible:
+        - 忽略此候选
+    shot: asset-candidate-edit-dialog
+  - tap:
+      text: 取消
+  - sleep:
+      ms: 200
+  - shot: asset-candidates-list
+ui_review:
+  surfaces:
+    - asset-candidates
+    - dialog
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+  dynamic:
+    - dialog-pop
+    - expand-collapse
+    - toast

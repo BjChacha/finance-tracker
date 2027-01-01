@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-DASH-04
+title: 总览预算条进入预算管理
+module: dashboard
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - budgets-present
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 看板
+  - tap:
+      text_contains: 预算
+    expect:
+      visible:
+        - 月度总预算
+    shot: dash-budget-entry
+  - wait_for:
+      text_contains: 总预算
+  - shot: dashboard-to-budget
+  - back: true
+    expect:
+      visible:
+        - 看板
+ui_review:
+  surfaces:
+    - dashboard
+    - budgets-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+  dynamic:
+    - sheet-enter
+    - sheet-exit

@@ -1,0 +1,46 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-11
+title: 搜索面板进入退出与键盘弹出收起动画
+module: ledger
+type: ui-dynamic
+priority: P2
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - tap:
+      desc: 搜索交易
+  - sleep:
+      ms: 150
+  - shot: search-enter-mid
+  - sleep:
+      ms: 500
+  - shot: search-enter-end
+  - input:
+      text: a
+  - sleep:
+      ms: 150
+  - shot: search-keyboard-mid
+  - sleep:
+      ms: 400
+  - shot: search-keyboard-end
+  - back: true
+  - sleep:
+      ms: 150
+  - shot: search-exit-mid
+ui_review:
+  surfaces:
+    - search-sheet
+  static:
+    - alignment
+    - contrast
+    - keyboard-occlusion
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - keyboard-occlusion
+    - button-feedback

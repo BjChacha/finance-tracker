@@ -1,0 +1,58 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-07
+title: 流水滚动分页与加载更多
+module: ledger
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - transactions-many
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text_contains: 12月01日
+      timeout_ms: 8000
+  - shot: ledger-pagination
+ui_review:
+  surfaces:
+    - ledger-tab
+  static:
+    - loading-state
+    - alignment
+    - contrast
+  dynamic:
+    - list-scroll
+    - loading-transition

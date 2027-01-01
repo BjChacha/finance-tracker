@@ -1,0 +1,40 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-05
+title: 特殊筛选 未分类与手续费 流水展示
+module: ledger
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - transfer-fees-present
+steps:
+  - launch:
+      route: /transactions?categoryId=__uncategorized__
+      cold: true
+  - wait_for:
+      text: 交易明细
+  - sleep:
+      ms: 400
+  - shot: ledger-uncategorized
+  - back: true
+  - sleep:
+      ms: 900
+  - launch:
+      route: /transactions?categoryId=__transfer_fees__
+      cold: true
+  - wait_for:
+      text: 交易明细
+  - sleep:
+      ms: 400
+  - shot: ledger-fees
+ui_review:
+  surfaces:
+    - transactions-sheet
+    - transaction-row
+  static:
+    - alignment
+    - truncation
+    - contrast
+  dynamic:
+    - sheet-enter
+    - sheet-exit

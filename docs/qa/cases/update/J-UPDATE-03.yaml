@@ -1,0 +1,56 @@
+schema: ft.ui-case/v1
+id: J-UPDATE-03
+title: 检查更新页 检查中/已是最新/失败重试与静态引导
+module: update
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - network-online
+steps:
+  - launch:
+      route: /update
+  - shot: update-checking
+  - wait_for:
+      text: 检查更新
+  - sleep:
+      ms: 1000
+  - shot: update-state-1
+  - assert_visible:
+      visible:
+        - 已是最新版本
+        - 当前版本
+        - text_contains: 检查于
+  - tap:
+      text: 重新检查
+    shot: update-rechecking
+  - sleep:
+      ms: 1200
+  - shot: update-state-2
+  - assert_visible:
+      visible:
+        - 已是最新版本
+        - text_contains: 检查于
+  - sleep:
+      ms: 400
+  - shot: update-static
+  - swipe:
+      direction: up
+    shot: update-guide-bottom
+ui_review:
+  surfaces:
+    - update-page
+  static:
+    - loading-state
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - safe-area
+    - touch-target
+    - overflow
+  dynamic:
+    - loading-transition
+    - button-feedback
+    - list-scroll

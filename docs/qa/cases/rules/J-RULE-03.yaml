@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-RULE-03
+title: 建议添加的自动规则 采纳与忽略
+module: rules
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - rule-suggestions-present
+steps:
+  - launch:
+      route: /rules
+  - wait_for:
+      text: 自动分类规则
+  - sleep:
+      ms: 500
+  - shot: rules-suggestions
+  - assert_visible:
+      visible:
+        - text_contains: 建议添加的自动规则
+        - text_contains: 已记录
+        - 采纳
+        - 忽略
+  - tap:
+      text: 忽略
+    shot: rule-suggestion-ignored
+ui_review:
+  surfaces:
+    - rules-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - expand-collapse
+    - toast

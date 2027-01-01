@@ -1,0 +1,69 @@
+schema: ft.ui-case/v1
+id: J-PROJ-02
+title: 项目详情查看并归集更多交易
+module: projects
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - projects-with-tx
+  - transactions-present
+steps:
+  - launch:
+      route: /projects
+  - wait_for:
+      text: 项目管理
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 装修计划 项目详情
+  - wait_for:
+      text: 归集更多交易
+  - assert_visible:
+      visible:
+        - 总支出
+        - 日均支出
+        - 交易笔数
+        - 项目状态
+        - 归集更多交易
+    shot: project-detail
+  - tap:
+      text: 归集更多交易
+  - wait_for:
+      text_contains: 仅显示尚未归集到项目的交易
+  - assert_visible:
+      visible:
+        - text_contains: 仅显示尚未归集到项目的交易
+        - 午餐
+        - text_contains: 归集 0 笔交易
+    shot: project-collect-modal
+  - tap:
+      desc: 午餐
+  - wait_for:
+      text_contains: 归集 1 笔交易
+  - shot: project-collect-selected
+  - tap:
+      text_contains: 归集 1 笔交易
+  - wait_for:
+      text: 4 笔
+  - expect:
+      visible:
+        - 4 笔
+    shot: project-collected
+  - back: true
+ui_review:
+  surfaces:
+    - projects-sheet
+    - project-detail
+    - project-collect-modal
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+  dynamic:
+    - sheet-enter
+    - list-scroll
+    - chart-enter
+    - expand-collapse

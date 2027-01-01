@@ -1,0 +1,93 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-04
+title: 导入列映射校验 缺日期/金额/方向列/解析失败
+module: import
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - import-csv-file-present
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-generic.csv
+      timeout_ms: 10000
+  - tap:
+      text: qa-generic.csv
+  - wait_for:
+      text: 识别到以下格式
+      timeout_ms: 10000
+  - tap:
+      text: 下一步
+  - wait_for:
+      text: 文件预览（前 3 行）
+  - sleep:
+      ms: 300
+  - tap:
+      text: 解析文件
+    expect:
+      visible:
+        - 请先选择日期列与金额列
+    shot: import-err-columns
+  - tap:
+      text: 知道了
+  - sleep:
+      ms: 400
+  - tap:
+      text: Date
+      index: 1
+  - sleep:
+      ms: 250
+  - tap:
+      text: Amount
+      index: 3
+  - sleep:
+      ms: 250
+  - tap:
+      text: 单独列
+    shot: import-direction-column
+  - sleep:
+      ms: 250
+  - tap:
+      text: 解析文件
+    expect:
+      visible:
+        - 请选择方向列
+    shot: import-err-direction
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - import-step2
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - expand-collapse
+    - loading-transition

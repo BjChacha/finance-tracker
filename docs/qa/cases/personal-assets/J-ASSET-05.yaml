@@ -1,0 +1,62 @@
+schema: ft.ui-case/v1
+id: J-ASSET-05
+title: 资产编辑 分期购买开关/利息方式/预览
+module: personal-assets
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - categories-expense
+  - accounts-present
+steps:
+  - launch:
+      route: /personal-assets/edit
+  - wait_for:
+      text: 新增资产
+  - sleep:
+      ms: 300
+  - tap:
+      id: asset-installment-switch
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 首付
+  - assert_visible:
+      visible:
+        - 首付
+        - 分期期数
+        - 利息方式
+        - 总利息金额
+        - 年化利率
+    shot: asset-installment-fields
+  - tap:
+      text: 年化利率
+  - wait_for:
+      text: 年化利率（%）
+  - assert_visible:
+      visible:
+        - 年化利率（%）
+    shot: asset-installment-apr
+  - tap:
+      text: 总利息金额
+  - wait_for:
+      text: 总利息
+  - sleep:
+      ms: 300
+  - shot: asset-installment-total
+ui_review:
+  surfaces:
+    - asset-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - overflow
+    - safe-area
+  dynamic:
+    - expand-collapse
+    - tab-slide
+    - keyboard-occlusion
+    - loading-transition

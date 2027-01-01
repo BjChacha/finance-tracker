@@ -1,0 +1,56 @@
+schema: ft.ui-case/v1
+id: J-REC-04
+title: 周期规则编辑与删除确认
+module: recurring
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - recurring-present
+steps:
+  - launch:
+      route: /recurring
+      cold: true
+  - wait_for:
+      text: 周期记账
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 视频会员
+    expect:
+      visible:
+        - 保存修改
+    shot: recurring-edit
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 删除
+  - shot: recurring-edit-bottom
+  - tap:
+      text: 删除
+    expect:
+      visible:
+        - 确定删除该规则吗？已生成的历史交易会保留。
+        - 取消
+    shot: recurring-delete-dialog
+  - tap:
+      text: 取消
+ui_review:
+  surfaces:
+    - recurring-sheet
+    - recurring-editor
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - sheet-exit

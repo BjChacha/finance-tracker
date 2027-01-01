@@ -1,0 +1,66 @@
+schema: ft.ui-case/v1
+id: J-ADD-17
+title: 编辑页 从交易创建分类规则
+module: add-transaction
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - transactions-with-note
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - tap:
+      desc: 餐饮, 12:00 · 现金 · 星巴克咖啡, -¥35.00
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-note-tx
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 记住这个分类规则
+  - tap:
+      text: 记住这个分类规则
+    expect:
+      visible:
+        - text_contains: 备注含「星巴克咖啡」的交易将自动分类为「餐饮」
+    shot: editor-rule-confirm
+  - tap:
+      desc: 确认
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - text_contains: 备注含「星巴克咖啡」的交易将自动分类为「餐饮」
+    shot: editor-rule-created
+  - back: true
+  - sleep:
+      ms: 500
+  - launch:
+      route: /rules
+  - wait_for:
+      text: 自动分类规则
+  - wait_for:
+      text_contains: 星巴克咖啡
+      timeout_ms: 8000
+  - shot: rules-list-created
+ui_review:
+  surfaces:
+    - transaction-editor
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - toast

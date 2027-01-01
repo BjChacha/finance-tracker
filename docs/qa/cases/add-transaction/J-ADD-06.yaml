@@ -1,0 +1,74 @@
+schema: ft.ui-case/v1
+id: J-ADD-06
+title: 表单类型切换 支出/收入/转账 字段变化
+module: add-transaction
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - accounts-two
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 收入
+    shot: form-income
+  - sleep:
+      ms: 900
+  - tap:
+      text: 转账
+  - wait_for:
+      text: 转出账户
+  - wait_for:
+      text: 转入账户
+      timeout_ms: 6000
+  - wait_for:
+      text: 手续费
+      timeout_ms: 6000
+  - assert_visible:
+      visible:
+        - 转账类型
+        - 转出账户
+        - 转入账户
+        - 手续费
+    shot: form-transfer
+  - tap:
+      text: 支出
+  - wait_for:
+      text: 分类
+  - sleep:
+      ms: 500
+  - assert_visible:
+      visible:
+        - 账户
+        - 现金
+        - 保存
+    shot: form-expense
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 项目
+  - assert_visible:
+      visible:
+        - 备注
+        - 项目
+        - 保存
+    shot: form-expense-scrolled
+ui_review:
+  surfaces:
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - tab-slide
+    - expand-collapse
+    - button-feedback

@@ -1,0 +1,54 @@
+schema: ft.ui-case/v1
+id: J-CAP-07
+title: 账户映射 新增映射与删除确认
+module: auto-capture
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - capture-ready
+steps:
+  - launch:
+      route: /auto-capture/mappings
+  - wait_for:
+      text: 账户映射
+  - sleep:
+      ms: 500
+  - shot: capture-mappings
+  - assert_visible:
+      visible:
+        - 新增映射
+  - tap:
+      text: 新增映射
+    expect:
+      visible:
+        - 卡尾号
+        - 钱包提示
+        - 机构名
+        - 目标账户
+    shot: capture-mapping-add
+  - assert_visible:
+      visible:
+        - 取消
+        - 保存
+  - tap:
+      text: 取消
+    shot: capture-mapping-add-cancel
+  - back: true
+ui_review:
+  surfaces:
+    - capture-mappings
+    - capture-mapping-modal
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+    - empty-state
+  dynamic:
+    - dialog-pop
+    - keyboard-occlusion
+    - expand-collapse
+    - toast

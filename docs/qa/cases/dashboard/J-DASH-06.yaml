@@ -1,0 +1,47 @@
+schema: ft.ui-case/v1
+id: J-DASH-06
+title: 查看全部分类底部面板与关闭
+module: dashboard
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - transactions-present
+  - categories-many
+steps:
+  - launch:
+      route: /
+      cold: true
+  - wait_for:
+      text: 看板
+  - swipe:
+      direction: up
+  - wait_for:
+      desc: 查看全部分类
+  - tap:
+      desc: 查看全部分类
+    expect:
+      visible:
+        - 查看全部分类
+    shot: dash-category-sheet
+  - assert_visible:
+      visible:
+        - 合计
+  - tap:
+      desc: 关闭分类面板
+      index: 1
+    expect:
+      visible:
+        - 看板
+ui_review:
+  surfaces:
+    - dashboard-category-sheet
+  static:
+    - alignment
+    - truncation
+    - touch-target
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - list-scroll

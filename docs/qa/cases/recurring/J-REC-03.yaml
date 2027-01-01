@@ -1,0 +1,62 @@
+schema: ft.ui-case/v1
+id: J-REC-03
+title: 周期待确认项 记入与跳过
+module: recurring
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - recurring-due-present
+steps:
+  - launch:
+      route: /recurring
+      cold: true
+  - wait_for:
+      text: 周期记账
+  - sleep:
+      ms: 400
+  - shot: recurring-due
+  - assert_visible:
+      visible:
+        - 待确认
+        - 房租
+        - 水电费
+        - 记入
+        - 跳过
+  - tap:
+      text: 记入
+  - sleep:
+      ms: 500
+  - shot: recurring-due-confirmed
+  - assert_visible:
+      visible:
+        - 水电费
+        - 跳过
+  - tap:
+      text: 跳过
+  - sleep:
+      ms: 500
+  - shot: recurring-due-skipped
+  - expect:
+      absent:
+        - 记入
+        - 跳过
+  - assert_visible:
+      visible:
+        - 房租
+        - 水电费
+        - text_contains: 下次
+        - text_contains: 待确认
+ui_review:
+  surfaces:
+    - recurring-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - expand-collapse
+    - toast
+    - button-feedback

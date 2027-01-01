@@ -1,0 +1,85 @@
+schema: ft.ui-case/v1
+id: J-CAT-02
+title: 分类展开、归档确认与子分类编辑
+module: categories
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - categories-expense
+steps:
+  - launch:
+      route: /categories
+  - wait_for:
+      text: 分类管理
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 餐饮
+    shot: category-expanded
+  - assert_visible:
+      visible:
+        - 编辑
+        - 归档
+        - 新增分类
+  - tap:
+      desc: 归档 餐饮
+    expect:
+      visible:
+        - text_contains: 归档「
+    shot: category-archive-confirm
+  - assert_visible:
+      visible:
+        - text_contains: 归档后该分类不可再选择
+  - tap:
+      text: 取消
+    shot: category-archive-cancel
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - assert_visible:
+      visible:
+        - 归档后不再显示，历史交易保留
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - wait_for:
+      desc: 编辑 餐饮
+  - tap:
+      desc: 编辑 餐饮
+    expect:
+      visible:
+        - 编辑分类
+    shot: category-edit
+  - input:
+      text: 外出就餐
+  - tap:
+      text: 保存
+    shot: category-edited
+ui_review:
+  surfaces:
+    - categories-sheet
+    - category-editor
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+    - long-text
+  dynamic:
+    - expand-collapse
+    - keyboard-occlusion
+    - dialog-pop
+    - button-feedback

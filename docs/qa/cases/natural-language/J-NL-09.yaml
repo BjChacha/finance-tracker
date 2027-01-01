@@ -1,0 +1,41 @@
+schema: ft.ui-case/v1
+id: J-NL-09
+title: 一句话记账 语音入口与缺模型下载提示
+module: natural-language
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - voice-model-missing
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - sleep:
+      ms: 300
+  - tap:
+      desc: 语音输入
+    shot: nl-voice-panel
+  - sleep:
+      ms: 500
+  - shot: nl-voice-missing-model
+  - assert_visible:
+      visible:
+        - text_contains: 下载
+        - text_contains: 模型
+ui_review:
+  surfaces:
+    - nl-input
+    - nl-voice-panel
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - keyboard-occlusion
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - keyboard-occlusion

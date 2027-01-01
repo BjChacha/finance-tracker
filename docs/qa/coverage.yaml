@@ -1,0 +1,3023 @@
+schema: ft.qa-coverage/v1
+summary:
+  generated_at: 2027-01-01
+  avd: Redmi_K100_Pro_Max
+  execution_status: passed
+  last_run:
+    run_id: final-6
+    selected: 153
+    emulator_selected: 151
+    passed: 151
+    failed: 0
+    skipped_real_device: 2
+    failed_cases: []
+    emulator_pass_rate: 1
+    duration_ms: 1599307
+    note: "单模拟器 emulator-5558 分模块批次 final-6a1/a2/a3/b1/b2/b3（153 条，2 条 real-device 跳过）；仅 J-REC-03 因硬编码日期断言在跨月当天失败，改为相对断言后由 fix-cal-5 复跑通过并入。J-QUICK-07 覆盖遮罩原地淡入淡出与面板位移（open/close），旧版水平滑窗录像被新紧致度判定拒绝。2 条 real-device 用例保持 skipped: real-device。"
+    evidence:
+      - docs/qa/runs/final-6a1/summary.json
+      - docs/qa/runs/final-6a2/summary.json
+      - docs/qa/runs/final-6a3/summary.json
+      - docs/qa/runs/final-6b1/summary.json
+      - docs/qa/runs/final-6b2/summary.json
+      - docs/qa/runs/final-6b3/summary.json
+      - docs/qa/runs/fix-cal-5/summary.json
+  functional:
+    total_emulator_units: 170
+    covered_units: 163
+    excluded_real_device_units: 2
+    gap_units: 7
+    coverage: 0.9588
+    target: 0.95
+    met: true
+  ui:
+    total_emulator_surfaces: 76
+    covered_surfaces: 76
+    excluded_real_device_surfaces: 1
+    coverage: 1
+    target: 0.99
+    met: true
+  cases:
+    total: 153
+    emulator: 151
+    real_device: 2
+    merged_from: 164
+    by_type:
+      branch: 47
+      journey: 58
+      negative: 25
+      real-device: 2
+      ui-dynamic: 5
+      ui-static: 16
+    by_priority:
+      P0: 27
+      P1: 98
+      P2: 28
+gaps:
+  - id: GAP-01
+    module: backup
+    unit: BACKUP-FU-G1
+    desc: 自动备份在后台定时/回前台由 WorkManager 或计时器触发
+    reason: 需要等待 5 分钟或真实后台调度，模拟器本轮以手动「立即备份」覆盖同一代码路径
+    plan: 真机长稳/后台调度专项补测
+    counts_in_functional_denominator: true
+  - id: GAP-02
+    module: auto-capture
+    unit: CAP-FU-G1
+    desc: HyperOS 外部授权页（应用详情/通知使用权/电池策略）实际跳转与后台被杀保活
+    reason: HyperOS 系统设置页仅在真机存在，模拟器只覆盖应用内自检与提示
+    plan: 真机专项补测并保留用例占位
+    counts_in_functional_denominator: true
+  - id: GAP-03
+    module: voice-model
+    unit: VOICE-FU-G1
+    desc: 真机离线语音模型实际下载、解压校验与麦克风识别
+    reason: 原生 ASR 能力依赖真机与真实麦克风输入，模拟器仅验证状态机与界面
+    plan: 真机专项补测
+    counts_in_functional_denominator: true
+  - id: GAP-04
+    module: natural-language
+    unit: NL-FU-G1
+    desc: 缺 key 提示并转手动记账
+    reason: 当前 APK 内联 DeepSeek key，运行时无法移除；真实缺 key 分支需要无 key 构建
+    plan: 使用无 key 测试构建临时安装并在 cleanup 还原后补测
+    counts_in_functional_denominator: true
+  - id: GAP-05
+    module: auto-capture
+    unit: CAP-FU-G2
+    desc: 非 Android 平台不可用提示与禁用态
+    reason: Android 模拟器无法构造非 Android 平台分支；Hub 长文案/开关对齐/禁用态已由 J-CAP-01/02 覆盖
+    plan: 非 Android 平台专项补测或平台判定单元测试
+    counts_in_functional_denominator: true
+  - id: GAP-06
+    module: profile
+    unit: PROF-FU-G1
+    desc: 更新卡片点击与关闭（发现新版本分支）
+    reason: 仓库最新 release v0.0.20 与安装版本一致且应用硬编码 HTTPS，模拟器无法构造可控的「发现新版本」响应
+    plan: 通过可控 HTTPS 代理或测试构建验证更新卡片与下载安装链路
+    counts_in_functional_denominator: true
+  - id: GAP-07
+    module: voice-model
+    unit: VOICE-FU-G2
+    desc: 平台不支持提示与阶段文案
+    reason: Android 模拟器无法构造非 Android 平台不支持分支
+    plan: 非 Android 平台专项补测或平台判定单元测试
+    counts_in_functional_denominator: true
+modules:
+  - id: dashboard
+    title: 看板 / 周期总览
+    routes:
+      - /
+    functional_units:
+      - id: DASH-FU-01
+        desc: 总览加载与查看全部交易（含返回）
+        status: covered
+        covered_by:
+          - J-DASH-01
+      - id: DASH-FU-02
+        desc: 周期切换 月/季/年/全部 与前后周期边界
+        status: covered
+        covered_by:
+          - J-DASH-02
+      - id: DASH-FU-03
+        desc: 支出/收入/结余下钻筛选交易
+        status: covered
+        covered_by:
+          - J-DASH-03
+      - id: DASH-FU-04
+        desc: 预算条进入预算管理
+        status: covered
+        covered_by:
+          - J-DASH-04
+      - id: DASH-FU-05
+        desc: 分类列表 展开/收起 与分类分析入口
+        status: covered
+        covered_by:
+          - J-DASH-05
+      - id: DASH-FU-06
+        desc: 查看全部分类底部面板
+        status: covered
+        covered_by:
+          - J-DASH-06
+      - id: DASH-FU-07
+        desc: 消费节奏 节奏/趋势与更多分析
+        status: covered
+        covered_by:
+          - J-DASH-07
+      - id: DASH-FU-08
+        desc: 空数据/加载/错误态
+        status: covered
+        covered_by:
+          - J-DASH-08
+      - id: DASH-FU-09
+        desc: 智能洞察卡片跳转与知道了
+        status: covered
+        covered_by:
+          - J-DASH-09
+      - id: DASH-FU-10
+        desc: 期末净资产卡片进入资产历史
+        status: covered
+        covered_by:
+          - J-DASH-10
+      - id: DASH-FU-11
+        desc: 消费报告卡片进入报告
+        status: covered
+        covered_by:
+          - J-DASH-11
+      - id: DASH-FU-12
+        desc: 图表入场与切换动画
+        status: covered
+        covered_by:
+          - J-DASH-12
+    ui_surfaces:
+      - id: dashboard
+        desc: 看板主界面
+        status: covered
+        covered_by:
+          - J-DASH-01
+          - J-DASH-02
+          - J-DASH-03
+          - J-DASH-04
+          - J-DASH-05
+          - J-DASH-07
+          - J-DASH-08
+          - J-DASH-10
+          - J-DASH-11
+          - J-DASH-12
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - touch-target
+          - empty-state
+          - loading-state
+          - error-state
+          - clipping
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - chart-enter
+          - button-feedback
+          - tab-slide
+          - chart-update
+          - expand-collapse
+          - loading-transition
+      - id: dashboard-insights
+        desc: 智能洞察区块
+        status: covered
+        covered_by:
+          - J-DASH-09
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+        dynamic_codes:
+          - expand-collapse
+          - button-feedback
+      - id: dashboard-category-list
+        desc: 钱花在哪分类列表
+        status: covered
+        covered_by:
+          - J-DASH-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - overflow
+        dynamic_codes:
+          - expand-collapse
+          - chart-enter
+          - sheet-enter
+          - sheet-exit
+      - id: dashboard-category-sheet
+        desc: 查看全部分类底部面板
+        status: covered
+        covered_by:
+          - J-DASH-06
+        static_codes:
+          - alignment
+          - truncation
+          - touch-target
+          - safe-area
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - list-scroll
+      - id: dashboard-empty
+        desc: 看板空数据态
+        status: covered
+        covered_by:
+          - J-DASH-08
+        static_codes:
+          - empty-state
+          - loading-state
+          - error-state
+          - alignment
+          - contrast
+          - safe-area
+        dynamic_codes:
+          - loading-transition
+          - chart-enter
+    functional_summary:
+      total: 12
+      covered: 12
+    ui_summary:
+      total: 5
+      covered: 5
+      excluded_real_device: 0
+  - id: ledger
+    title: 流水 / 交易明细 / 搜索
+    routes:
+      - /(tabs)/ledger
+      - /transactions
+      - /transactions/search
+    functional_units:
+      - id: LEDGER-FU-01
+        desc: 流水页今日汇总与按日分组折叠展开
+        status: covered
+        covered_by:
+          - J-LEDGER-01
+      - id: LEDGER-FU-02
+        desc: 待确认支付通知胶囊进入收件箱
+        status: covered
+        covered_by:
+          - J-LEDGER-02
+      - id: LEDGER-FU-03
+        desc: 带筛选参数交易明细标题/汇总
+        status: covered
+        covered_by:
+          - J-LEDGER-03
+      - id: LEDGER-FU-04
+        desc: 非法筛选参数提示
+        status: covered
+        covered_by:
+          - J-LEDGER-04
+      - id: LEDGER-FU-05
+        desc: 未分类与手续费特殊筛选
+        status: covered
+        covered_by:
+          - J-LEDGER-05
+      - id: LEDGER-FU-06
+        desc: 流水空态/加载/错误态
+        status: covered
+        covered_by:
+          - J-LEDGER-06
+      - id: LEDGER-FU-07
+        desc: 滚动分页与加载更多
+        status: covered
+        covered_by:
+          - J-LEDGER-07
+      - id: LEDGER-FU-08
+        desc: 搜索关键字命中并打开编辑
+        status: covered
+        covered_by:
+          - J-LEDGER-08
+      - id: LEDGER-FU-09
+        desc: 搜索空查询/无匹配/清空/失败
+        status: covered
+        covered_by:
+          - J-LEDGER-09
+      - id: LEDGER-FU-10
+        desc: 搜索返回键先收键盘再关闭
+        status: covered
+        covered_by:
+          - J-LEDGER-09
+      - id: LEDGER-FU-11
+        desc: 搜索面板进入退出与键盘动画
+        status: covered
+        covered_by:
+          - J-LEDGER-11
+    ui_surfaces:
+      - id: ledger-tab
+        desc: 流水页签
+        status: covered
+        covered_by:
+          - J-LEDGER-01
+          - J-LEDGER-02
+          - J-LEDGER-06
+          - J-LEDGER-07
+          - J-PROF-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - touch-target
+          - empty-state
+          - loading-state
+          - error-state
+          - overlap
+        dynamic_codes:
+          - expand-collapse
+          - list-scroll
+          - tab-slide
+          - sheet-enter
+          - sheet-exit
+          - loading-transition
+      - id: transaction-row
+        desc: 交易行
+        status: covered
+        covered_by:
+          - J-LEDGER-01
+          - J-LEDGER-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - expand-collapse
+          - list-scroll
+          - tab-slide
+          - sheet-enter
+          - sheet-exit
+      - id: ledger-empty
+        desc: 流水空态
+        status: covered
+        covered_by:
+          - J-LEDGER-06
+        static_codes:
+          - empty-state
+          - loading-state
+          - error-state
+          - alignment
+          - contrast
+          - safe-area
+        dynamic_codes:
+          - loading-transition
+          - list-scroll
+      - id: transactions-sheet
+        desc: 交易明细面板
+        status: covered
+        covered_by:
+          - J-DASH-01
+          - J-DASH-03
+          - J-LEDGER-03
+          - J-LEDGER-04
+          - J-LEDGER-05
+          - J-STATS-03
+          - J-REPORT-01
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - error-state
+          - long-text
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - chart-enter
+          - button-feedback
+          - list-scroll
+          - chart-update
+          - tab-slide
+      - id: search-sheet
+        desc: 搜索面板
+        status: covered
+        covered_by:
+          - J-LEDGER-08
+          - J-LEDGER-09
+          - J-LEDGER-11
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - empty-state
+          - error-state
+          - loading-state
+        dynamic_codes:
+          - keyboard-occlusion
+          - sheet-enter
+          - sheet-exit
+          - list-scroll
+          - loading-transition
+          - button-feedback
+      - id: search-results
+        desc: 搜索结果区
+        status: covered
+        covered_by:
+          - J-LEDGER-08
+          - J-LEDGER-09
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - empty-state
+          - error-state
+          - loading-state
+        dynamic_codes:
+          - keyboard-occlusion
+          - sheet-enter
+          - sheet-exit
+          - list-scroll
+          - loading-transition
+    functional_summary:
+      total: 11
+      covered: 11
+    ui_summary:
+      total: 6
+      covered: 6
+      excluded_real_device: 0
+  - id: add-transaction
+    title: 记一笔 / 交易编辑
+    routes:
+      - /add-transaction
+      - /transaction/[id]
+    functional_units:
+      - id: ADD-FU-01
+        desc: 小键盘输入金额并保存支出
+        status: covered
+        covered_by:
+          - J-ADD-01
+      - id: ADD-FU-02
+        desc: 空金额与 0 时 OK 禁用
+        status: covered
+        covered_by:
+          - J-ADD-02
+      - id: ADD-FU-03
+        desc: 负金额确认切换为收入
+        status: covered
+        covered_by:
+          - J-ADD-03
+      - id: ADD-FU-04
+        desc: 计算表达式加减乘除与 C/退格
+        status: covered
+        covered_by:
+          - J-ADD-04
+      - id: ADD-FU-05
+        desc: 币种选择与外币预览
+        status: covered
+        covered_by:
+          - J-ADD-05
+      - id: ADD-FU-06
+        desc: 类型切换 支出/收入/转账 字段变化
+        status: covered
+        covered_by:
+          - J-ADD-06
+      - id: ADD-FU-07
+        desc: 转账同账户校验
+        status: covered
+        covered_by:
+          - J-ADD-07
+      - id: ADD-FU-08
+        desc: 表单校验 缺分类/缺账户/手续费/日期
+        status: covered
+        covered_by:
+          - J-ADD-08
+      - id: ADD-FU-09
+        desc: 分类选择 子分类/搜索/无匹配/创建
+        status: covered
+        covered_by:
+          - J-ADD-09
+      - id: ADD-FU-10
+        desc: 账户选择 展开/搜索/无匹配/收起
+        status: covered
+        covered_by:
+          - J-ADD-10
+      - id: ADD-FU-11
+        desc: 日期与时间选择器
+        status: covered
+        covered_by:
+          - J-ADD-11
+      - id: ADD-FU-12
+        desc: 备注/标签/项目选择
+        status: covered
+        covered_by:
+          - J-ADD-12
+      - id: ADD-FU-13
+        desc: 未保存修改放弃确认
+        status: covered
+        covered_by:
+          - J-ADD-13
+      - id: ADD-FU-14
+        desc: 编辑交易修改并保存修改
+        status: covered
+        covered_by:
+          - J-ADD-14
+      - id: ADD-FU-15
+        desc: 编辑交易删除确认
+        status: covered
+        covered_by:
+          - J-ADD-15
+      - id: ADD-FU-16
+        desc: 支出编辑页生成资产
+        status: covered
+        covered_by:
+          - J-ADD-16
+      - id: ADD-FU-17
+        desc: 编辑页从交易创建分类规则
+        status: covered
+        covered_by:
+          - J-ADD-17
+      - id: ADD-FU-18
+        desc: 键盘遮挡/保存失败/按钮状态
+        status: covered
+        covered_by:
+          - J-ADD-19
+    ui_surfaces:
+      - id: amount-keypad
+        desc: 金额小键盘
+        status: covered
+        covered_by:
+          - J-ADD-01
+          - J-ADD-02
+          - J-ADD-03
+          - J-ADD-04
+          - J-ADD-05
+          - J-ADD-14
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - keyboard-occlusion
+          - disabled-state
+          - long-text
+        dynamic_codes:
+          - sheet-handoff
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - dialog-pop
+          - sheet-enter
+          - sheet-exit
+      - id: transaction-form
+        desc: 交易表单
+        status: covered
+        covered_by:
+          - J-ADD-01
+          - J-ADD-04
+          - J-ADD-05
+          - J-ADD-06
+          - J-ADD-07
+          - J-ADD-08
+          - J-ADD-09
+          - J-ADD-10
+          - J-ADD-11
+          - J-ADD-12
+          - J-ADD-13
+          - J-ADD-19
+          - J-QUICK-01
+          - J-QUICK-05
+          - J-CAP-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - keyboard-occlusion
+          - error-state
+          - empty-state
+          - overflow
+          - long-text
+          - loading-state
+        dynamic_codes:
+          - sheet-handoff
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - sheet-enter
+          - sheet-exit
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - loading-transition
+      - id: currency-picker
+        desc: 币种选择面板
+        status: covered
+        covered_by:
+          - J-ADD-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - keyboard-occlusion
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - button-feedback
+      - id: category-picker
+        desc: 全部分类选择面板
+        status: covered
+        covered_by:
+          - J-ADD-08
+          - J-ADD-09
+          - J-RULE-01
+        static_codes:
+          - error-state
+          - alignment
+          - contrast
+          - keyboard-occlusion
+          - truncation
+          - safe-area
+          - empty-state
+        dynamic_codes:
+          - dialog-pop
+          - keyboard-occlusion
+          - sheet-enter
+          - sheet-exit
+          - list-scroll
+          - toast
+      - id: account-picker
+        desc: 账户选择区
+        status: covered
+        covered_by:
+          - J-ADD-07
+          - J-ADD-10
+        static_codes:
+          - error-state
+          - alignment
+          - contrast
+          - touch-target
+          - truncation
+          - keyboard-occlusion
+          - empty-state
+        dynamic_codes:
+          - dialog-pop
+          - expand-collapse
+          - keyboard-occlusion
+          - button-feedback
+      - id: date-picker
+        desc: 日期选择器
+        status: covered
+        covered_by:
+          - J-ADD-11
+        static_codes:
+          - alignment
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - dialog-pop
+          - button-feedback
+      - id: time-picker
+        desc: 时间选择器
+        status: covered
+        covered_by:
+          - J-ADD-11
+        static_codes:
+          - alignment
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - dialog-pop
+          - button-feedback
+      - id: transaction-editor
+        desc: 常驻交易编辑面板
+        status: covered
+        covered_by:
+          - J-LEDGER-08
+          - J-ADD-14
+          - J-ADD-15
+          - J-ADD-16
+          - J-ADD-17
+          - J-ASSET-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - long-text
+        dynamic_codes:
+          - keyboard-occlusion
+          - sheet-enter
+          - sheet-exit
+          - list-scroll
+          - sheet-handoff
+          - toast
+          - button-feedback
+          - dialog-pop
+      - id: dialog
+        desc: 通用对话框
+        status: covered
+        covered_by:
+          - J-ADD-03
+          - J-ADD-07
+          - J-ADD-08
+          - J-ADD-13
+          - J-ADD-15
+          - J-ADD-17
+          - J-NL-07
+          - J-ACCOUNT-03
+          - J-ACCOUNT-01
+          - J-ACCOUNT-05
+          - J-ACCOUNT-06
+          - J-CAT-02
+          - J-CAT-05
+          - J-REC-04
+          - J-REC-05
+          - J-RULE-02
+          - J-RULE-01
+          - J-ASSET-06
+          - J-ASSET-08
+          - J-ASSET-09
+          - J-ASSET-12
+          - J-REPORT-01
+          - J-BACKUP-01
+          - J-BACKUP-03
+          - J-BACKUP-04
+          - J-IMPORT-03
+          - J-IMPORT-04
+          - J-IMPORT-06
+          - J-IMPORT-07
+          - J-CAP-01
+          - J-CAP-03
+          - J-CAP-05
+          - J-CAP-08
+          - J-VOICE-03
+        static_codes:
+          - alignment
+          - contrast
+          - touch-target
+          - long-text
+          - error-state
+          - keyboard-occlusion
+          - empty-state
+          - loading-state
+          - truncation
+          - safe-area
+        dynamic_codes:
+          - dialog-pop
+          - sheet-handoff
+          - expand-collapse
+          - keyboard-occlusion
+          - sheet-enter
+          - sheet-exit
+          - toast
+          - button-feedback
+          - loading-transition
+          - list-scroll
+    functional_summary:
+      total: 18
+      covered: 18
+    ui_summary:
+      total: 9
+      covered: 9
+      excluded_real_device: 0
+  - id: quick-add
+    title: 快捷记一笔与原生小键盘
+    routes:
+      - /quick-add-transaction
+      - QuickKeypadActivity
+    functional_units:
+      - id: QUICK-FU-01
+        desc: 冷启动快捷记一笔保存落库
+        status: covered
+        covered_by:
+          - J-QUICK-01
+      - id: QUICK-FU-02
+        desc: 取消与返回不落库退出桌面
+        status: covered
+        covered_by:
+          - J-QUICK-02
+      - id: QUICK-FU-03
+        desc: 空表达式与 0 阻止反馈
+        status: covered
+        covered_by:
+          - J-QUICK-03
+      - id: QUICK-FU-04
+        desc: 负金额转收入
+        status: covered
+        covered_by:
+          - J-QUICK-04
+      - id: QUICK-FU-05
+        desc: 表单内重新打开小键盘改金额
+        status: covered
+        covered_by:
+          - J-QUICK-05
+      - id: QUICK-FU-06
+        desc: 热启动交接与 handoffId 去重
+        status: covered
+        covered_by:
+          - J-QUICK-06
+      - id: QUICK-FU-07
+        desc: 原生小键盘遮罩原地淡入淡出、仅键盘面板位移
+        status: covered
+        covered_by:
+          - J-QUICK-07
+    ui_surfaces:
+      - id: native-keypad
+        desc: 原生快捷小键盘
+        status: covered
+        covered_by:
+          - J-QUICK-01
+          - J-QUICK-02
+          - J-QUICK-03
+          - J-QUICK-04
+          - J-QUICK-05
+          - J-QUICK-06
+          - J-QUICK-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - keyboard-occlusion
+          - safe-area
+          - error-state
+        dynamic_codes:
+          - sheet-handoff
+          - button-feedback
+          - toast
+          - sheet-exit
+          - tab-slide
+          - sheet-enter
+          - mask-fade
+      - id: quick-add-screen
+        desc: 快捷记一笔表单屏
+        status: covered
+        covered_by:
+          - J-PROF-07
+          - J-QUICK-01
+          - J-QUICK-02
+          - J-QUICK-04
+          - J-QUICK-06
+        static_codes:
+          - safe-area
+          - alignment
+          - contrast
+          - truncation
+          - touch-target
+          - keyboard-occlusion
+        dynamic_codes:
+          - dialog-pop
+          - sheet-handoff
+          - button-feedback
+          - toast
+          - sheet-exit
+          - tab-slide
+          - sheet-enter
+    functional_summary:
+      total: 7
+      covered: 7
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: natural-language
+    title: 一句话记账
+    routes:
+      - /natural-language-transaction
+    functional_units:
+      - id: NL-FU-01
+        desc: 识别多笔→核对→批量保存
+        status: covered
+        covered_by:
+          - J-NL-01
+      - id: NL-FU-02
+        desc: 示例词填充与空白禁用提交
+        status: covered
+        covered_by:
+          - J-NL-02
+      - id: NL-FU-04
+        desc: 网络/超时失败映射与重试/修改原文
+        status: covered
+        covered_by:
+          - J-NL-04
+      - id: NL-FU-05
+        desc: 未识别到交易的 clarify 状态
+        status: covered
+        covered_by:
+          - J-NL-05
+      - id: NL-FU-06
+        desc: 展开卡片编辑草稿并收起
+        status: covered
+        covered_by:
+          - J-NL-06
+      - id: NL-FU-07
+        desc: 移除一笔确认后清单清空
+        status: covered
+        covered_by:
+          - J-NL-07
+      - id: NL-FU-08
+        desc: 缺字段阻塞保存与日期待确认
+        status: covered
+        covered_by:
+          - J-NL-08
+      - id: NL-FU-09
+        desc: 语音入口与缺模型下载提示
+        status: covered
+        covered_by:
+          - J-NL-09
+      - id: NL-FU-10
+        desc: 输入页与确认页动态过渡
+        status: covered
+        covered_by:
+          - J-NL-10
+    gaps:
+      - id: GAP-04
+        unit: NL-FU-G1
+        desc: 缺 key 提示并转手动记账
+        status: gap
+        reason: 当前 APK 内联 DeepSeek key，运行时无法移除；真实缺 key 分支需要无 key 构建
+        plan: 使用无 key 测试构建临时安装并在 cleanup 还原后补测
+    ui_surfaces:
+      - id: nl-input
+        desc: 一句话记账输入页
+        status: covered
+        covered_by:
+          - J-NL-01
+          - J-NL-02
+          - J-NL-04
+          - J-NL-05
+          - J-NL-09
+          - J-NL-10
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - error-state
+          - long-text
+          - empty-state
+        dynamic_codes:
+          - loading-transition
+          - sheet-enter
+          - expand-collapse
+          - toast
+          - button-feedback
+          - dialog-pop
+          - sheet-exit
+          - keyboard-occlusion
+      - id: nl-review
+        desc: 确认清单页
+        status: covered
+        covered_by:
+          - J-NL-01
+          - J-NL-02
+          - J-NL-06
+          - J-NL-07
+          - J-NL-08
+          - J-NL-10
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - overflow
+          - empty-state
+          - long-text
+          - error-state
+        dynamic_codes:
+          - loading-transition
+          - sheet-enter
+          - expand-collapse
+          - toast
+          - button-feedback
+          - keyboard-occlusion
+          - dialog-pop
+      - id: nl-item-form
+        desc: 清单内嵌编辑表单
+        status: covered
+        covered_by:
+          - J-NL-01
+          - J-NL-06
+          - J-NL-08
+          - J-NL-10
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - overflow
+          - error-state
+        dynamic_codes:
+          - loading-transition
+          - sheet-enter
+          - expand-collapse
+          - toast
+          - button-feedback
+          - keyboard-occlusion
+      - id: nl-failure
+        desc: 识别失败态
+        status: covered
+        covered_by:
+          - J-NL-04
+        static_codes:
+          - error-state
+          - alignment
+          - truncation
+          - contrast
+          - long-text
+          - touch-target
+          - keyboard-occlusion
+        dynamic_codes:
+          - loading-transition
+          - dialog-pop
+          - sheet-exit
+          - button-feedback
+      - id: nl-clarify
+        desc: 信息不足态
+        status: covered
+        covered_by:
+          - J-NL-05
+        static_codes:
+          - empty-state
+          - alignment
+          - truncation
+          - contrast
+          - long-text
+          - touch-target
+        dynamic_codes:
+          - dialog-pop
+          - loading-transition
+      - id: nl-voice-panel
+        desc: 语音输入面板
+        status: covered
+        covered_by:
+          - J-NL-09
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - keyboard-occlusion
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - keyboard-occlusion
+    functional_summary:
+      total: 10
+      covered: 9
+    ui_summary:
+      total: 6
+      covered: 6
+      excluded_real_device: 0
+  - id: stats
+    title: 分类分析统计
+    routes:
+      - /stats
+    functional_units:
+      - id: STATS-FU-01
+        desc: 加载与支出/收入类型切换
+        status: covered
+        covered_by:
+          - J-STATS-01
+      - id: STATS-FU-02
+        desc: 分类占比 环形/旭日/矩形 切换
+        status: covered
+        covered_by:
+          - J-STATS-02
+      - id: STATS-FU-03
+        desc: 分类明细下钻交易
+        status: covered
+        covered_by:
+          - J-STATS-03
+      - id: STATS-FU-04
+        desc: 周期切换与消费日历月份切换
+        status: covered
+        covered_by:
+          - J-STATS-04
+      - id: STATS-FU-05
+        desc: 趋势/月度对比/星期分布/消费流
+        status: covered
+        covered_by:
+          - J-STATS-05
+      - id: STATS-FU-06
+        desc: 空数据与加载骨架
+        status: covered
+        covered_by:
+          - J-STATS-06
+    ui_surfaces:
+      - id: stats-sheet
+        desc: 分类分析面板
+        status: covered
+        covered_by:
+          - J-DASH-05
+          - J-DASH-07
+          - J-STATS-01
+          - J-STATS-02
+          - J-STATS-03
+          - J-STATS-04
+          - J-STATS-05
+          - J-STATS-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - overflow
+          - safe-area
+          - touch-target
+          - empty-state
+          - loading-state
+        dynamic_codes:
+          - expand-collapse
+          - chart-enter
+          - sheet-enter
+          - sheet-exit
+          - tab-slide
+          - chart-update
+          - list-scroll
+          - loading-transition
+    functional_summary:
+      total: 6
+      covered: 6
+    ui_summary:
+      total: 1
+      covered: 1
+      excluded_real_device: 0
+  - id: budgets
+    title: 预算管理
+    routes:
+      - /budgets
+    functional_units:
+      - id: BUDGET-FU-01
+        desc: 设置月度总预算并保存
+        status: covered
+        covered_by:
+          - J-BUDGET-01
+      - id: BUDGET-FU-02
+        desc: 新增分类预算
+        status: covered
+        covered_by:
+          - J-BUDGET-02
+      - id: BUDGET-FU-03
+        desc: 编辑与删除分类预算
+        status: covered
+        covered_by:
+          - J-BUDGET-02
+      - id: BUDGET-FU-04
+        desc: 空分类与无效额度校验
+        status: covered
+        covered_by:
+          - J-BUDGET-02
+      - id: BUDGET-FU-05
+        desc: 周期 月/季/年 与前后切换
+        status: covered
+        covered_by:
+          - J-BUDGET-05
+      - id: BUDGET-FU-06
+        desc: 空态/超支/接近超支/长文案
+        status: covered
+        covered_by:
+          - J-BUDGET-06
+    ui_surfaces:
+      - id: budgets-sheet
+        desc: 预算面板
+        status: covered
+        covered_by:
+          - J-DASH-04
+          - J-BUDGET-01
+          - J-BUDGET-02
+          - J-BUDGET-05
+          - J-BUDGET-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - empty-state
+          - overlap
+          - long-text
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - keyboard-occlusion
+          - button-feedback
+          - dialog-pop
+          - tab-slide
+          - chart-update
+      - id: budget-editor
+        desc: 预算编辑弹窗
+        status: covered
+        covered_by:
+          - J-BUDGET-01
+          - J-BUDGET-02
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - error-state
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - dialog-pop
+          - sheet-exit
+    functional_summary:
+      total: 6
+      covered: 6
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: reports
+    title: 消费报告
+    routes:
+      - /reports
+      - /reports/detail
+    functional_units:
+      - id: REPORT-FU-01
+        desc: 报告列表与查看已生成报告
+        status: covered
+        covered_by:
+          - J-REPORT-01
+      - id: REPORT-FU-02
+        desc: 无报告空态与生成 AI 报告
+        status: covered
+        covered_by:
+          - J-REPORT-02
+      - id: REPORT-FU-03
+        desc: 重新生成确认与计费提示
+        status: covered
+        covered_by:
+          - J-REPORT-01
+      - id: REPORT-FU-04
+        desc: 详情图表切换与分类下钻
+        status: covered
+        covered_by:
+          - J-REPORT-01
+      - id: REPORT-FU-05
+        desc: 报告建议采纳为预算/目标
+        status: covered
+        covered_by:
+          - J-REPORT-05
+      - id: REPORT-FU-06
+        desc: 生成失败 无交易/未配置/服务错误
+        status: covered
+        covered_by:
+          - J-REPORT-06
+      - id: REPORT-FU-07
+        desc: 空态/长报告/加载态
+        status: covered
+        covered_by:
+          - J-REPORT-07
+    ui_surfaces:
+      - id: reports-sheet
+        desc: 消费报告列表
+        status: covered
+        covered_by:
+          - J-DASH-11
+          - J-REPORT-01
+          - J-REPORT-02
+          - J-REPORT-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - empty-state
+          - loading-state
+          - error-state
+          - long-text
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - chart-enter
+          - list-scroll
+          - expand-collapse
+          - loading-transition
+          - toast
+      - id: report-detail
+        desc: 报告详情
+        status: covered
+        covered_by:
+          - J-REPORT-01
+          - J-REPORT-02
+          - J-REPORT-05
+          - J-REPORT-06
+          - J-REPORT-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - empty-state
+          - loading-state
+          - error-state
+          - long-text
+          - touch-target
+        dynamic_codes:
+          - sheet-enter
+          - chart-enter
+          - list-scroll
+          - expand-collapse
+          - loading-transition
+          - toast
+          - dialog-pop
+          - button-feedback
+          - tab-slide
+          - chart-update
+          - sheet-exit
+    functional_summary:
+      total: 7
+      covered: 7
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: accounts
+    title: 账户管理
+    routes:
+      - /accounts
+      - /accounts/edit
+    functional_units:
+      - id: ACCOUNT-FU-01
+        desc: 新增账户并保存
+        status: covered
+        covered_by:
+          - J-ACCOUNT-01
+      - id: ACCOUNT-FU-02
+        desc: 编辑账户与计入总资产开关
+        status: covered
+        covered_by:
+          - J-ACCOUNT-02
+      - id: ACCOUNT-FU-03
+        desc: 调整余额两种方式
+        status: covered
+        covered_by:
+          - J-ACCOUNT-03
+      - id: ACCOUNT-FU-04
+        desc: 空名称与非法初始余额校验
+        status: covered
+        covered_by:
+          - J-ACCOUNT-01
+      - id: ACCOUNT-FU-05
+        desc: 长按归档确认
+        status: covered
+        covered_by:
+          - J-ACCOUNT-05
+      - id: ACCOUNT-FU-06
+        desc: 删除账户确认
+        status: covered
+        covered_by:
+          - J-ACCOUNT-06
+      - id: ACCOUNT-FU-07
+        desc: 类型/图标/颜色选择
+        status: covered
+        covered_by:
+          - J-ACCOUNT-01
+      - id: ACCOUNT-FU-08
+        desc: 空态与类型列表静态检视
+        status: covered
+        covered_by:
+          - J-ACCOUNT-08
+    ui_surfaces:
+      - id: accounts-sheet
+        desc: 账户管理面板
+        status: covered
+        covered_by:
+          - J-ACCOUNT-01
+          - J-ACCOUNT-02
+          - J-ACCOUNT-05
+          - J-ACCOUNT-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - long-text
+          - empty-state
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+      - id: account-editor
+        desc: 账户编辑器
+        status: covered
+        covered_by:
+          - J-ACCOUNT-01
+          - J-ACCOUNT-02
+          - J-ACCOUNT-03
+          - J-ACCOUNT-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - long-text
+          - error-state
+          - overflow
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+    functional_summary:
+      total: 8
+      covered: 8
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: categories
+    title: 分类管理
+    routes:
+      - /categories
+    functional_units:
+      - id: CAT-FU-01
+        desc: 新增支出分类
+        status: covered
+        covered_by:
+          - J-CAT-01
+      - id: CAT-FU-02
+        desc: 展开/子分类新增/编辑
+        status: covered
+        covered_by:
+          - J-CAT-02
+      - id: CAT-FU-03
+        desc: 归档确认与提示
+        status: covered
+        covered_by:
+          - J-CAT-02
+      - id: CAT-FU-04
+        desc: 类型 tabs 与推荐卡
+        status: covered
+        covered_by:
+          - J-CAT-04
+      - id: CAT-FU-05
+        desc: 整理支出分类 备份并整理
+        status: covered
+        covered_by:
+          - J-CAT-05
+      - id: CAT-FU-06
+        desc: 图标更多/收起/颜色
+        status: covered
+        covered_by:
+          - J-CAT-06
+      - id: CAT-FU-07
+        desc: 空态/长分类名/层级
+        status: covered
+        covered_by:
+          - J-CAT-07
+    ui_surfaces:
+      - id: categories-sheet
+        desc: 分类管理面板
+        status: covered
+        covered_by:
+          - J-CAT-01
+          - J-CAT-02
+          - J-CAT-04
+          - J-CAT-05
+          - J-CAT-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+          - long-text
+          - loading-state
+          - empty-state
+          - overlap
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - expand-collapse
+          - dialog-pop
+          - tab-slide
+          - list-scroll
+          - loading-transition
+      - id: category-editor
+        desc: 分类编辑器
+        status: covered
+        covered_by:
+          - J-CAT-01
+          - J-CAT-02
+          - J-CAT-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - expand-collapse
+          - list-scroll
+    functional_summary:
+      total: 7
+      covered: 7
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: projects
+    title: 项目管理
+    routes:
+      - /projects
+      - /projects/[id]
+    functional_units:
+      - id: PROJ-FU-01
+        desc: 新增项目并保存
+        status: covered
+        covered_by:
+          - J-PROJ-01
+      - id: PROJ-FU-02
+        desc: 项目详情与归集更多交易
+        status: covered
+        covered_by:
+          - J-PROJ-02
+      - id: PROJ-FU-03
+        desc: 项目编辑/状态切换/归档
+        status: covered
+        covered_by:
+          - J-PROJ-03
+      - id: PROJ-FU-04
+        desc: 疑似专题 忽略/归集/合并
+        status: covered
+        covered_by:
+          - J-PROJ-04
+      - id: PROJ-FU-05
+        desc: 项目复盘生成与空项目守卫
+        status: covered
+        covered_by:
+          - J-PROJ-05
+      - id: PROJ-FU-06
+        desc: 项目不存在兜底
+        status: covered
+        covered_by:
+          - J-PROJ-06
+      - id: PROJ-FU-07
+        desc: 列表 tabs/空态/图表
+        status: covered
+        covered_by:
+          - J-PROJ-07
+    ui_surfaces:
+      - id: projects-sheet
+        desc: 项目管理面板
+        status: covered
+        covered_by:
+          - J-PROJ-01
+          - J-PROJ-02
+          - J-PROJ-03
+          - J-PROJ-04
+          - J-PROJ-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+          - overflow
+          - empty-state
+          - long-text
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - list-scroll
+          - chart-enter
+          - expand-collapse
+          - dialog-pop
+          - tab-slide
+      - id: project-editor
+        desc: 项目编辑弹窗
+        status: covered
+        covered_by:
+          - J-PROJ-01
+          - J-PROJ-03
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - dialog-pop
+          - tab-slide
+      - id: project-detail
+        desc: 项目详情
+        status: covered
+        covered_by:
+          - J-PROJ-02
+          - J-PROJ-05
+          - J-PROJ-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - loading-state
+          - error-state
+          - empty-state
+        dynamic_codes:
+          - sheet-enter
+          - list-scroll
+          - chart-enter
+          - expand-collapse
+          - loading-transition
+          - toast
+      - id: project-collect-modal
+        desc: 归集更多交易弹窗
+        status: covered
+        covered_by:
+          - J-PROJ-02
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - sheet-enter
+          - list-scroll
+          - chart-enter
+          - expand-collapse
+      - id: project-suggestion-modal
+        desc: 疑似专题归集弹窗
+        status: covered
+        covered_by:
+          - J-PROJ-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+    functional_summary:
+      total: 7
+      covered: 7
+    ui_summary:
+      total: 5
+      covered: 5
+      excluded_real_device: 0
+  - id: recurring
+    title: 周期记账
+    routes:
+      - /recurring
+      - /recurring/edit
+    functional_units:
+      - id: REC-FU-01
+        desc: 新增月度周期规则
+        status: covered
+        covered_by:
+          - J-REC-01
+      - id: REC-FU-02
+        desc: 频率切换与锚点选择
+        status: covered
+        covered_by:
+          - J-REC-02
+      - id: REC-FU-03
+        desc: 待确认项 记入/跳过
+        status: covered
+        covered_by:
+          - J-REC-03
+      - id: REC-FU-04
+        desc: 编辑与删除确认
+        status: covered
+        covered_by:
+          - J-REC-04
+      - id: REC-FU-05
+        desc: 名称/间隔/日期校验
+        status: covered
+        covered_by:
+          - J-REC-05
+      - id: REC-FU-06
+        desc: 转账规则与自动入账开关
+        status: covered
+        covered_by:
+          - J-REC-06
+      - id: REC-FU-07
+        desc: 空态与已停用状态
+        status: covered
+        covered_by:
+          - J-REC-07
+    ui_surfaces:
+      - id: recurring-sheet
+        desc: 周期记账面板
+        status: covered
+        covered_by:
+          - J-REC-01
+          - J-REC-03
+          - J-REC-04
+          - J-REC-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+          - long-text
+          - empty-state
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - expand-collapse
+          - dialog-pop
+          - sheet-exit
+          - list-scroll
+      - id: recurring-editor
+        desc: 周期规则编辑器
+        status: covered
+        covered_by:
+          - J-REC-01
+          - J-REC-02
+          - J-REC-04
+          - J-REC-05
+          - J-REC-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - touch-target
+          - safe-area
+          - long-text
+          - error-state
+        dynamic_codes:
+          - sheet-enter
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - sheet-exit
+    functional_summary:
+      total: 7
+      covered: 7
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: rules
+    title: 自动分类规则
+    routes:
+      - /rules
+    functional_units:
+      - id: RULE-FU-01
+        desc: 新建规则并保存
+        status: covered
+        covered_by:
+          - J-RULE-01
+      - id: RULE-FU-02
+        desc: 编辑/启停/删除
+        status: covered
+        covered_by:
+          - J-RULE-02
+      - id: RULE-FU-03
+        desc: 建议规则 采纳/忽略
+        status: covered
+        covered_by:
+          - J-RULE-03
+      - id: RULE-FU-04
+        desc: 金额区间格式错误校验
+        status: covered
+        covered_by:
+          - J-RULE-01
+      - id: RULE-FU-05
+        desc: 采纳率与空态
+        status: covered
+        covered_by:
+          - J-RULE-05
+    ui_surfaces:
+      - id: rules-sheet
+        desc: 规则列表
+        status: covered
+        covered_by:
+          - J-RULE-01
+          - J-RULE-02
+          - J-RULE-03
+          - J-RULE-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - long-text
+          - empty-state
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - keyboard-occlusion
+          - toast
+          - dialog-pop
+          - button-feedback
+          - expand-collapse
+          - list-scroll
+      - id: rule-editor
+        desc: 规则编辑弹窗
+        status: covered
+        covered_by:
+          - J-RULE-01
+          - J-RULE-02
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - touch-target
+          - long-text
+          - error-state
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - keyboard-occlusion
+          - toast
+          - dialog-pop
+          - button-feedback
+    functional_summary:
+      total: 5
+      covered: 5
+    ui_summary:
+      total: 2
+      covered: 2
+      excluded_real_device: 0
+  - id: rates
+    title: 汇率
+    routes:
+      - /rates
+    functional_units:
+      - id: RATE-FU-01
+        desc: 汇率列表与手动刷新
+        status: covered
+        covered_by:
+          - J-RATE-01
+      - id: RATE-FU-02
+        desc: 刷新失败沿用上次
+        status: covered
+        covered_by:
+          - J-RATE-02
+      - id: RATE-FU-03
+        desc: 尚未更新与空态
+        status: covered
+        covered_by:
+          - J-RATE-03
+    ui_surfaces:
+      - id: rates-sheet
+        desc: 汇率面板
+        status: covered
+        covered_by:
+          - J-RATE-01
+          - J-RATE-02
+          - J-RATE-03
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - error-state
+          - empty-state
+          - long-text
+        dynamic_codes:
+          - loading-transition
+          - button-feedback
+          - list-scroll
+          - toast
+    functional_summary:
+      total: 3
+      covered: 3
+    ui_summary:
+      total: 1
+      covered: 1
+      excluded_real_device: 0
+  - id: personal-assets
+    title: 资产与疑似资产消费
+    routes:
+      - /personal-assets
+      - /personal-assets/[id]
+      - /personal-assets/edit
+      - /personal-assets/candidates
+    functional_units:
+      - id: ASSET-FU-01
+        desc: 资产页空态与新增入口
+        status: covered
+        covered_by:
+          - J-ASSET-01
+      - id: ASSET-FU-02
+        desc: 新增资产全字段保存
+        status: covered
+        covered_by:
+          - J-ASSET-01
+      - id: ASSET-FU-03
+        desc: 编辑资产与从支出生成重复确认
+        status: covered
+        covered_by:
+          - J-ASSET-03
+      - id: ASSET-FU-04
+        desc: 详情查看来源支出
+        status: covered
+        covered_by:
+          - J-ASSET-04
+      - id: ASSET-FU-05
+        desc: 分期购买开关/利息方式/预览
+        status: covered
+        covered_by:
+          - J-ASSET-05
+      - id: ASSET-FU-06
+        desc: 分期详情提前结清
+        status: covered
+        covered_by:
+          - J-ASSET-06
+      - id: ASSET-FU-07
+        desc: 标记出售 手动/关联已有收入
+        status: covered
+        covered_by:
+          - J-ASSET-07
+      - id: ASSET-FU-08
+        desc: 标记处置确认与分期阻断
+        status: covered
+        covered_by:
+          - J-ASSET-08
+      - id: ASSET-FU-09
+        desc: 删除资产确认
+        status: covered
+        covered_by:
+          - J-ASSET-09
+      - id: ASSET-FU-10
+        desc: 列表筛选与统计图表
+        status: covered
+        covered_by:
+          - J-ASSET-10
+      - id: ASSET-FU-11
+        desc: 疑似资产候选范围与批量生成
+        status: covered
+        covered_by:
+          - J-ASSET-11
+      - id: ASSET-FU-12
+        desc: 候选编辑/忽略/空态
+        status: covered
+        covered_by:
+          - J-ASSET-12
+      - id: ASSET-FU-13
+        desc: 清单长名称与统计动态检视
+        status: covered
+        covered_by:
+          - J-ASSET-13
+    ui_surfaces:
+      - id: assets-tab
+        desc: 资产页签
+        status: covered
+        covered_by:
+          - J-DASH-10
+          - J-ASSET-01
+          - J-ASSET-10
+          - J-ASSET-13
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - empty-state
+          - safe-area
+          - touch-target
+          - keyboard-occlusion
+          - overflow
+          - long-text
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - chart-enter
+          - tab-slide
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - chart-update
+          - list-scroll
+      - id: asset-editor
+        desc: 资产编辑器
+        status: covered
+        covered_by:
+          - J-ADD-16
+          - J-ASSET-01
+          - J-ASSET-03
+          - J-ASSET-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - keyboard-occlusion
+          - empty-state
+          - safe-area
+          - long-text
+          - overflow
+        dynamic_codes:
+          - sheet-exit
+          - sheet-enter
+          - sheet-handoff
+          - tab-slide
+          - keyboard-occlusion
+          - button-feedback
+          - toast
+          - dialog-pop
+          - expand-collapse
+          - loading-transition
+      - id: asset-detail
+        desc: 资产详情
+        status: covered
+        covered_by:
+          - J-ASSET-03
+          - J-ASSET-04
+          - J-ASSET-06
+          - J-ASSET-07
+          - J-ASSET-08
+          - J-ASSET-09
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - long-text
+          - touch-target
+          - safe-area
+          - error-state
+        dynamic_codes:
+          - sheet-enter
+          - dialog-pop
+          - keyboard-occlusion
+          - toast
+          - sheet-exit
+          - sheet-handoff
+          - expand-collapse
+          - tab-slide
+          - list-scroll
+      - id: asset-sell-panel
+        desc: 出售处置面板
+        status: covered
+        covered_by:
+          - J-ASSET-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - keyboard-occlusion
+          - safe-area
+        dynamic_codes:
+          - expand-collapse
+          - tab-slide
+          - keyboard-occlusion
+          - list-scroll
+      - id: asset-candidates
+        desc: 疑似资产消费页
+        status: covered
+        covered_by:
+          - J-ASSET-11
+          - J-ASSET-12
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - empty-state
+          - long-text
+        dynamic_codes:
+          - tab-slide
+          - expand-collapse
+          - list-scroll
+          - dialog-pop
+          - toast
+    functional_summary:
+      total: 13
+      covered: 13
+    ui_summary:
+      total: 5
+      covered: 5
+      excluded_real_device: 0
+  - id: backup
+    title: 数据备份
+    routes:
+      - /backup
+    functional_units:
+      - id: BACKUP-FU-01
+        desc: 导出 JSON 备份
+        status: covered
+        covered_by:
+          - J-BACKUP-01
+      - id: BACKUP-FU-02
+        desc: 导出 CSV 有交易/无交易
+        status: covered
+        covered_by:
+          - J-BACKUP-01
+      - id: BACKUP-FU-03
+        desc: 从备份恢复 长按确认与成功
+        status: covered
+        covered_by:
+          - J-BACKUP-03
+      - id: BACKUP-FU-04
+        desc: 恢复取消与错误文件
+        status: covered
+        covered_by:
+          - J-BACKUP-04
+      - id: BACKUP-FU-05
+        desc: 自动备份面板 开关/选择文件夹/立即备份
+        status: covered
+        covered_by:
+          - J-BACKUP-05
+      - id: BACKUP-FU-06
+        desc: 从未备份/处理中/长文案
+        status: covered
+        covered_by:
+          - J-BACKUP-06
+    gaps:
+      - id: GAP-01
+        unit: BACKUP-FU-G1
+        desc: 自动备份在后台定时/回前台由 WorkManager 或计时器触发
+        status: gap
+        reason: 需要等待 5 分钟或真实后台调度，模拟器本轮以手动「立即备份」覆盖同一代码路径
+        plan: 真机长稳/后台调度专项补测
+    ui_surfaces:
+      - id: backup-sheet
+        desc: 数据备份面板
+        status: covered
+        covered_by:
+          - J-BACKUP-01
+          - J-BACKUP-03
+          - J-BACKUP-04
+          - J-BACKUP-05
+          - J-BACKUP-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - long-text
+          - error-state
+          - empty-state
+          - loading-state
+        dynamic_codes:
+          - loading-transition
+          - dialog-pop
+          - button-feedback
+          - toast
+          - expand-collapse
+      - id: restore-confirm-modal
+        desc: 恢复确认模态
+        status: covered
+        covered_by:
+          - J-BACKUP-03
+          - J-BACKUP-04
+          - J-BACKUP-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - long-text
+          - error-state
+          - empty-state
+          - loading-state
+        dynamic_codes:
+          - dialog-pop
+          - loading-transition
+          - toast
+          - button-feedback
+      - id: auto-backup-panel
+        desc: 自动备份面板
+        status: covered
+        covered_by:
+          - J-BACKUP-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - long-text
+          - empty-state
+          - error-state
+        dynamic_codes:
+          - expand-collapse
+          - loading-transition
+          - toast
+          - dialog-pop
+    functional_summary:
+      total: 7
+      covered: 6
+    ui_summary:
+      total: 3
+      covered: 3
+      excluded_real_device: 0
+  - id: import
+    title: 数据导入与导入历史
+    routes:
+      - /import
+      - /import/history
+    functional_units:
+      - id: IMPORT-FU-01
+        desc: 导入 CSV 六步全流程
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+      - id: IMPORT-FU-02
+        desc: 格式候选与适配器
+        status: covered
+        covered_by:
+          - J-IMPORT-02
+      - id: IMPORT-FU-03
+        desc: 取消选文件与未识别格式
+        status: covered
+        covered_by:
+          - J-IMPORT-03
+      - id: IMPORT-FU-04
+        desc: 列映射校验 缺日期金额/方向列
+        status: covered
+        covered_by:
+          - J-IMPORT-04
+      - id: IMPORT-FU-05
+        desc: 疑似重复勾选与问题明细展开
+        status: covered
+        covered_by:
+          - J-IMPORT-05
+      - id: IMPORT-FU-06
+        desc: 完成页撤销本次导入
+        status: covered
+        covered_by:
+          - J-IMPORT-06
+      - id: IMPORT-FU-07
+        desc: 导入历史列表与撤销批次
+        status: covered
+        covered_by:
+          - J-IMPORT-07
+      - id: IMPORT-FU-08
+        desc: 步骤条/表格溢出/空态
+        status: covered
+        covered_by:
+          - J-IMPORT-08
+    ui_surfaces:
+      - id: import-wizard
+        desc: 导入向导容器
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - empty-state
+          - overlap
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step0
+        desc: 选文件
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-03
+          - J-IMPORT-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - long-text
+          - empty-state
+          - overlap
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step1
+        desc: 选格式
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-02
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - long-text
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step2
+        desc: 列映射
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - long-text
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step3
+        desc: 数据映射
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step4
+        desc: 预览
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-05
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - long-text
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+      - id: import-step5
+        desc: 完成
+        status: covered
+        covered_by:
+          - J-IMPORT-01
+          - J-IMPORT-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - overflow
+          - keyboard-occlusion
+          - loading-state
+          - error-state
+          - long-text
+        dynamic_codes:
+          - loading-transition
+          - tab-slide
+          - expand-collapse
+          - dialog-pop
+          - list-scroll
+          - button-feedback
+          - toast
+      - id: import-history
+        desc: 导入历史
+        status: covered
+        covered_by:
+          - J-IMPORT-07
+          - J-IMPORT-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - long-text
+          - empty-state
+          - safe-area
+          - overlap
+          - overflow
+        dynamic_codes:
+          - dialog-pop
+          - list-scroll
+          - toast
+          - tab-slide
+    functional_summary:
+      total: 8
+      covered: 8
+    ui_summary:
+      total: 8
+      covered: 8
+      excluded_real_device: 0
+  - id: auto-capture
+    title: 自动记账
+    routes:
+      - /auto-capture
+      - /auto-capture/inbox
+      - /auto-capture/review
+      - /auto-capture/mappings
+      - /auto-capture/diagnostics
+    functional_units:
+      - id: CAP-FU-01
+        desc: Hub 与未授权通知使用权弹窗
+        status: covered
+        covered_by:
+          - J-CAP-01
+      - id: CAP-FU-02
+        desc: 主开关/渠道开关/可选增强
+        status: covered
+        covered_by:
+          - J-CAP-02
+      - id: CAP-FU-03
+        desc: 收件箱 一键确认与全部忽略
+        status: covered
+        covered_by:
+          - J-CAP-03
+      - id: CAP-FU-04
+        desc: 核对单笔预填并确认入账
+        status: covered
+        covered_by:
+          - J-CAP-04
+      - id: CAP-FU-05
+        desc: 保存账户映射与创建规则弹窗
+        status: covered
+        covered_by:
+          - J-CAP-05
+      - id: CAP-FU-06
+        desc: 收件箱空态与近期已处理
+        status: covered
+        covered_by:
+          - J-CAP-06
+      - id: CAP-FU-07
+        desc: 账户映射 新增/删除
+        status: covered
+        covered_by:
+          - J-CAP-07
+      - id: CAP-FU-08
+        desc: 映射未选账户校验
+        status: covered
+        covered_by:
+          - J-CAP-08
+      - id: CAP-FU-09
+        desc: 权限与保活自检/重新绑定/模拟通知
+        status: covered
+        covered_by:
+          - J-CAP-09
+      - id: CAP-FU-10
+        desc: 核对记录加载与不存在兜底
+        status: covered
+        covered_by:
+          - J-CAP-10
+    gaps:
+      - id: GAP-02
+        unit: CAP-FU-G1
+        desc: HyperOS 外部授权页（应用详情/通知使用权/电池策略）实际跳转与后台被杀保活
+        status: gap
+        reason: HyperOS 系统设置页仅在真机存在，模拟器只覆盖应用内自检与提示
+        plan: 真机专项补测并保留用例占位
+      - id: GAP-05
+        unit: CAP-FU-G2
+        desc: 非 Android 平台不可用提示与禁用态
+        status: gap
+        reason: Android 模拟器无法构造非 Android 平台分支；Hub 长文案/开关对齐/禁用态已由 J-CAP-01/02 覆盖
+        plan: 非 Android 平台专项补测或平台判定单元测试
+    ui_surfaces:
+      - id: capture-hub
+        desc: 自动记账 Hub
+        status: covered
+        covered_by:
+          - J-CAP-01
+          - J-CAP-02
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - long-text
+          - safe-area
+          - disabled-state
+        dynamic_codes:
+          - dialog-pop
+          - expand-collapse
+          - button-feedback
+          - list-scroll
+      - id: capture-inbox
+        desc: 待确认收件箱
+        status: covered
+        covered_by:
+          - J-LEDGER-02
+          - J-CAP-03
+          - J-CAP-04
+          - J-CAP-06
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - long-text
+          - empty-state
+          - safe-area
+          - keyboard-occlusion
+          - loading-state
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - dialog-pop
+          - loading-transition
+          - toast
+          - expand-collapse
+          - list-scroll
+          - sheet-handoff
+      - id: capture-review
+        desc: 核对捕获记录
+        status: covered
+        covered_by:
+          - J-CAP-04
+          - J-CAP-05
+          - J-CAP-10
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - keyboard-occlusion
+          - safe-area
+          - loading-state
+          - long-text
+          - touch-target
+          - empty-state
+          - error-state
+        dynamic_codes:
+          - sheet-enter
+          - sheet-handoff
+          - loading-transition
+          - toast
+          - dialog-pop
+          - button-feedback
+      - id: capture-mappings
+        desc: 账户映射页
+        status: covered
+        covered_by:
+          - J-CAP-07
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - keyboard-occlusion
+          - safe-area
+          - empty-state
+        dynamic_codes:
+          - dialog-pop
+          - keyboard-occlusion
+          - expand-collapse
+          - toast
+      - id: capture-mapping-modal
+        desc: 新增映射弹窗
+        status: covered
+        covered_by:
+          - J-CAP-07
+          - J-CAP-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - keyboard-occlusion
+          - safe-area
+          - empty-state
+          - error-state
+        dynamic_codes:
+          - dialog-pop
+          - keyboard-occlusion
+          - expand-collapse
+          - toast
+      - id: capture-diagnostics
+        desc: 权限与保活自检
+        status: covered
+        covered_by:
+          - J-CAP-09
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - long-text
+          - safe-area
+          - overflow
+          - disabled-state
+        dynamic_codes:
+          - list-scroll
+          - toast
+          - expand-collapse
+          - button-feedback
+    functional_summary:
+      total: 12
+      covered: 10
+    ui_summary:
+      total: 6
+      covered: 6
+      excluded_real_device: 0
+  - id: profile
+    title: 我的 / 外观 / 首页模块 / 启动流程
+    routes:
+      - /(tabs)/profile
+      - /appearance
+      - /dashboard-settings
+    functional_units:
+      - id: PROF-FU-01
+        desc: 我的页汇总与入口分组
+        status: covered
+        covered_by:
+          - J-PROF-01
+      - id: PROF-FU-02
+        desc: 外观主题与震动
+        status: covered
+        covered_by:
+          - J-PROF-02
+      - id: PROF-FU-03
+        desc: 首页模块上移/下移/隐藏/恢复
+        status: covered
+        covered_by:
+          - J-PROF-03
+      - id: PROF-FU-04
+        desc: 智能识别卡 无记录/占比格式
+        status: covered
+        covered_by:
+          - J-PROF-04
+      - id: PROF-FU-06
+        desc: 启动智能标签迁移弹窗 常规页签
+        status: covered
+        covered_by:
+          - J-PROF-06
+      - id: PROF-FU-07
+        desc: 快捷方式不弹迁移弹窗
+        status: covered
+        covered_by:
+          - J-PROF-07
+      - id: PROF-FU-08
+        desc: 深浅色主题与安全区横向检视
+        status: covered
+        covered_by:
+          - J-PROF-08
+    gaps:
+      - id: GAP-06
+        unit: PROF-FU-G1
+        desc: 更新卡片点击与关闭（发现新版本分支）
+        status: gap
+        reason: 仓库最新 release v0.0.20 与安装版本一致且应用硬编码 HTTPS，模拟器无法构造可控的「发现新版本」响应
+        plan: 通过可控 HTTPS 代理或测试构建验证更新卡片与下载安装链路
+    ui_surfaces:
+      - id: profile
+        desc: 我的页签
+        status: covered
+        covered_by:
+          - J-PROF-01
+          - J-PROF-08
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - safe-area
+          - overflow
+          - touch-target
+          - overlap
+        dynamic_codes:
+          - list-scroll
+          - tab-slide
+          - button-feedback
+          - sheet-enter
+          - sheet-exit
+      - id: profile-smart-card
+        desc: 智能识别卡片
+        status: covered
+        covered_by:
+          - J-PROF-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - long-text
+        dynamic_codes:
+          - list-scroll
+      - id: appearance
+        desc: 外观设置
+        status: covered
+        covered_by:
+          - J-PROF-02
+          - J-PROF-08
+        static_codes:
+          - contrast
+          - alignment
+          - touch-target
+          - safe-area
+          - truncation
+          - overlap
+        dynamic_codes:
+          - button-feedback
+          - tab-slide
+          - list-scroll
+      - id: dashboard-settings
+        desc: 首页模块设置
+        status: covered
+        covered_by:
+          - J-PROF-03
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+        dynamic_codes:
+          - list-scroll
+          - button-feedback
+      - id: smart-tag-migration-dialog
+        desc: 智能标签迁移弹窗
+        status: covered
+        covered_by:
+          - J-PROF-06
+          - J-PROF-07
+        static_codes:
+          - alignment
+          - contrast
+          - touch-target
+          - safe-area
+          - long-text
+        dynamic_codes:
+          - dialog-pop
+          - button-feedback
+    functional_summary:
+      total: 8
+      covered: 7
+    ui_summary:
+      total: 5
+      covered: 5
+      excluded_real_device: 0
+  - id: voice-model
+    title: 离线语音模型
+    routes:
+      - /voice-model
+    functional_units:
+      - id: VOICE-FU-01
+        desc: 未安装状态与下载流程
+        status: covered
+        covered_by:
+          - J-VOICE-01
+      - id: VOICE-FU-02
+        desc: 下载取消/失败/镜像测速
+        status: covered
+        covered_by:
+          - J-VOICE-02
+      - id: VOICE-FU-03
+        desc: 已安装/自动识别开关/删除确认
+        status: covered
+        covered_by:
+          - J-VOICE-03
+    gaps:
+      - id: GAP-03
+        unit: VOICE-FU-G1
+        desc: 真机离线语音模型实际下载、解压校验与麦克风识别
+        status: gap
+        reason: 原生 ASR 能力依赖真机与真实麦克风输入，模拟器仅验证状态机与界面
+        plan: 真机专项补测
+      - id: GAP-07
+        unit: VOICE-FU-G2
+        desc: 平台不支持提示与阶段文案
+        status: gap
+        reason: Android 模拟器无法构造非 Android 平台不支持分支
+        plan: 非 Android 平台专项补测或平台判定单元测试
+    ui_surfaces:
+      - id: voice-model
+        desc: 离线语音模型页
+        status: covered
+        covered_by:
+          - J-VOICE-01
+          - J-VOICE-02
+          - J-VOICE-03
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - safe-area
+          - loading-state
+          - error-state
+          - long-text
+          - empty-state
+        dynamic_codes:
+          - loading-transition
+          - button-feedback
+          - toast
+          - list-scroll
+          - dialog-pop
+    functional_summary:
+      total: 5
+      covered: 3
+    ui_summary:
+      total: 1
+      covered: 1
+      excluded_real_device: 0
+  - id: update
+    title: 应用内更新
+    routes:
+      - /update
+    functional_units:
+      - id: UPDATE-FU-01
+        desc: 检查更新页 加载/已是最新/重新检查
+        status: covered
+        covered_by:
+          - J-UPDATE-03
+      - id: UPDATE-FU-02
+        desc: 检查失败与重试
+        status: covered
+        covered_by:
+          - J-UPDATE-04
+      - id: UPDATE-FU-03
+        desc: 更新页静态文案与安装引导
+        status: covered
+        covered_by:
+          - J-UPDATE-03
+      - id: UPDATE-FU-04
+        desc: 发现新版本下载安装（仅真机）
+        status: real-device
+        covered_by:
+          - J-UPDATE-01
+        excluded_from_emulator: true
+      - id: UPDATE-FU-05
+        desc: 真机安装器拦截引导（仅真机）
+        status: real-device
+        covered_by:
+          - J-UPDATE-02
+        excluded_from_emulator: true
+    ui_surfaces:
+      - id: update-page
+        desc: 检查更新页
+        status: covered
+        covered_by:
+          - J-UPDATE-01
+          - J-UPDATE-02
+          - J-UPDATE-03
+          - J-UPDATE-04
+        static_codes:
+          - alignment
+          - truncation
+          - contrast
+          - touch-target
+          - loading-state
+          - error-state
+          - long-text
+          - safe-area
+          - overflow
+        dynamic_codes:
+          - sheet-enter
+          - sheet-exit
+          - loading-transition
+          - button-feedback
+          - list-scroll
+      - id: system-installer
+        desc: 系统安装器（仅真机）
+        status: real-device
+        covered_by:
+          - J-UPDATE-01
+          - J-UPDATE-02
+        static_codes: []
+        dynamic_codes: []
+        excluded_from_emulator: true
+    functional_summary:
+      total: 3
+      covered: 3
+    ui_summary:
+      total: 1
+      covered: 1
+      excluded_real_device: 1

@@ -1,0 +1,94 @@
+schema: ft.ui-case/v1
+id: J-STATS-01
+title: 分类分析加载与支出/收入类型切换
+module: stats
+type: journey
+priority: P0
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /stats
+      cold: true
+  - wait_for:
+      text: 分类分析
+  - sleep:
+      ms: 600
+  - shot: stats-home
+  - assert_visible:
+      visible:
+        - 分类分析
+        - 环形
+        - 旭日
+        - 矩形
+        - 分类明细
+        - 趋势
+        - 合计
+        - 排行
+        - 支出
+        - 收入
+  - tap:
+      text: 收入
+      index: 0
+  - wait_for:
+      text_contains: 扇区：工资
+  - sleep:
+      ms: 500
+  - shot: stats-income
+  - tap:
+      text: 支出
+      index: 0
+  - wait_for:
+      text_contains: 扇区：购物
+  - sleep:
+      ms: 500
+  - shot: stats-expense
+  - scroll_to:
+      text: 收支走势
+  - wait_for:
+      text: 收支走势
+  - sleep:
+      ms: 400
+  - shot: stats-cash-trend
+  - scroll_to:
+      text: 月度收支
+  - wait_for:
+      text: 月度收支
+  - sleep:
+      ms: 400
+  - shot: stats-monthly
+  - scroll_to:
+      text: 星期分布
+  - wait_for:
+      text: 星期分布
+  - sleep:
+      ms: 400
+  - shot: stats-weekday
+  - scroll_to:
+      text: 消费日历
+  - wait_for:
+      text: 消费日历
+  - sleep:
+      ms: 400
+  - shot: stats-calendar
+  - scroll_to:
+      text: 资金流向
+  - wait_for:
+      text: 资金流向
+  - sleep:
+      ms: 400
+  - shot: stats-flow
+ui_review:
+  surfaces:
+    - stats-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+  dynamic:
+    - chart-enter
+    - tab-slide
+    - chart-update

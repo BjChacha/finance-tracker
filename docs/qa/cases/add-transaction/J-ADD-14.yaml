@@ -1,0 +1,94 @@
+schema: ft.ui-case/v1
+id: J-ADD-14
+title: 编辑交易：修改金额与备注并保存修改
+module: add-transaction
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - tap:
+      desc: 餐饮, 12:00 · 现金 · 午餐, -¥35.00
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-open
+  - sleep:
+      ms: 500
+  - shot: editor-form
+  - tap:
+      desc: "35.00"
+  - wait_for:
+      id: btnOk
+    shot: editor-amount-keypad
+  - tap:
+      id: btnC
+  - tap:
+      id: btn3
+  - tap:
+      id: btn0
+  - tap:
+      id: btnOk
+  - wait_for:
+      text_contains: "30.00"
+      timeout_ms: 6000
+  - shot: editor-amount-updated
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 午餐
+  - input:
+      target:
+        text: 午餐
+      text: 临时修改
+  - sleep:
+      ms: 300
+  - shot: editor-note-edited
+  - back: true
+  - sleep:
+      ms: 600
+  - assert_visible:
+      visible:
+        - 保存修改
+  - tap:
+      text: 保存修改
+    shot: editor-saved-toast
+  - sleep:
+      ms: 800
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: 临时修改
+      timeout_ms: 8000
+  - wait_for:
+      text_contains: "-¥30.00"
+      timeout_ms: 8000
+  - shot: editor-saved-ledger
+ui_review:
+  surfaces:
+    - transaction-editor
+    - amount-keypad
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - sheet-handoff
+    - toast
+    - button-feedback

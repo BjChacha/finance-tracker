@@ -1,0 +1,48 @@
+schema: ft.ui-case/v1
+id: J-UPDATE-02
+title: 真机安装器两道拦截：ICP 备案页与安全提醒页引导
+module: update
+type: real-device
+priority: P1
+device: real-device
+preconditions:
+  - real-device-only
+  - apk-downloaded-cached
+steps:
+  - launch:
+      route: /update
+  - wait_for:
+      text: 检查更新
+  - sleep:
+      ms: 600
+  - shot: update-cached
+  - assert_visible:
+      visible:
+        - text_contains: 安装包已下载
+        - text_contains: 系统安装器会拦两道
+  - tap:
+      text: 安装更新
+    shot: update-installer-icp
+  - tap:
+      text: 继续安装
+    shot: update-installer-security
+  - tap:
+      text_contains: 已了解此应用未经安全检测
+    shot: update-installer-checked
+  - tap:
+      text: 继续更新
+    shot: update-installer-installing
+ui_review:
+  surfaces:
+    - update-page
+    - system-installer
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - safe-area
+  dynamic:
+    - loading-transition
+    - dialog-pop
+    - toast

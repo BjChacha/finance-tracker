@@ -1,0 +1,52 @@
+schema: ft.ui-case/v1
+id: J-BUDGET-01
+title: 设置月度总预算并保存
+module: budgets
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - budgets-empty
+steps:
+  - launch:
+      route: /budgets
+      cold: true
+  - wait_for:
+      text: 预算
+  - sleep:
+      ms: 400
+  - shot: budgets-empty
+  - tap:
+      text: 设置月度总预算
+  - wait_for:
+      text_contains: 新增预算
+    expect:
+      visible:
+        - text_contains: 额度
+    shot: budget-total-editor
+  - input:
+      text: "5000"
+  - wait_for:
+      text: 保存
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 月度总预算
+    shot: budget-total-saved
+ui_review:
+  surfaces:
+    - budgets-sheet
+    - budget-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - keyboard-occlusion
+    - button-feedback

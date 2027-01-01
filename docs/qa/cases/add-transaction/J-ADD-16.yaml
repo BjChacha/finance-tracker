@@ -1,0 +1,43 @@
+schema: ft.ui-case/v1
+id: J-ADD-16
+title: 支出编辑页 生成资产跳转
+module: add-transaction
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - transactions-expense-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - tap:
+      desc: 餐饮, 12:00 · 现金 · 午餐, -¥1,200.00
+    expect:
+      visible:
+        - 保存修改
+    shot: editor-open-generate
+  - tap:
+      text_contains: 生成资产
+    wait_ms: 5000
+    expect:
+      visible:
+        - text_contains: 将从这笔支出生成资产
+    shot: asset-from-tx
+ui_review:
+  surfaces:
+    - transaction-editor
+    - asset-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - sheet-exit
+    - sheet-enter
+    - sheet-handoff

@@ -1,0 +1,31 @@
+schema: ft.ui-case/v1
+id: J-CAP-10
+title: 核对捕获记录 加载中与记录不存在兜底
+module: auto-capture
+type: negative
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /auto-capture/review?id=not-exist
+  - wait_for:
+      text: 核对捕获记录
+  - shot: capture-review-loading-state
+  - wait_for:
+      text_contains: 未找到这条捕获记录
+      timeout_ms: 8000
+  - shot: capture-review-missing
+  - back: true
+ui_review:
+  surfaces:
+    - capture-review
+  static:
+    - empty-state
+    - loading-state
+    - error-state
+    - alignment
+    - contrast
+    - long-text
+    - safe-area
+  dynamic:
+    - loading-transition

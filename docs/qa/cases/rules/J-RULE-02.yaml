@@ -1,0 +1,69 @@
+schema: ft.ui-case/v1
+id: J-RULE-02
+title: 规则编辑/启停/删除确认
+module: rules
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - rules-present
+steps:
+  - launch:
+      route: /rules
+      cold: true
+  - wait_for:
+      text: 自动分类规则
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 咖啡 → 餐饮
+    expect:
+      visible:
+        - 编辑规则
+        - text_contains: 备注关键词
+    shot: rule-editor-edit
+  - back: true
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 停用规则
+  - sleep:
+      ms: 500
+  - shot: rule-disabled
+  - assert_visible:
+      visible:
+        - 已停用
+        - desc: 启用规则
+  - tap:
+      desc: 启用规则
+  - sleep:
+      ms: 500
+  - shot: rule-enabled
+  - tap:
+      text_contains: 咖啡 → 餐饮
+  - wait_for:
+      text: 编辑规则
+  - tap:
+      text: 删除
+    expect:
+      visible:
+        - 确定删除这条规则吗？
+        - 取消
+    shot: rule-delete-confirm
+  - tap:
+      text: 取消
+ui_review:
+  surfaces:
+    - rules-sheet
+    - rule-editor
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - button-feedback
+    - toast

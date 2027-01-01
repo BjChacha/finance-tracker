@@ -1,0 +1,53 @@
+schema: ft.ui-case/v1
+id: J-VOICE-02
+title: 离线语音模型 下载取消/失败重试/镜像测速
+module: voice-model
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - voice-model-missing
+  - network-offline
+steps:
+  - launch:
+      route: /voice-model
+  - wait_for:
+      text: 离线语音模型
+  - sleep:
+      ms: 800
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 下载镜像测速
+  - sleep:
+      ms: 500
+  - shot: voice-mirror-test
+  - assert_visible:
+      visible:
+        - 国内镜像
+        - 国际镜像
+        - 重新测速
+  - swipe:
+      direction: down
+  - tap:
+      text: 下载模型
+    shot: voice-download-offline
+  - wait_for:
+      text_contains: 所有镜像均下载失败
+      timeout_ms: 15000
+  - shot: voice-download-failed
+ui_review:
+  surfaces:
+    - voice-model
+  static:
+    - error-state
+    - loading-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - touch-target
+  dynamic:
+    - loading-transition
+    - list-scroll
+    - toast

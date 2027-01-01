@@ -1,0 +1,77 @@
+schema: ft.ui-case/v1
+id: J-BACKUP-01
+title: 导出 JSON 备份与 CSV 明细并触发分享面板
+module: backup
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /backup
+      cold: true
+  - wait_for:
+      text: 数据备份
+  - sleep:
+      ms: 500
+  - shot: backup-home
+  - assert_visible:
+      visible:
+        - 上次备份
+        - 自动备份
+        - 导出 JSON 备份
+        - 导出 CSV 明细
+  - tap:
+      text: 导出 JSON 备份
+  - wait_for:
+      text_contains: finance-backup-
+      timeout_ms: 15000
+    shot: backup-share-sheet
+  - back: true
+  - wait_for:
+      text_contains: 已导出
+      timeout_ms: 10000
+  - assert_visible:
+      visible:
+        - text_contains: 已导出，可在分享面板中保存或发送
+        - 知道了
+    shot: backup-export-dialog
+  - tap:
+      text: 知道了
+  - wait_for:
+      text: 导出 CSV 明细
+  - tap:
+      text: 导出 CSV 明细
+  - wait_for:
+      text_contains: finance-transactions-
+      timeout_ms: 15000
+    shot: backup-csv-share-sheet
+  - back: true
+  - wait_for:
+      text_contains: 已导出
+      timeout_ms: 10000
+  - assert_visible:
+      visible:
+        - text_contains: 笔交易
+        - 知道了
+    shot: backup-csv-done
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - backup-sheet
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - touch-target
+    - safe-area
+  dynamic:
+    - loading-transition
+    - dialog-pop
+    - button-feedback

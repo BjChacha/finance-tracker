@@ -1,0 +1,41 @@
+schema: ft.ui-case/v1
+id: J-NL-02
+title: 一句话记账 示例词填充与空白禁用提交
+module: natural-language
+type: branch
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - sleep:
+      ms: 300
+  - shot: nl-empty
+  - assert_absent:
+      visible:
+        - 识别到
+  - tap:
+      text: 昨天打车 36 块
+    shot: nl-example-filled
+  - assert_visible:
+      visible:
+        - 昨天打车 36 块
+  - tap:
+      text: 识别
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+ui_review:
+  surfaces:
+    - nl-input
+    - nl-review
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - button-feedback
+    - loading-transition

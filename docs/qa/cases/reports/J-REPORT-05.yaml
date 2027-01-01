@@ -1,0 +1,76 @@
+schema: ft.ui-case/v1
+id: J-REPORT-05
+title: 报告建议采纳为下期预算/目标
+module: reports
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - report-stored
+  - report-suggestions
+steps:
+  - launch:
+      route: /reports
+      cold: true
+  - wait_for:
+      text: 消费报告
+  - sleep:
+      ms: 400
+  - tap:
+      text: 2026年11月
+  - wait_for:
+      text: 本期消费情绪
+  - scroll_to:
+      text: 可以马上做的
+  - wait_for:
+      text: 可以马上做的
+      timeout_ms: 6000
+  - sleep:
+      ms: 400
+  - shot: report-actions
+  - scroll_to:
+      text_contains: 一键设为下期预算
+  - tap:
+      text_contains: 一键设为下期预算
+  - scroll_to:
+      text_contains: 确认设置
+  - wait_for:
+      text_contains: 确认设置
+  - expect:
+      visible:
+        - text_contains: 确认设置
+        - 取消
+    shot: report-adopt-confirm
+  - tap:
+      text: 取消
+    shot: report-adopt-cancel
+  - scroll_to:
+      text_contains: 采纳为下期目标
+  - wait_for:
+      text_contains: 采纳为下期目标
+  - tap:
+      text_contains: 采纳为下期目标
+  - scroll_to:
+      text_contains: 确认追踪
+  - wait_for:
+      text_contains: 确认追踪
+  - expect:
+      visible:
+        - text_contains: 确认追踪
+        - 取消
+    shot: report-goal-confirm
+  - tap:
+      text: 取消
+ui_review:
+  surfaces:
+    - report-detail
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - expand-collapse
+    - button-feedback
+    - toast

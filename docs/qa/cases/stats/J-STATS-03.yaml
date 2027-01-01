@@ -1,0 +1,50 @@
+schema: ft.ui-case/v1
+id: J-STATS-03
+title: 分类分析点击分类查看明细交易
+module: stats
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /stats
+      cold: true
+  - wait_for:
+      text: 分类分析
+  - wait_for:
+      text: 环形
+  - sleep:
+      ms: 800
+  - tap:
+      desc: "购物 ¥289.00 75.9%"
+    expect:
+      visible:
+        - text_contains: 购物 · 查看明细
+    shot: stats-slice-selected
+  - tap:
+      text_contains: 查看明细
+    expect:
+      visible:
+        - 购物
+        - text_contains: 日用品
+        - text_contains: "-¥89.00"
+    shot: stats-to-ledger
+  - back: true
+  - expect:
+      visible:
+        - 分类分析
+    shot: stats-back
+ui_review:
+  surfaces:
+    - stats-sheet
+    - transactions-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - chart-update

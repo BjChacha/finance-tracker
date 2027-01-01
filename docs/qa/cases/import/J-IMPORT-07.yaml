@@ -1,0 +1,49 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-07
+title: 导入历史 空态/批次列表/撤销批次
+module: import
+type: journey
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - import-history-present
+steps:
+  - launch:
+      route: /import/history
+  - wait_for:
+      text: 导入历史
+  - sleep:
+      ms: 500
+  - shot: import-history
+  - assert_visible:
+      visible:
+        - text_contains: "导入 "
+        - text_contains: 撤销导入
+  - tap:
+      text: 撤销导入
+    expect:
+      visible:
+        - text_contains: 将删除该批次导入的
+    shot: import-history-undo-confirm
+  - tap:
+      text: 取消
+    shot: import-history-cancel
+  - back: true
+ui_review:
+  surfaces:
+    - import-history
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - empty-state
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - list-scroll
+    - toast

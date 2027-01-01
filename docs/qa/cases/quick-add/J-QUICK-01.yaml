@@ -1,0 +1,66 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-01
+title: 快捷记一笔 冷启动输入金额保存落库
+module: quick-add
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - quick-add-cold
+steps:
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - shot: keypad-native
+  - tap:
+      id: btn1
+  - tap:
+      id: btn2
+  - tap:
+      id: btn3
+  - shot: keypad-typed
+  - tap:
+      id: btnOk
+  - wait_for:
+      text: 保存
+      timeout_ms: 8000
+  - sleep:
+      ms: 500
+  - shot: quick-add-form
+  - tap:
+      text: 保存
+  - sleep:
+      ms: 1200
+  - shot: quick-add-saved
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - shot: quick-add-saved-ledger
+  - assert_visible:
+      visible:
+        - text_contains: "123.00"
+ui_review:
+  surfaces:
+    - native-keypad
+    - quick-add-screen
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - sheet-handoff
+    - button-feedback
+    - toast

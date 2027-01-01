@@ -1,0 +1,60 @@
+schema: ft.ui-case/v1
+id: J-DASH-01
+title: 总览加载并进入交易明细后返回
+module: dashboard
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - default-seed
+  - transactions-present
+steps:
+  - launch:
+      route: /
+      cold: true
+    shot: dash-home
+  - wait_for:
+      text: 看板
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - 月
+        - 季
+        - 年
+        - 全部
+        - 本期支出
+        - 收入
+        - 结余
+  - sleep:
+      ms: 600
+  - shot: dash-home-stable
+  - tap:
+      desc: 本期支出 查看明细
+    expect:
+      visible:
+        - 支出
+        - 支出合计
+    shot: dash-all-tx
+  - wait_for:
+      text: 支出合计
+  - back: true
+    expect:
+      visible:
+        - 看板
+ui_review:
+  surfaces:
+    - dashboard
+    - transactions-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - chart-enter
+    - button-feedback

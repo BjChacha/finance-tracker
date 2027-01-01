@@ -1,0 +1,40 @@
+schema: ft.ui-case/v1
+id: J-BACKUP-06
+title: 数据备份页 从未备份/处理中/长文案静态检视
+module: backup
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - backup-never
+steps:
+  - launch:
+      route: /backup
+  - wait_for:
+      text: 数据备份
+  - sleep:
+      ms: 400
+  - shot: backup-never
+  - assert_visible:
+      visible:
+        - 从未备份
+        - text_contains: 完整备份全部数据
+        - text_contains: UTF-8 带 BOM
+ui_review:
+  surfaces:
+    - backup-sheet
+    - restore-confirm-modal
+  static:
+    - empty-state
+    - loading-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+    - touch-target
+  dynamic:
+    - loading-transition
+    - dialog-pop

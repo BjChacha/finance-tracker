@@ -1,0 +1,91 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-06
+title: 导入完成页 撤销本次导入确认与完成态
+module: import
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - import-completed-recent
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-import.csv
+      timeout_ms: 10000
+  - tap:
+      text: qa-import.csv
+  - wait_for:
+      text: 识别到以下格式
+      timeout_ms: 10000
+  - tap:
+      text: 下一步
+  - wait_for:
+      text: 分类映射
+      timeout_ms: 10000
+  - tap:
+      text: 下一步
+  - wait_for:
+      text: 数据预览
+      timeout_ms: 10000
+  - tap:
+      text: 确认导入
+  - wait_for:
+      text: 导入完成
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - shot: import-done
+  - tap:
+      text: 撤销本次导入
+    expect:
+      visible:
+        - text_contains: 将删除本次导入的全部交易
+    shot: import-undo-confirm
+  - tap:
+      text: 确认
+    shot: import-undo-dialog-busy
+  - wait_for:
+      text_contains: 已撤销
+      timeout_ms: 10000
+  - shot: import-undo-done
+  - tap:
+      text: 知道了
+  - sleep:
+      ms: 300
+  - shot: import-undone-state
+ui_review:
+  surfaces:
+    - import-step5
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - loading-transition
+    - expand-collapse
+    - toast

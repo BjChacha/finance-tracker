@@ -1,0 +1,63 @@
+schema: ft.ui-case/v1
+id: J-REC-01
+title: 新增月度周期规则并保存
+module: recurring
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - accounts-present
+  - categories-expense
+steps:
+  - launch:
+      route: /recurring
+      cold: true
+  - wait_for:
+      text: 周期记账
+  - sleep:
+      ms: 400
+  - shot: recurring-home
+  - tap:
+      point: [1073, 2410]
+    expect:
+      visible:
+        - 名称
+        - 频率
+    shot: recurring-editor
+  - tap:
+      text: 餐饮
+  - input:
+      text: 房租
+      target:
+        text: 如：房租、工资
+  - sleep:
+      ms: 200
+  - input:
+      text: "3000"
+      target:
+        text: "0.00"
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - text_contains: 房租
+        - text_contains: 餐饮
+    shot: recurring-saved
+ui_review:
+  surfaces:
+    - recurring-sheet
+    - recurring-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - keyboard-occlusion
+    - button-feedback
+    - toast

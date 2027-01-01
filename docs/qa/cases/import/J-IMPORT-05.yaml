@@ -1,0 +1,83 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-05
+title: 导入预览 疑似重复勾选与问题明细展开收起
+module: import
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - import-with-duplicates
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-duplicates.csv
+      timeout_ms: 10000
+  - tap:
+      text: qa-duplicates.csv
+  - wait_for:
+      text: 识别到以下格式
+      timeout_ms: 10000
+  - tap:
+      text: 下一步
+  - wait_for:
+      text: 分类映射
+      timeout_ms: 10000
+  - tap:
+      text: 下一步
+  - wait_for:
+      text: 数据预览
+      timeout_ms: 10000
+  - sleep:
+      ms: 400
+  - shot: import-preview-dups
+  - assert_visible:
+      visible:
+        - 仍导入疑似重复的交易
+        - text_contains: 问题明细
+        - 展开查看
+  - tap:
+      text: 仍导入疑似重复的交易
+    shot: import-allow-dups
+  - tap:
+      text: 展开查看
+    expect:
+      visible:
+        - 收起
+    shot: import-issues-expanded
+  - tap:
+      text: 收起
+    shot: import-issues-collapsed
+ui_review:
+  surfaces:
+    - import-step4
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - overflow
+  dynamic:
+    - expand-collapse
+    - list-scroll
+    - button-feedback

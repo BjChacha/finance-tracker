@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-RULE-05
+title: 规则列表采纳率与空态/长文案静态检视
+module: rules
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - rules-empty
+steps:
+  - launch:
+      route: /rules
+  - wait_for:
+      text: 自动分类规则
+  - sleep:
+      ms: 400
+  - shot: rules-empty
+  - assert_visible:
+      visible:
+        - 还没有规则。新建一条，让常用支出自动归类
+        - text_contains: 记几笔后这里会显示
+ui_review:
+  surfaces:
+    - rules-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+  dynamic:
+    - list-scroll
+    - button-feedback

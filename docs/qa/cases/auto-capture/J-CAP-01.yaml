@@ -1,0 +1,66 @@
+schema: ft.ui-case/v1
+id: J-CAP-01
+title: 自动记账 Hub 与未授权通知使用权弹窗
+module: auto-capture
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - capture-permission-missing
+steps:
+  - launch:
+      route: /auto-capture
+      cold: true
+  - wait_for:
+      text: 自动记账
+  - sleep:
+      ms: 500
+  - shot: capture-hub-off
+  - assert_visible:
+      visible:
+        - 启用自动捕获
+        - 尚未授予通知使用权
+        - 收件箱与工具
+        - 监听渠道
+  - tap:
+      point:
+        - 1054
+        - 839
+    expect:
+      visible:
+        - text_contains: 权限与保活自检
+        - 前往设置
+        - 取消
+    shot: capture-permission-dialog
+  - tap:
+      text: 取消
+    shot: capture-permission-cancel
+  - swipe:
+      direction: up
+    shot: capture-hub-mid
+  - swipe:
+      direction: up
+    shot: capture-hub-bottom
+  - assert_visible:
+      visible:
+        - 可选增强（默认关闭）
+        - 智能补全低置信度消息
+        - 通知栏一键快速入账
+    shot: capture-hub-advanced
+ui_review:
+  surfaces:
+    - capture-hub
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - expand-collapse
+    - button-feedback

@@ -1,0 +1,65 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-02
+title: 导入格式识别候选与薄荷记账适配器
+module: import
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - import-csv-file-present
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-import.csv
+      timeout_ms: 10000
+  - tap:
+      text: qa-import.csv
+  - wait_for:
+      text: 识别到以下格式
+      timeout_ms: 10000
+  - sleep:
+      ms: 300
+  - shot: import-format-candidates
+  - assert_visible:
+      visible:
+        - text_contains: 匹配度
+        - text_contains: 通用 CSV
+        - 上一步
+        - 下一步
+  - tap:
+      text: 上一步
+    shot: import-back-step0
+ui_review:
+  surfaces:
+    - import-step1
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+  dynamic:
+    - tab-slide
+    - list-scroll
+    - button-feedback

@@ -1,0 +1,59 @@
+schema: ft.ui-case/v1
+id: J-CAP-09
+title: 权限与保活自检 运行状态/重新绑定/模拟通知
+module: auto-capture
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - capture-ready
+steps:
+  - launch:
+      route: /auto-capture/diagnostics
+  - wait_for:
+      text: 权限与保活自检
+  - sleep:
+      ms: 600
+  - shot: capture-diagnostics
+  - assert_visible:
+      visible:
+        - HyperOS 侧载授权两步走
+        - 运行状态
+        - 通知使用权
+        - 后台监听连接
+        - 重新绑定
+        - 隐私拦截与诊断计数
+  - swipe:
+      direction: up
+    shot: capture-diagnostics-mid
+  - swipe:
+      direction: up
+    shot: capture-diagnostics-bottom
+  - assert_visible:
+      visible:
+        - 端到端自检（发送模拟通知）
+        - 模拟微信支出
+        - 模拟招行短信
+        - 模拟跨渠道合并
+  - tap:
+      text: 模拟微信支出
+    shot: capture-sim-wechat
+  - sleep:
+      ms: 400
+  - shot: capture-sim-result
+ui_review:
+  surfaces:
+    - capture-diagnostics
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+    - overflow
+  dynamic:
+    - list-scroll
+    - toast
+    - expand-collapse
+    - button-feedback

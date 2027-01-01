@@ -1,0 +1,55 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-08
+title: 搜索关键字命中并打开交易编辑
+module: ledger
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - tap:
+      desc: 搜索交易
+    expect:
+      visible:
+        - 搜索交易
+    shot: search-open
+  - input:
+      text: 餐饮
+    shot: search-typing
+  - sleep:
+      ms: 600
+  - shot: search-results
+  - assert_visible:
+      visible:
+        - 搜索结果
+  - tap:
+      desc: 餐饮, 现金 · 午餐, 12:00, -35.00
+    expect:
+      visible:
+        - 保存修改
+    wait_ms: 10000
+    shot: search-to-editor
+  - back: true
+ui_review:
+  surfaces:
+    - search-sheet
+    - search-results
+    - transaction-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - keyboard-occlusion
+    - sheet-enter
+    - sheet-exit
+    - list-scroll

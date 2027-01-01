@@ -1,0 +1,34 @@
+schema: ft.ui-case/v1
+id: J-RATE-03
+title: 汇率页 尚未更新/长列表静态检视
+module: rates
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - rates-empty
+steps:
+  - launch:
+      route: /rates
+  - wait_for:
+      text: 汇率
+  - sleep:
+      ms: 400
+  - shot: rates-empty
+  - assert_absent:
+      visible:
+        - 1 USD
+ui_review:
+  surfaces:
+    - rates-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - safe-area
+  dynamic:
+    - loading-transition

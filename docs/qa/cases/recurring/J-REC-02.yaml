@@ -1,0 +1,75 @@
+schema: ft.ui-case/v1
+id: J-REC-02
+title: 周期频率切换 每天/每周/每月/每年 与锚点选择
+module: recurring
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - accounts-present
+  - categories-expense
+steps:
+  - launch:
+      route: /recurring/edit
+      cold: true
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - shot: recurring-new
+  - swipe:
+      direction: up
+  - tap:
+      text: 每周
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 星期几
+  - assert_visible:
+      visible:
+        - 星期几
+        - 周一
+        - 周日
+    shot: recurring-weekly
+  - tap:
+      text: 周一
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - tap:
+      text: 每月
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 几号
+  - assert_visible:
+      visible:
+        - 几号
+        - "1"
+    shot: recurring-monthly
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 31·月末
+  - tap:
+      text: 31·月末
+    shot: recurring-day-31
+ui_review:
+  surfaces:
+    - recurring-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - tab-slide
+    - expand-collapse
+    - button-feedback

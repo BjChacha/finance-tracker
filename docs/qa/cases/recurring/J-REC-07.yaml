@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-REC-07
+title: 周期列表空态与已停用状态静态检视
+module: recurring
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - recurring-empty
+steps:
+  - launch:
+      route: /recurring
+      cold: true
+  - wait_for:
+      text: 周期记账
+  - sleep:
+      ms: 400
+  - shot: recurring-empty
+  - assert_visible:
+      visible:
+        - text_contains: 暂无周期规则
+ui_review:
+  surfaces:
+    - recurring-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - list-scroll

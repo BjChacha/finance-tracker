@@ -1,0 +1,45 @@
+schema: ft.ui-case/v1
+id: J-ASSET-06
+title: 分期资产详情 提前结清确认
+module: personal-assets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - asset-installment-active
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 相机
+    expect:
+      visible:
+        - text_contains: 分期计划
+        - text_contains: 已还
+    shot: asset-installment-detail
+  - tap:
+      text: 提前结清
+    expect:
+      visible:
+        - 提前结清后，剩余期次不再自动生成，已生成的历史交易保留。确定结清？
+    shot: asset-settle-confirm
+  - tap:
+      text: 取消
+    shot: asset-settle-cancel
+ui_review:
+  surfaces:
+    - asset-detail
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - expand-collapse

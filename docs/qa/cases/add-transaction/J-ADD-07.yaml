@@ -1,0 +1,87 @@
+schema: ft.ui-case/v1
+id: J-ADD-07
+title: 转账 转出与转入不能相同账户
+module: add-transaction
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - accounts-two
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 转账
+  - wait_for:
+      text: 转出账户
+  - wait_for:
+      text: 转入账户
+      timeout_ms: 6000
+  - wait_for:
+      text: 手续费
+      timeout_ms: 6000
+  - sleep:
+      ms: 400
+  - assert_visible:
+      visible:
+        - 转账类型
+        - 转出账户
+        - 转入账户
+        - 请选择账户
+    shot: form-transfer-need-account
+  - tap:
+      desc: 工商银行
+      index: 1
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 请选择账户
+  - shot: form-transfer-to-selected
+  - tap:
+      desc: 工商银行
+      index: 0
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - 请选择账户
+        - 现金
+  - shot: form-same-account-blocked
+  - tap:
+      desc: 现金
+      index: 1
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 请选择账户
+  - tap:
+      desc: 现金
+      index: 0
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - 请选择账户
+    shot: form-same-account-blocked-reverse
+ui_review:
+  surfaces:
+    - transaction-form
+    - account-picker
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - expand-collapse

@@ -1,0 +1,49 @@
+schema: ft.ui-case/v1
+id: J-ASSET-04
+title: 资产详情查看来源支出
+module: personal-assets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - assets-with-source
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 相机
+    expect:
+      visible:
+        - 资产详情
+    shot: asset-detail
+  - assert_visible:
+      visible:
+        - 类别
+        - 数量
+        - 取得日期
+        - 取得成本
+  - tap:
+      text: 查看来源支出
+    expect:
+      visible:
+        - text_contains: 支出
+    shot: asset-source-tx
+  - back: true
+ui_review:
+  surfaces:
+    - asset-detail
+    - transaction-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - sheet-handoff

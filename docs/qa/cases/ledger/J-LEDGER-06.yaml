@@ -1,0 +1,37 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-06
+title: 流水空态/加载/未到日期/错误重试状态
+module: ledger
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - empty-db
+steps:
+  - launch:
+      route: /ledger
+  - shot: ledger-loading
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 800
+  - shot: ledger-empty
+  - assert_visible:
+      visible:
+        - 这个范围内还没有交易
+ui_review:
+  surfaces:
+    - ledger-tab
+    - ledger-empty
+  static:
+    - empty-state
+    - loading-state
+    - error-state
+    - alignment
+    - contrast
+    - safe-area
+  dynamic:
+    - loading-transition
+    - list-scroll

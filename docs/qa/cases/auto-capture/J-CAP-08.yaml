@@ -1,0 +1,60 @@
+schema: ft.ui-case/v1
+id: J-CAP-08
+title: 账户映射 未选目标账户校验与保存
+module: auto-capture
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - capture-ready
+  - capture-no-accounts
+steps:
+  - launch:
+      route: /auto-capture/mappings
+  - wait_for:
+      text: 账户映射
+  - sleep:
+      ms: 400
+  - shot: capture-mappings-no-accounts
+  - assert_visible:
+      visible:
+        - 尚未保存任何账户映射；核对入账时可一键记住
+  - tap:
+      text: 新增映射
+  - wait_for:
+      text: 卡尾号
+  - tap:
+      text: 卡尾号
+    shot: capture-mapping-kind-card
+  - input:
+      text: "1234"
+      target:
+        text_contains: 4 位尾号
+  - shot: capture-mapping-card-input
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 提示
+        - 请先选择目标账户
+        - 知道了
+    shot: capture-mapping-err-account
+  - tap:
+      text: 知道了
+  - tap:
+      text: 取消
+    shot: capture-mapping-cancel
+ui_review:
+  surfaces:
+    - capture-mapping-modal
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - keyboard-occlusion
+    - expand-collapse

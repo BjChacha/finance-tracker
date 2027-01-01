@@ -1,0 +1,82 @@
+schema: ft.ui-case/v1
+id: J-RULE-01
+title: 新建规则 金额区间校验并保存
+module: rules
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - categories-expense
+steps:
+  - launch:
+      route: /rules
+      cold: true
+  - wait_for:
+      text: 自动分类规则
+  - sleep:
+      ms: 400
+  - shot: rules-home
+  - tap:
+      text: 新建规则
+    expect:
+      visible:
+        - 备注关键词
+        - 目标分类
+    shot: rule-editor-new
+  - input:
+      target:
+        text: 如：美团、房租
+      text: 美团
+  - input:
+      target:
+        text: "0"
+      text: abc-def
+    shot: rule-amount-focus
+  - tap:
+      text: 选择分类
+    expect:
+      visible:
+        - 全部分类
+    shot: rule-category-picker
+  - tap:
+      text_contains: 餐饮
+    shot: rule-category-selected
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - text_contains: 金额区间格式不正确
+        - 知道了
+    shot: rule-invalid-range
+  - tap:
+      text: 知道了
+  - clear_text:
+      text: abc-def
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - text_contains: 美团
+    shot: rules-saved
+ui_review:
+  surfaces:
+    - rules-sheet
+    - rule-editor
+    - category-picker
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - keyboard-occlusion
+    - dialog-pop
+    - button-feedback
+    - toast

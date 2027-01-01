@@ -1,0 +1,51 @@
+schema: ft.ui-case/v1
+id: J-VOICE-03
+title: 离线语音模型 已安装状态/自动识别开关/删除确认
+module: voice-model
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - voice-model-installed
+steps:
+  - launch:
+      route: /voice-model
+  - wait_for:
+      text: 离线语音模型
+  - sleep:
+      ms: 600
+  - shot: voice-installed
+  - assert_visible:
+      visible:
+        - 模型状态
+        - 已安装（离线可用）
+        - 说完自动开始识别
+        - 重新下载
+        - 删除模型
+  - tap:
+      text: 说完自动开始识别
+    shot: voice-auto-toggle
+  - tap:
+      text: 删除模型
+    expect:
+      visible:
+        - 删除离线语音模型？
+    shot: voice-delete-confirm
+  - tap:
+      text: 取消
+    shot: voice-delete-cancel
+ui_review:
+  surfaces:
+    - voice-model
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - long-text
+    - safe-area
+  dynamic:
+    - dialog-pop
+    - button-feedback
+    - toast

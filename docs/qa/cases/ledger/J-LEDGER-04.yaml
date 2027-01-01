@@ -1,0 +1,24 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-04
+title: 非法筛选参数显示提示
+module: ledger
+type: negative
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /transactions?type=not-a-type
+  - wait_for:
+      text: 筛选条件无效，请返回后重新选择
+      timeout_ms: 6000
+  - shot: ledger-invalid-filter
+ui_review:
+  surfaces:
+    - transactions-sheet
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - safe-area
+  dynamic:
+    - sheet-enter

@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-DASH-10
+title: 期末净资产卡片进入完整资产历史
+module: dashboard
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - accounts-present
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 看板
+  - wait_for:
+      text: 期末净资产
+  - tap:
+      desc: 完整资产历史
+    expect:
+      visible:
+        - 完整资产历史
+        - 资产变化
+    shot: dash-assets-sheet
+  - back: true
+ui_review:
+  surfaces:
+    - dashboard
+    - assets-tab
+  static:
+    - alignment
+    - truncation
+    - contrast
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - chart-enter

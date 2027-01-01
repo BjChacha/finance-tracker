@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-REPORT-06
+title: 报告生成失败 空周期守卫（应用内联 key，未配置分支不可模拟）
+module: reports
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - reports-empty
+  - empty-db
+steps:
+  - launch:
+      route: /reports/detail?period=month&key=2026-11
+      cold: true
+  - wait_for:
+      text: 本期报告还没生成
+  - sleep:
+      ms: 300
+  - tap:
+      text: 生成 AI 报告
+    shot: report-generating-fail
+  - wait_for:
+      text: 本期没有可分析的交易
+      timeout_ms: 8000
+  - shot: report-error-no-key
+ui_review:
+  surfaces:
+    - report-detail
+  static:
+    - error-state
+    - alignment
+    - long-text
+    - contrast
+    - touch-target
+  dynamic:
+    - loading-transition
+    - toast
+    - dialog-pop

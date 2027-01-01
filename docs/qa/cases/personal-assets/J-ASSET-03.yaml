@@ -1,0 +1,51 @@
+schema: ft.ui-case/v1
+id: J-ASSET-03
+title: 编辑资产与从支出生成资产的重复确认
+module: personal-assets
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - assets-present
+  - transaction-for-asset
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - tap:
+      text_contains: 相机
+    expect:
+      visible:
+        - 编辑
+    shot: asset-detail-for-edit
+  - tap:
+      text: 编辑
+    expect:
+      visible:
+        - 编辑资产
+    shot: asset-editor-edit
+  - tap:
+      text: 保存
+    shot: asset-edited
+  - launch:
+      route: /personal-assets/edit?fromTransactionId=1
+  - sleep:
+      ms: 500
+  - shot: asset-from-tx-banner
+ui_review:
+  surfaces:
+    - asset-detail
+    - asset-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - long-text
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - dialog-pop
+    - keyboard-occlusion
+    - toast

@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-PROF-06
+title: 启动智能标签迁移弹窗 常规页签可弹出并转换
+module: profile
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - legacy-smart-tags
+  - migration-undecided
+steps:
+  - launch:
+      route: /
+  - wait_for:
+      text: 立即转换
+      timeout_ms: 5000
+  - shot: smart-tag-migration-dialog
+  - assert_visible:
+      visible:
+        - 暂不转换
+  - tap:
+      text: 立即转换
+    expect:
+      visible:
+        - 看板
+    shot: smart-tag-migrated
+ui_review:
+  surfaces:
+    - smart-tag-migration-dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - safe-area
+    - long-text
+  dynamic:
+    - dialog-pop
+    - button-feedback

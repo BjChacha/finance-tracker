@@ -1,0 +1,92 @@
+schema: ft.ui-case/v1
+id: J-ADD-08
+title: 表单校验 缺账户/手续费格式并保存成功
+module: add-transaction
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - accounts-two
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 转账
+  - wait_for:
+      text: 转出账户
+  - wait_for:
+      text: 手续费
+      timeout_ms: 6000
+  - sleep:
+      ms: 400
+  - assert_visible:
+      visible:
+        - 请选择账户
+    shot: form-need-account
+  - tap:
+      desc: 工商银行
+      index: 1
+    wait_ms: 600
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 请选择账户
+  - input:
+      target:
+        text: "0.00（可选）"
+      text: abc
+  - sleep:
+      ms: 400
+  - assert_visible:
+      visible:
+        - 手续费格式不正确
+    shot: form-invalid-fee
+  - input:
+      target:
+        text: abc
+      text: "1.5"
+  - sleep:
+      ms: 500
+  - assert_absent:
+      visible:
+        - 手续费格式不正确
+  - back: true
+  - sleep:
+      ms: 400
+  - tap:
+      text: 保存
+    shot: form-fee-fixed-saved-toast
+  - sleep:
+      ms: 800
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: 现金 → 工商银行
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - text_contains: "¥25.00"
+        - text_contains: "¥1.50"
+    shot: form-fee-fixed-ledger
+ui_review:
+  surfaces:
+    - transaction-form
+    - account-picker
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - keyboard-occlusion
+  dynamic:
+    - dialog-pop
+    - keyboard-occlusion
+    - sheet-enter

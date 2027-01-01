@@ -1,0 +1,71 @@
+schema: ft.ui-case/v1
+id: J-ADD-12
+title: 表单备注/标签占位/项目选择
+module: add-transaction
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - accounts-present
+  - categories-expense
+  - projects-present
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 点击填写备注
+  - tap:
+      text: 点击填写备注
+    shot: form-note-focus
+  - input:
+      text: 团队午餐
+  - sleep:
+      ms: 300
+  - shot: form-note-typed
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 项目
+  - tap:
+      text: 无
+    shot: form-project-unset
+  - tap:
+      text_contains: 旅行
+    shot: form-project-selected
+  - tap:
+      text: 保存
+    shot: form-note-saved
+  - sleep:
+      ms: 900
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: 团队午餐
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - text_contains: "¥25.00"
+        - text_contains: 旅行
+    shot: form-note-saved-ledger
+ui_review:
+  surfaces:
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+  dynamic:
+    - keyboard-occlusion
+    - button-feedback
+    - toast

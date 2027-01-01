@@ -1,0 +1,52 @@
+schema: ft.ui-case/v1
+id: J-NL-08
+title: 一句话记账 缺字段阻塞保存/日期待确认
+module: natural-language
+type: negative
+priority: P1
+device: emulator
+tags:
+  - mock
+preconditions:
+  - transactions-present
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 上周买书
+  - tap:
+      text: 识别
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - shot: nl-missing-fields
+  - assert_visible:
+      visible:
+        - text_contains: 缺金额
+        - text_contains: 日期待确认
+        - text_contains: 还差
+        - text_contains: 保存
+  - tap:
+      text_contains: 保存
+    shot: nl-save-blocked
+  - sleep:
+      ms: 400
+  - shot: nl-save-blocked-state
+ui_review:
+  surfaces:
+    - nl-review
+    - nl-item-form
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - expand-collapse
+    - button-feedback

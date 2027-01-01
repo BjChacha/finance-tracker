@@ -1,0 +1,25 @@
+schema: ft.ui-case/v1
+id: J-PROJ-06
+title: 项目详情 项目不存在兜底
+module: projects
+type: negative
+priority: P2
+device: emulator
+steps:
+  - launch:
+      route: /projects/999999
+  - wait_for:
+      text: 项目不存在或已删除
+      timeout_ms: 6000
+  - shot: project-not-found
+ui_review:
+  surfaces:
+    - project-detail
+  static:
+    - error-state
+    - empty-state
+    - alignment
+    - contrast
+    - safe-area
+  dynamic:
+    - sheet-enter

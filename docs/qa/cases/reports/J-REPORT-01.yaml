@@ -1,0 +1,102 @@
+schema: ft.ui-case/v1
+id: J-REPORT-01
+title: 报告列表、详情图表切换、分类下钻与重新生成入口
+module: reports
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - report-stored
+steps:
+  - launch:
+      route: /reports
+      cold: true
+  - wait_for:
+      text: 消费报告
+  - sleep:
+      ms: 500
+  - shot: reports-list
+  - assert_visible:
+      visible:
+        - 消费报告
+        - 2026年11月
+        - 松弛感
+        - 这个月把日子过成了想要的样子
+  - tap:
+      text: 2026年11月
+    expect:
+      visible:
+        - 本期消费情绪
+        - 松弛感
+    shot: report-detail
+  - scroll_to:
+      text: 支出结构透视
+  - wait_for:
+      text: 支出结构透视
+  - sleep:
+      ms: 300
+  - shot: report-structure
+  - tap:
+      text: 矩形
+    shot: report-treemap
+  - tap:
+      text: 环形
+    shot: report-donut
+  - scroll_to:
+      desc: "餐饮 ¥350.00 98.6%"
+  - wait_for:
+      desc: "餐饮 ¥350.00 98.6%"
+  - tap:
+      desc: "餐饮 ¥350.00 98.6%"
+  - scroll_to:
+      text_contains: 查看 餐饮
+  - wait_for:
+      text_contains: 查看 餐饮
+  - sleep:
+      ms: 200
+  - shot: report-structure-selected
+  - tap:
+      text_contains: 查看 餐饮
+    expect:
+      visible:
+        - 餐饮
+    shot: report-drill
+  - back: true
+  - scroll_to:
+      text: 重新生成
+  - wait_for:
+      text: 重新生成
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - shot: report-regenerate
+  - assert_visible:
+      visible:
+        - 重新生成
+        - text_contains: 本次费用
+ui_review:
+  surfaces:
+    - reports-sheet
+    - report-detail
+    - transactions-sheet
+    - dialog
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+    - long-text
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - chart-enter
+    - chart-update
+    - tab-slide
+    - list-scroll
+    - expand-collapse
+    - dialog-pop
+    - loading-transition

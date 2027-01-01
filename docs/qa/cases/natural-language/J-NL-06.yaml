@@ -1,0 +1,79 @@
+schema: ft.ui-case/v1
+id: J-NL-06
+title: 一句话记账 展开卡片编辑草稿并完成收起
+module: natural-language
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 午饭 28
+  - tap:
+      text: 识别
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - tap:
+      text: 午饭
+    expect:
+      visible:
+        - text_contains: 支出
+    shot: nl-item-expanded
+  - swipe:
+      direction: up
+  - sleep:
+      ms: 300
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 完成，收起
+      timeout_ms: 5000
+  - assert_visible:
+      visible:
+        - 只更新这一笔的草稿
+  - shot: nl-item-editor
+  - tap:
+      text: 完成，收起
+    expect:
+      absent:
+        - 完成，收起
+    shot: nl-item-collapsed
+  - tap:
+      text_contains: 保存
+  - sleep:
+      ms: 800
+  - shot: nl-item-saved
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 500
+  - assert_visible:
+      visible:
+        - text_contains: 午饭
+ui_review:
+  surfaces:
+    - nl-review
+    - nl-item-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+    - overflow
+  dynamic:
+    - expand-collapse
+    - keyboard-occlusion
+    - button-feedback

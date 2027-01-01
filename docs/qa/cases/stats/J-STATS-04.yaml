@@ -1,0 +1,76 @@
+schema: ft.ui-case/v1
+id: J-STATS-04
+title: 统计周期切换与消费日历月份切换
+module: stats
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /stats
+      cold: true
+  - wait_for:
+      text: 分类分析
+  - sleep:
+      ms: 400
+  - tap:
+      text: 季
+  - sleep:
+      ms: 600
+  - shot: stats-quarter
+  - tap:
+      text: 年
+  - sleep:
+      ms: 600
+  - shot: stats-year
+  - tap:
+      text: 月
+  - sleep:
+      ms: 600
+  - shot: stats-month
+  - tap:
+      text: 季
+  - sleep:
+      ms: 600
+  - scroll_to:
+      text: 消费日历
+  - wait_for:
+      text: 消费日历
+  - sleep:
+      ms: 500
+  - shot: stats-calendar
+  - tap:
+      text: ‹
+    expect:
+      visible:
+        - "2026-11"
+    shot: stats-cal-prev
+  - tap:
+      text: ›
+    expect:
+      visible:
+        - "2026-12"
+    shot: stats-cal-next
+  - scroll_to:
+      text: 全部
+      direction: down
+  - wait_for:
+      text: 全部
+  - tap:
+      text: 全部
+  - sleep:
+      ms: 800
+  - shot: stats-all
+ui_review:
+  surfaces:
+    - stats-sheet
+  static:
+    - alignment
+    - contrast
+    - touch-target
+  dynamic:
+    - tab-slide
+    - chart-update
+    - chart-enter

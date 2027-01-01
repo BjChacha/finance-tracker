@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-BUDGET-05
+title: 预算周期 月/季/年 与前后周期切换
+module: budgets
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - budgets-present
+steps:
+  - launch:
+      route: /budgets
+  - wait_for:
+      text: 预算
+  - tap:
+      text: 季
+    shot: budget-quarter
+  - tap:
+      text: 年
+    shot: budget-year
+  - tap:
+      text: 月
+  - swipe:
+      direction: left
+    shot: budget-next-period
+  - swipe:
+      direction: right
+    shot: budget-prev-period
+ui_review:
+  surfaces:
+    - budgets-sheet
+  static:
+    - alignment
+    - contrast
+    - touch-target
+  dynamic:
+    - tab-slide
+    - chart-update

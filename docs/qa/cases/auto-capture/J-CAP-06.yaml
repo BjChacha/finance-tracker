@@ -1,0 +1,38 @@
+schema: ft.ui-case/v1
+id: J-CAP-06
+title: 收件箱空态与近期已处理列表
+module: auto-capture
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - capture-inbox-empty
+steps:
+  - launch:
+      route: /auto-capture/inbox
+  - wait_for:
+      text: 待确认收件箱
+  - sleep:
+      ms: 600
+  - shot: capture-inbox-empty
+  - assert_visible:
+      visible:
+        - 暂无待确认的支付通知
+        - 近期已处理
+        - 咖啡
+        - text_contains: 已入账
+ui_review:
+  surfaces:
+    - capture-inbox
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - safe-area
+  dynamic:
+    - loading-transition
+    - list-scroll

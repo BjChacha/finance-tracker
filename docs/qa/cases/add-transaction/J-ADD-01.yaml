@@ -1,0 +1,70 @@
+schema: ft.ui-case/v1
+id: J-ADD-01
+title: 记一笔 小键盘输入金额并保存支出
+module: add-transaction
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - accounts-present
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction
+      cold: true
+  - wait_for:
+      text: OK
+  - sleep:
+      ms: 300
+  - shot: add-keypad
+  - tap:
+      text: "1"
+  - tap:
+      text: "2"
+  - tap:
+      text: "3"
+  - tap:
+      text: OK
+    shot: add-form-prefilled
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 400
+  - shot: add-form
+  - tap:
+      text: 保存
+    shot: add-saved-toast
+  - sleep:
+      ms: 900
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: "123.00"
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - text_contains: "123.00"
+    shot: add-saved-ledger
+  - sleep:
+      ms: 500
+ui_review:
+  surfaces:
+    - amount-keypad
+    - transaction-form
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - keyboard-occlusion
+  dynamic:
+    - sheet-handoff
+    - keyboard-occlusion
+    - button-feedback
+    - toast

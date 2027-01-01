@@ -1,0 +1,65 @@
+schema: ft.ui-case/v1
+id: J-REC-05
+title: 周期规则校验 名称/间隔/日期
+module: recurring
+type: negative
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /recurring/edit
+      cold: true
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 请输入名称
+        - 知道了
+    shot: recurring-err-name
+  - tap:
+      text: 知道了
+  - tap:
+      text: 餐饮
+  - input:
+      text: 测试周期
+      target:
+        text: 如：房租、工资
+  - input:
+      text: "100"
+      target:
+        text: "0.00"
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 间隔
+  - input:
+      text: "0"
+      target:
+        text: "1"
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - 间隔必须为正整数
+        - 知道了
+    shot: recurring-err-interval
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - recurring-editor
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - keyboard-occlusion
+  dynamic:
+    - dialog-pop
+    - keyboard-occlusion

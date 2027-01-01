@@ -1,0 +1,75 @@
+schema: ft.ui-case/v1
+id: J-ASSET-10
+title: 资产列表筛选与统计 tab 图表
+module: personal-assets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - assets-varied
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 500
+  - shot: assets-list
+  - tap:
+      text: 统计
+  - wait_for:
+      text: 类别分布（成本）
+  - assert_visible:
+      visible:
+        - 类别分布（成本）
+        - 持有成本趋势（近12月）
+    shot: assets-stats
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 累计实现收益（近12月）
+  - assert_visible:
+      visible:
+        - 累计实现收益（近12月）
+    shot: assets-stats-realized
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 资产体检
+  - assert_visible:
+      visible:
+        - 资产体检
+        - 成本 Top 5
+    shot: assets-stats-health
+  - swipe:
+      direction: down
+  - swipe:
+      direction: down
+  - wait_for:
+      text: 清单
+  - tap:
+      text: 清单
+  - wait_for:
+      text_contains: 已出售
+  - tap:
+      text_contains: 已出售
+    shot: assets-sold-filter
+  - tap:
+      text_contains: 已处置
+    shot: assets-disposed-filter
+  - tap:
+      text_contains: 全部
+ui_review:
+  surfaces:
+    - assets-tab
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+  dynamic:
+    - tab-slide
+    - chart-enter
+    - chart-update
+    - list-scroll

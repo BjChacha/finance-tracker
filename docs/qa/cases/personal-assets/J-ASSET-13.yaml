@@ -1,0 +1,43 @@
+schema: ft.ui-case/v1
+id: J-ASSET-13
+title: 资产清单长名称/金额对齐与统计图表动态检视
+module: personal-assets
+type: ui-dynamic
+priority: P2
+device: emulator
+preconditions:
+  - assets-varied
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 120
+  - shot: assets-enter-mid
+  - sleep:
+      ms: 600
+  - shot: assets-enter-end
+  - tap:
+      text: 统计
+  - sleep:
+      ms: 120
+  - shot: assets-stats-mid
+  - sleep:
+      ms: 600
+  - shot: assets-stats-end
+ui_review:
+  surfaces:
+    - assets-tab
+  static:
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+  dynamic:
+    - tab-slide
+    - chart-enter
+    - chart-update
+    - list-scroll
+    - button-feedback

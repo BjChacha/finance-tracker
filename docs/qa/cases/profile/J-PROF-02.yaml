@@ -1,0 +1,49 @@
+schema: ft.ui-case/v1
+id: J-PROF-02
+title: 外观主题切换与按键震动反馈
+module: profile
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /appearance
+  - wait_for:
+      text: 外观
+  - sleep:
+      ms: 300
+  - shot: appearance-default
+  - tap:
+      text: 浅色 · 暖纸
+    shot: appearance-light
+  - tap:
+      text: 青瓷
+    shot: appearance-tiffany
+  - tap:
+      text: 薄荷
+    shot: appearance-mint
+  - tap:
+      text: 石墨 · 雾蓝（默认）
+    shot: appearance-dark
+  - tap:
+      text: 跟随系统
+    shot: appearance-system
+  - tap:
+      text: 轻柔
+    shot: appearance-haptic-soft
+  - tap:
+      text: 关闭
+ui_review:
+  surfaces:
+    - appearance
+  static:
+    - contrast
+    - alignment
+    - touch-target
+    - safe-area
+    - truncation
+  dynamic:
+    - button-feedback
+    - tab-slide

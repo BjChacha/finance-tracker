@@ -1,0 +1,43 @@
+schema: ft.ui-case/v1
+id: J-PROJ-07
+title: 项目列表 tabs/空态/图表静态检视
+module: projects
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - empty-db
+steps:
+  - launch:
+      route: /projects
+  - wait_for:
+      text: 项目管理
+  - sleep:
+      ms: 400
+  - shot: projects-empty-active
+  - tap:
+      text: 已结项
+    shot: projects-empty-done
+  - tap:
+      text: 已归档
+    shot: projects-empty-archived
+  - assert_visible:
+      visible:
+        - text_contains: 还没有
+ui_review:
+  surfaces:
+    - projects-sheet
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+    - touch-target
+  dynamic:
+    - tab-slide
+    - list-scroll
+    - chart-enter

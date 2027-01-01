@@ -1,0 +1,57 @@
+schema: ft.ui-case/v1
+id: J-NL-07
+title: 一句话记账 移除一笔确认后清单清空
+module: natural-language
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 午饭 28
+  - tap:
+      text: 识别
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 移除
+    expect:
+      visible:
+        - 移除这一笔？
+    shot: nl-remove-dialog
+  - assert_visible:
+      visible:
+        - 仅从本次清单移除，不会写入账本。
+        - 取消
+  - tap:
+      text: 移除
+    expect:
+      visible:
+        - 清单已清空
+    shot: nl-empty-review
+  - assert_visible:
+      visible:
+        - text_contains: 没有待保存的交易
+        - 修改原文
+        - 手动记账
+ui_review:
+  surfaces:
+    - nl-review
+    - dialog
+  static:
+    - empty-state
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - expand-collapse

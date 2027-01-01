@@ -1,0 +1,45 @@
+schema: ft.ui-case/v1
+id: J-ADD-02
+title: 记一笔 空金额与 0 时 OK 不可用
+module: add-transaction
+type: negative
+priority: P0
+device: emulator
+steps:
+  - launch:
+      route: /add-transaction
+  - wait_for:
+      text: OK
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - "0.00"
+  - tap:
+      text: OK
+    shot: add-ok-disabled-empty
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 保存
+  - tap:
+      text: "0"
+  - tap:
+      text: OK
+    shot: add-ok-disabled-zero
+  - sleep:
+      ms: 300
+  - assert_absent:
+      visible:
+        - 保存
+ui_review:
+  surfaces:
+    - amount-keypad
+  static:
+    - disabled-state
+    - contrast
+    - alignment
+    - touch-target
+  dynamic:
+    - button-feedback

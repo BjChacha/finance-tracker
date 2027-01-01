@@ -1,0 +1,58 @@
+schema: ft.ui-case/v1
+id: J-PROF-03
+title: 首页模块上移/下移/隐藏/恢复
+module: profile
+type: journey
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /dashboard-settings
+      cold: true
+  - wait_for:
+      text: 首页模块
+  - sleep:
+      ms: 300
+  - shot: dash-settings
+  - tap:
+      desc: 隐藏智能洞察
+  - sleep:
+      ms: 500
+  - shot: dash-settings-hidden
+  - assert_visible:
+      visible:
+        - desc: 恢复智能洞察
+  - tap:
+      desc: 恢复智能洞察
+  - sleep:
+      ms: 500
+  - shot: dash-settings-restored
+  - assert_visible:
+      visible:
+        - 智能洞察
+        - desc: 智能洞察下移
+  - tap:
+      desc: 智能洞察下移
+  - sleep:
+      ms: 500
+  - shot: dash-settings-moved
+  - assert_visible:
+      visible:
+        - desc: 智能洞察上移
+  - tap:
+      desc: 智能洞察上移
+  - sleep:
+      ms: 300
+  - shot: dash-settings-restored-order
+ui_review:
+  surfaces:
+    - dashboard-settings
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+  dynamic:
+    - list-scroll
+    - button-feedback

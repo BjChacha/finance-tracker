@@ -1,0 +1,45 @@
+schema: ft.ui-case/v1
+id: J-CAT-06
+title: 分类编辑器 更多图标/收起图标/颜色
+module: categories
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - default-seed
+steps:
+  - launch:
+      route: /categories
+  - wait_for:
+      text: 分类管理
+  - tap:
+      desc: 新增分类
+  - wait_for:
+      text: 名称
+  - tap:
+      text: 更多图标
+    expect:
+      visible:
+        - 收起图标
+    shot: category-icons-more
+  - tap:
+      text: 收起图标
+    shot: category-icons-collapsed
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 颜色
+    shot: category-color-grid
+ui_review:
+  surfaces:
+    - category-editor
+  static:
+    - alignment
+    - touch-target
+    - contrast
+    - overflow
+    - safe-area
+  dynamic:
+    - expand-collapse
+    - list-scroll
+    - button-feedback

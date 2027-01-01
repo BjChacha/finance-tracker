@@ -1,0 +1,59 @@
+schema: ft.ui-case/v1
+id: J-NL-10
+title: 一句话记账 输入页与确认页动态过渡检视
+module: natural-language
+type: ui-dynamic
+priority: P2
+device: emulator
+preconditions:
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /natural-language-transaction
+  - wait_for:
+      text: 一句话记账
+  - input:
+      text: 午饭 28，打车 15
+  - sleep:
+      ms: 200
+  - shot: nl-input-typed
+  - tap:
+      text: 识别
+  - sleep:
+      ms: 150
+  - shot: nl-parsing-mid
+  - sleep:
+      ms: 1200
+  - shot: nl-parsing-end
+  - wait_for:
+      text_contains: 识别到
+      timeout_ms: 15000
+  - sleep:
+      ms: 100
+  - shot: nl-review-enter-mid
+  - sleep:
+      ms: 500
+  - shot: nl-review-enter-end
+  - tap:
+      text_contains: 午饭
+  - sleep:
+      ms: 120
+  - shot: nl-expand-mid
+  - sleep:
+      ms: 400
+  - shot: nl-expand-end
+ui_review:
+  surfaces:
+    - nl-input
+    - nl-review
+    - nl-item-form
+  static:
+    - alignment
+    - contrast
+    - keyboard-occlusion
+  dynamic:
+    - loading-transition
+    - expand-collapse
+    - sheet-enter
+    - button-feedback
+    - keyboard-occlusion

@@ -1,0 +1,53 @@
+schema: ft.ui-case/v1
+id: J-REC-06
+title: 周期转账规则与自动入账开关
+module: recurring
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - accounts-two
+  - categories-expense
+steps:
+  - launch:
+      route: /recurring/edit
+      cold: true
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 转账
+    expect:
+      visible:
+        - 转出账户
+        - 转入账户
+    shot: recurring-transfer
+  - swipe:
+      direction: up
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 自动入账
+  - assert_visible:
+      visible:
+        - 自动入账
+        - 关闭后到期不自动记账，需在待确认列表手动记入
+    shot: recurring-auto-toggle
+  - tap:
+      point: [1080, 2060]
+  - sleep:
+      ms: 400
+  - shot: recurring-auto-off
+ui_review:
+  surfaces:
+    - recurring-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - expand-collapse
+    - button-feedback

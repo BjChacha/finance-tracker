@@ -1,0 +1,43 @@
+schema: ft.ui-case/v1
+id: J-REPORT-07
+title: 报告页 空态/长报告/加载态静态与动态检视
+module: reports
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - reports-empty
+steps:
+  - launch:
+      route: /reports
+  - wait_for:
+      text: 消费报告
+  - sleep:
+      ms: 400
+  - shot: reports-empty-static
+  - launch:
+      route: /reports/detail?period=month&key=2026-11
+      cold: true
+  - wait_for:
+      text: 本期报告还没生成
+  - sleep:
+      ms: 300
+  - shot: report-detail-empty-static
+ui_review:
+  surfaces:
+    - reports-sheet
+    - report-detail
+  static:
+    - empty-state
+    - loading-state
+    - error-state
+    - alignment
+    - truncation
+    - long-text
+    - contrast
+    - safe-area
+  dynamic:
+    - loading-transition
+    - chart-enter

@@ -1,0 +1,74 @@
+schema: ft.ui-case/v1
+id: J-STATS-05
+title: 趋势/月度对比/星期分布/消费日历卡片渲染
+module: stats
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - transactions-two-periods
+steps:
+  - launch:
+      route: /stats
+  - wait_for:
+      text: 分类分析
+  - sleep:
+      ms: 600
+  - scroll_to:
+      text: 收支走势
+  - wait_for:
+      text: 收支走势
+  - sleep:
+      ms: 500
+  - shot: stats-trend
+  - scroll_to:
+      text: 月度收支
+  - wait_for:
+      text: 月度收支
+  - sleep:
+      ms: 500
+  - assert_visible:
+      visible:
+        - 月度收支
+    shot: stats-monthly
+  - scroll_to:
+      text: 星期分布
+  - wait_for:
+      text: 星期分布
+  - assert_visible:
+      visible:
+        - 星期分布
+        - text_contains: 工作日日均
+        - text_contains: 周末日均
+  - scroll_to:
+      text_contains: 周末占比
+  - assert_visible:
+      visible:
+        - text_contains: 周末占比
+  - sleep:
+      ms: 500
+  - shot: stats-weekday
+  - scroll_to:
+      text: 消费日历
+  - wait_for:
+      text: 消费日历
+  - assert_visible:
+      visible:
+        - 消费日历
+  - sleep:
+      ms: 500
+  - shot: stats-calendar-two
+  - swipe:
+      direction: down
+      distance: 500
+ui_review:
+  surfaces:
+    - stats-sheet
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - overflow
+  dynamic:
+    - chart-enter
+    - list-scroll

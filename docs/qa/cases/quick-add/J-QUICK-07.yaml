@@ -1,0 +1,61 @@
+schema: ft.ui-case/v1
+id: J-QUICK-07
+title: 原生记账键盘遮罩原地淡入淡出与面板位移
+module: quick-add
+type: ui-dynamic
+priority: P1
+device: emulator
+tags:
+  - motion
+  - mask
+preconditions:
+  - quick-add-warm
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 700
+  - capture_motion:
+      name: keypad-open-motion
+      check: scrim-fade-in-place
+      trigger: adb shell input tap 1073 2439
+      duration_ms: 2000
+      delay_ms: 450
+    shot: keypad-open-settled
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 400
+  - capture_motion:
+      name: keypad-close-motion
+      check: scrim-fade-in-place
+      trigger: adb shell input keyevent 4
+      duration_ms: 1800
+      delay_ms: 450
+    shot: keypad-close-settled
+  - wait_for:
+      text: 流水
+      timeout_ms: 4000
+  - assert_absent:
+      visible:
+        - btn1
+  - assert_visible:
+      visible:
+        - 流水
+        - 记一笔
+ui_review:
+  surfaces:
+    - native-keypad
+    - ledger
+  static:
+    - alignment
+    - contrast
+    - safe-area
+    - z-order
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - mask-fade

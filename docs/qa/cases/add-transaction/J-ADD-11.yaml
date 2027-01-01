@@ -1,0 +1,65 @@
+schema: ft.ui-case/v1
+id: J-ADD-11
+title: 表单日期与时间选择器
+module: add-transaction
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - accounts-present
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text_contains: 2026/
+    shot: form-date-picker
+  - sleep:
+      ms: 400
+  - shot: form-date-picker-open
+  - assert_visible:
+      visible:
+        - OK
+        - CANCEL
+  - tap:
+      text: CANCEL
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - 保存
+  - tap:
+      text_contains: ":"
+    shot: form-time-picker
+  - sleep:
+      ms: 400
+  - shot: form-time-picker-open
+  - assert_visible:
+      visible:
+        - OK
+        - CANCEL
+  - tap:
+      text: CANCEL
+  - sleep:
+      ms: 300
+  - assert_visible:
+      visible:
+        - 保存
+ui_review:
+  surfaces:
+    - transaction-form
+    - date-picker
+    - time-picker
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - safe-area
+    - overflow
+  dynamic:
+    - dialog-pop
+    - button-feedback

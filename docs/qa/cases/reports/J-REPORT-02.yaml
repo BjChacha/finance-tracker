@@ -1,0 +1,55 @@
+schema: ft.ui-case/v1
+id: J-REPORT-02
+title: 无报告空态与生成 AI 报告
+module: reports
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - reports-empty
+  - transactions-present
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /reports
+  - wait_for:
+      text: 消费报告
+  - sleep:
+      ms: 400
+  - shot: reports-empty
+  - assert_visible:
+      visible:
+        - text_contains: 还没有报告
+  - launch:
+      route: /reports/detail?period=month&key=2026-12
+      cold: true
+  - wait_for:
+      text: 本期报告还没生成
+  - assert_visible:
+      visible:
+        - 本期报告还没生成
+        - 生成 AI 报告
+    shot: report-detail-empty
+  - tap:
+      text: 生成 AI 报告
+    shot: report-generating
+  - wait_for:
+      text: 本期消费情绪
+      timeout_ms: 65000
+  - sleep:
+      ms: 500
+  - shot: report-generated
+ui_review:
+  surfaces:
+    - reports-sheet
+    - report-detail
+  static:
+    - empty-state
+    - loading-state
+    - error-state
+    - alignment
+    - contrast
+  dynamic:
+    - loading-transition
+    - chart-enter
+    - toast

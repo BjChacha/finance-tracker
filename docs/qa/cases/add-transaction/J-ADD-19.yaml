@@ -1,0 +1,63 @@
+schema: ft.ui-case/v1
+id: J-ADD-19
+title: 记一笔 键盘弹出遮挡/保存状态
+module: add-transaction
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - keyboard
+preconditions:
+  - accounts-present
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 点击填写备注
+  - tap:
+      text: 点击填写备注
+  - sleep:
+      ms: 500
+  - shot: add-keyboard-visible
+  - back: true
+  - sleep:
+      ms: 500
+  - assert_visible:
+      visible:
+        - 保存
+    shot: add-keyboard-hidden
+  - tap:
+      text: 保存
+    shot: add-save-state-toast
+  - sleep:
+      ms: 800
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: "-¥25.00"
+      timeout_ms: 8000
+  - shot: add-save-state-ledger
+ui_review:
+  surfaces:
+    - transaction-form
+  static:
+    - keyboard-occlusion
+    - error-state
+    - loading-state
+    - contrast
+    - alignment
+    - safe-area
+  dynamic:
+    - keyboard-occlusion
+    - loading-transition
+    - toast

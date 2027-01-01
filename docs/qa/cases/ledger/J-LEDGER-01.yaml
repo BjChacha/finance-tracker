@@ -1,0 +1,48 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-01
+title: 流水页今日汇总/按日分组/折叠展开
+module: ledger
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - transactions-present
+steps:
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 600
+  - shot: ledger-home
+  - assert_visible:
+      visible:
+        - 今日
+        - text_contains: 收入
+        - text_contains: 支出
+  - tap:
+      text_contains: 笔
+    shot: ledger-day-collapsed
+  - tap:
+      text_contains: 笔
+    shot: ledger-day-expanded
+  - swipe:
+      direction: up
+    shot: ledger-scrolled
+ui_review:
+  surfaces:
+    - ledger-tab
+    - transaction-row
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - safe-area
+    - overflow
+  dynamic:
+    - expand-collapse
+    - list-scroll
+    - tab-slide

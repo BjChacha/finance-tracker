@@ -1,0 +1,135 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-01
+title: 导入账单 选文件→格式→列映射→数据映射→预览→完成
+module: import
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+preconditions:
+  - import-csv-file-present
+steps:
+  - launch:
+      route: /profile
+      cold: true
+  - wait_for:
+      text: 我的
+  - swipe:
+      direction: up
+      distance: 900
+  - swipe:
+      direction: up
+      distance: 900
+  - swipe:
+      direction: up
+      distance: 900
+  - wait_for:
+      text: 数据导入
+  - tap:
+      text: 数据导入
+  - wait_for:
+      text: 选择账单文件
+  - sleep:
+      ms: 500
+  - shot: import-step0
+  - assert_visible:
+      visible:
+        - 选文件
+        - 选格式
+        - 列映射
+        - 数据映射
+        - 预览
+        - 完成
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-import.csv
+      timeout_ms: 10000
+  - tap:
+      text: qa-import.csv
+    shot: import-picking
+  - wait_for:
+      text: 识别到以下格式
+      timeout_ms: 10000
+  - sleep:
+      ms: 400
+  - shot: import-step1-format
+  - tap:
+      text: 下一步
+    shot: import-step2-columns
+  - wait_for:
+      text: 分类映射
+      timeout_ms: 10000
+  - assert_visible:
+      visible:
+        - 分类 / 账户映射
+        - 分类映射
+        - 账户映射
+  - tap:
+      text: 下一步
+    shot: import-step3-mapping
+  - wait_for:
+      text: 数据预览
+      timeout_ms: 10000
+  - sleep:
+      ms: 400
+  - shot: import-step4-preview
+  - assert_visible:
+      visible:
+        - text_contains: 新增
+        - text_contains: 疑似重复
+        - text_contains: 错误
+  - tap:
+      text: 确认导入
+    shot: import-importing
+  - wait_for:
+      text: 导入完成
+      timeout_ms: 15000
+  - sleep:
+      ms: 400
+  - shot: import-step5-done
+  - tap:
+      desc: 完成
+    expect:
+      visible:
+        - 我的
+ui_review:
+  surfaces:
+    - import-wizard
+    - import-step0
+    - import-step1
+    - import-step2
+    - import-step3
+    - import-step4
+    - import-step5
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - overflow
+    - keyboard-occlusion
+    - loading-state
+    - error-state
+  dynamic:
+    - loading-transition
+    - tab-slide
+    - expand-collapse
+    - dialog-pop
+    - list-scroll
+    - button-feedback

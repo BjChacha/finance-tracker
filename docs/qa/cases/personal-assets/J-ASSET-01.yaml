@@ -1,0 +1,87 @@
+schema: ft.ui-case/v1
+id: J-ASSET-01
+title: 资产页空态/新增入口与新增资产保存
+module: personal-assets
+type: journey
+priority: P0
+device: emulator
+tags:
+  - smoke
+  - empty-state
+preconditions:
+  - assets-empty
+steps:
+  - launch:
+      route: /personal-assets
+      cold: true
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 500
+  - shot: assets-empty
+  - assert_visible:
+      visible:
+        - 还没有资产
+        - 新增资产
+        - 从支出发现
+  - tap:
+      text: 新增资产
+    expect:
+      visible:
+        - 名称
+        - 取得成本
+    shot: asset-editor-new
+  - sleep:
+      ms: 300
+  - tap:
+      id: asset-name-input
+    shot: asset-name-focus
+  - input:
+      target:
+        id: asset-name-input
+      text: 相机
+  - tap:
+      text_contains: 类别
+    shot: asset-category-grid
+  - tap:
+      text_contains: 数码
+    shot: asset-category-selected
+  - tap:
+      id: asset-quantity-input
+    shot: asset-qty-focus
+  - input:
+      target:
+        id: asset-quantity-input
+      text: "1"
+  - tap:
+      id: asset-cost-input
+    shot: asset-cost-focus
+  - input:
+      target:
+        id: asset-cost-input
+      text: "5999"
+  - tap:
+      text: 保存
+    expect:
+      visible:
+        - text_contains: 相机
+    shot: assets-saved
+ui_review:
+  surfaces:
+    - assets-tab
+    - asset-editor
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - touch-target
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - tab-slide
+    - keyboard-occlusion
+    - button-feedback
+    - toast

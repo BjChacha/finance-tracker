@@ -1,0 +1,42 @@
+schema: ft.ui-case/v1
+id: J-UPDATE-04
+title: 检查更新失败与下载取消
+module: update
+type: negative
+priority: P2
+device: emulator
+tags:
+  - network
+preconditions:
+  - network-offline
+steps:
+  - launch:
+      route: /update
+  - wait_for:
+      text: 检查更新
+  - sleep:
+      ms: 1200
+  - shot: update-check-failed
+  - assert_visible:
+      visible:
+        - 检查失败，请稍后重试
+        - 立即检查
+  - tap:
+      text: 立即检查
+    shot: update-retry
+  - sleep:
+      ms: 1000
+  - shot: update-retry-failed
+ui_review:
+  surfaces:
+    - update-page
+  static:
+    - error-state
+    - alignment
+    - truncation
+    - contrast
+    - long-text
+    - touch-target
+  dynamic:
+    - loading-transition
+    - button-feedback

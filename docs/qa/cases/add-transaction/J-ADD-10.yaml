@@ -1,0 +1,55 @@
+schema: ft.ui-case/v1
+id: J-ADD-10
+title: 账户选择 展开列表/搜索/无匹配/收起
+module: add-transaction
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - accounts-many
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - swipe:
+      direction: up
+  - tap:
+      text_contains: 个账户
+    expect:
+      visible:
+        - 搜索账户
+        - 收起
+    shot: account-expanded
+  - input:
+      target:
+        text: 搜索账户
+      text: zzz
+  - sleep:
+      ms: 300
+  - shot: account-search-none
+  - assert_visible:
+      visible:
+        - 无匹配账户
+  - tap:
+      text: 收起
+    expect:
+      absent:
+        - 搜索账户
+    shot: account-collapsed
+ui_review:
+  surfaces:
+    - transaction-form
+    - account-picker
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - empty-state
+  dynamic:
+    - expand-collapse
+    - keyboard-occlusion
+    - button-feedback

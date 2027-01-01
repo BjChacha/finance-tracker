@@ -1,0 +1,53 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-05
+title: 快捷表单内重新打开原生小键盘改金额
+module: quick-add
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - quick-add-form-open
+steps:
+  - wait_for:
+      text: 保存
+      timeout_ms: 8000
+  - sleep:
+      ms: 300
+  - shot: quick-add-before-reedit
+  - tap:
+      text: "12.00"
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - shot: keypad-reedit
+  - tap:
+      id: btnC
+  - tap:
+      id: btn9
+  - tap:
+      id: btn9
+  - tap:
+      id: btnOk
+  - wait_for:
+      text: 保存
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - shot: quick-add-after-reedit
+  - assert_visible:
+      visible:
+        - text_contains: "9"
+ui_review:
+  surfaces:
+    - transaction-form
+    - native-keypad
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - sheet-handoff
+    - button-feedback

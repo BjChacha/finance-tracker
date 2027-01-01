@@ -1,0 +1,133 @@
+schema: ft.ui-case/v1
+id: J-PROJ-05
+title: 项目复盘生成与空项目守卫
+module: projects
+type: branch
+priority: P2
+device: emulator
+preconditions:
+  - projects-with-tx
+  - projects-present
+  - deepseek-key-present
+steps:
+  - launch:
+      route: /projects
+  - wait_for:
+      text: 项目管理
+  - sleep:
+      ms: 400
+  - tap:
+      text: 2026 旅行
+  - wait_for:
+      text: 归集更多交易
+  - sleep:
+      ms: 2500
+  - swipe:
+      direction: up
+  - wait_for:
+      text: 项目复盘
+  - assert_visible:
+      visible:
+        - 项目还没有交易，无法生成复盘
+        - 生成项目复盘
+    shot: project-review-empty
+  - launch:
+      route: /projects
+      cold: true
+  - wait_for:
+      text: 项目管理
+  - wait_for:
+      text: 装修计划
+  - sleep:
+      ms: 1200
+  - tap:
+      desc: 装修计划 项目详情
+  - wait_for:
+      text: 归集更多交易
+  - sleep:
+      ms: 3000
+  - shot: project-review-detail-top
+  - swipe:
+      direction: up
+      distance: 700
+      target:
+        text: 归集更多交易
+  - sleep:
+      ms: 600
+  - wait_for:
+      text: 每日支出
+  - swipe:
+      direction: up
+      distance: 700
+      target:
+        text: 每日支出
+        index: 0
+  - sleep:
+      ms: 600
+  - wait_for:
+      text: Top 支出
+  - swipe:
+      direction: up
+      distance: 650
+      target:
+        text: Top 支出
+  - sleep:
+      ms: 600
+  - swipe:
+      direction: up
+      distance: 500
+      target:
+        text: Top 支出
+  - sleep:
+      ms: 500
+  - wait_for:
+      text: 项目复盘
+  - swipe:
+      direction: up
+      distance: 400
+      target:
+        text: 项目复盘
+  - sleep:
+      ms: 500
+  - assert_visible:
+      visible:
+        - 项目复盘
+        - 生成项目复盘
+    shot: project-review-pending
+  - tap:
+      text: 生成项目复盘
+  - shot: project-review-generating
+  - wait_for:
+      text: 成本结构
+      timeout_ms: 65000
+  - assert_visible:
+      visible:
+        - 成本结构
+  - scroll_to:
+      text: 最大意外
+  - assert_visible:
+      visible:
+        - 最大意外
+    shot: project-review-result
+  - scroll_to:
+      text: 重新生成复盘
+  - wait_for:
+      text_contains: 生成于
+  - assert_visible:
+      visible:
+        - text_contains: 生成于
+        - 重新生成复盘
+    shot: project-review-result-bottom
+ui_review:
+  surfaces:
+    - project-detail
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - loading-state
+    - error-state
+  dynamic:
+    - loading-transition
+    - toast
+    - chart-enter

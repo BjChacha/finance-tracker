@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://finance-tracker.local/schema/ui-case-v1.json",
+  "title": "Finance Tracker UI Case",
+  "type": "object",
+  "required": ["schema", "id", "title", "module", "type", "priority", "device", "steps", "ui_review"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "ft.ui-case/v1" },
+    "id": { "type": "string", "pattern": "^J-[A-Z0-9]+-[0-9]{2}$" },
+    "title": { "type": "string", "minLength": 1 },
+    "module": { "type": "string" },
+    "type": { "enum": ["journey", "branch", "negative", "ui-static", "ui-dynamic", "real-device"] },
+    "priority": { "enum": ["P0", "P1", "P2"] },
+    "device": { "enum": ["emulator", "real-device"] },
+    "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "preconditions": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "string" },
+    "ui_review": {
+      "type": "object",
+      "required": ["surfaces", "static", "dynamic"],
+      "additionalProperties": false,
+      "properties": {
+        "surfaces": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "static": { "type": "array", "items": { "type": "string" } },
+        "dynamic": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "text_contains": { "type": "string" },
+        "desc": { "type": "string" },
+        "id": { "type": "string" },
+        "index": { "type": "integer", "minimum": 0 },
+        "point": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "absent": { "type": "boolean" }
+      },
+      "anyOf": [
+        { "required": ["text"] },
+        { "required": ["text_contains"] },
+        { "required": ["desc"] },
+        { "required": ["id"] },
+        { "required": ["point"] }
+      ]
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/selector" }] } },
+        "absent": { "type": "array", "items": { "type": "string" } },
+        "equals": { "type": "string" },
+        "contains": { "type": "string" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "launch": {
+          "type": "object",
+          "required": ["route"],
+          "additionalProperties": false,
+          "properties": { "route": { "type": "string" }, "cold": { "type": "boolean" } }
+        },
+        "tap": { "$ref": "#/$defs/selector" },
+        "long_press": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "text_contains": { "type": "string" },
+            "desc": { "type": "string" }, "id": { "type": "string" },
+            "index": { "type": "integer" }, "point": { "type": "array", "items": { "type": "integer" } },
+            "duration_ms": { "type": "integer" }
+          }
+        },
+        "input": {
+          "type": "object",
+          "required": ["text"],
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" },
+            "target": { "$ref": "#/$defs/selector" }
+          }
+        },
+        "clear_text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "text": { "type": "string" }, "desc": { "type": "string" }, "id": { "type": "string" }, "point": { "type": "array", "items": { "type": "integer" } } }
+        },
+        "back": { "const": true },
+        "swipe": {
+          "type": "object",
+          "required": ["direction"],
+          "additionalProperties": false,
+          "properties": {
+            "direction": { "enum": ["up", "down", "left", "right"] },
+            "target": { "$ref": "#/$defs/selector" },
+            "distance": { "type": "integer", "minimum": 1 },
+            "duration_ms": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "scroll_to": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "text_contains": { "type": "string" },
+            "desc": { "type": "string" }, "id": { "type": "string" },
+            "index": { "type": "integer", "minimum": 0 },
+            "direction": { "enum": ["up", "down"] },
+            "distance": { "type": "integer", "minimum": 1 },
+            "duration_ms": { "type": "integer", "minimum": 100, "maximum": 5000 },
+            "settle_ms": { "type": "integer", "minimum": 0, "maximum": 5000 },
+            "max_swipes": { "type": "integer", "minimum": 1, "maximum": 30 },
+            "margin_top": { "type": "integer", "minimum": 0 },
+            "margin_bottom": { "type": "integer", "minimum": 0 }
+          },
+          "anyOf": [{ "required": ["text"] }, { "required": ["text_contains"] }, { "required": ["desc"] }, { "required": ["id"] }]
+        },
+        "wait_for": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "text_contains": { "type": "string" },
+            "desc": { "type": "string" }, "id": { "type": "string" },
+            "timeout_ms": { "type": "integer" }, "absent": { "type": "boolean" }
+          },
+          "anyOf": [{ "required": ["text"] }, { "required": ["text_contains"] }, { "required": ["desc"] }, { "required": ["id"] }]
+        },
+        "assert_visible": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "text_contains": { "type": "string" },
+            "desc": { "type": "string" }, "id": { "type": "string" },
+            "visible": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/selector" }] } }
+          }
+        },
+        "assert_absent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "text_contains": { "type": "string" },
+            "desc": { "type": "string" }, "id": { "type": "string" },
+            "visible": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/selector" }] } }
+          }
+        },
+        "assert_text": {
+          "type": "object",
+          "required": ["target"],
+          "additionalProperties": false,
+          "properties": {
+            "target": { "$ref": "#/$defs/selector" },
+            "equals": { "type": "string" },
+            "contains": { "type": "string" }
+          }
+        },
+        "sleep": { "type": "object", "required": ["ms"], "additionalProperties": false, "properties": { "ms": { "type": "integer" } } },
+        "shot": { "type": "string" },
+        "shell": { "type": "string" },
+        "capture_motion": {
+          "type": "object",
+          "required": ["name", "trigger"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+            "trigger": { "type": "string", "minLength": 1 },
+            "check": { "enum": ["scrim-fade-in-place"] },
+            "duration_ms": { "type": "integer", "minimum": 500, "maximum": 15000 },
+            "delay_ms": { "type": "integer", "minimum": 0, "maximum": 5000 }
+          }
+        },
+        "expect": { "$ref": "#/$defs/expect" },
+        "wait_ms": { "type": "integer" }
+      }
+    }
+  }
+}

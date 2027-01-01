@@ -1,0 +1,36 @@
+schema: ft.ui-case/v1
+id: J-BUDGET-06
+title: 预算空态/超支/接近超支/长分类名静态检视
+module: budgets
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - budgets-empty
+steps:
+  - launch:
+      route: /budgets
+  - wait_for:
+      text: 预算
+  - sleep:
+      ms: 400
+  - shot: budget-empty-state
+  - assert_visible:
+      visible:
+        - 还没有设置预算
+ui_review:
+  surfaces:
+    - budgets-sheet
+  static:
+    - empty-state
+    - overlap
+    - truncation
+    - long-text
+    - alignment
+    - contrast
+    - safe-area
+  dynamic:
+    - sheet-enter
+    - dialog-pop

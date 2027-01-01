@@ -1,0 +1,82 @@
+schema: ft.ui-case/v1
+id: J-ASSET-07
+title: 标记出售 手动记一笔与关联已有收入
+module: personal-assets
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - assets-present
+  - income-present
+steps:
+  - launch:
+      route: /personal-assets
+  - wait_for:
+      text: 资产
+  - sleep:
+      ms: 400
+  - tap:
+      text_contains: 相机
+    expect:
+      visible:
+        - 标记出售
+    shot: asset-detail-sell
+  - tap:
+      text: 标记出售
+    expect:
+      visible:
+        - 手动记一笔
+        - 关联已有收入
+    shot: asset-sell-panel
+  - assert_visible:
+      visible:
+        - 出售日期
+        - 出售所得
+        - 确认出售
+  - tap:
+      text: 关联已有收入
+  - wait_for:
+      text: 出售相机 ¥5,000.00
+  - assert_visible:
+      visible:
+        - 出售相机 ¥5,000.00
+    shot: asset-sell-link
+  - tap:
+      text: 出售相机 ¥5,000.00
+  - wait_for:
+      text: 用这笔收入标记出售
+  - expect:
+      visible:
+        - 用这笔收入标记出售
+        - text_contains: 将以此交易的金额与日期标记该资产为已出售。
+        - 取消
+        - 确认
+    shot: asset-sell-link-confirm
+  - tap:
+      text: 取消
+  - tap:
+      text: 手动记一笔
+  - wait_for:
+      text: 确认出售
+  - assert_visible:
+      visible:
+        - 出售日期
+        - 出售所得
+        - 确认出售
+    shot: asset-sell-manual
+ui_review:
+  surfaces:
+    - asset-detail
+    - asset-sell-panel
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+    - safe-area
+  dynamic:
+    - expand-collapse
+    - tab-slide
+    - keyboard-occlusion
+    - list-scroll

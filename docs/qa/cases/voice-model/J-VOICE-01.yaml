@@ -1,0 +1,47 @@
+schema: ft.ui-case/v1
+id: J-VOICE-01
+title: 离线语音模型 未安装状态与下载流程
+module: voice-model
+type: journey
+priority: P0
+device: emulator
+preconditions:
+  - voice-model-missing
+  - network-online
+steps:
+  - launch:
+      route: /voice-model
+      cold: true
+  - wait_for:
+      text: 离线语音模型
+  - sleep:
+      ms: 800
+  - shot: voice-unsupported-or-missing
+  - assert_visible:
+      visible:
+        - 模型状态
+        - 未安装
+        - 占用空间
+        - 下载本地离线语音模型
+        - text_contains: 约 160–226 MB
+  - tap:
+      text: 下载模型
+    shot: voice-downloading
+  - sleep:
+      ms: 1200
+  - shot: voice-download-progress
+ui_review:
+  surfaces:
+    - voice-model
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - safe-area
+    - loading-state
+    - error-state
+  dynamic:
+    - loading-transition
+    - button-feedback
+    - toast

@@ -1,0 +1,88 @@
+schema: ft.ui-case/v1
+id: J-ADD-09
+title: 分类选择 搜索/无匹配/创建新分类
+module: add-transaction
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - categories-expense
+steps:
+  - launch:
+      route: /add-transaction?amount=2500&currency=CNY&type=expense
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 300
+  - tap:
+      text: 全部分类
+    expect:
+      visible:
+        - 搜索分类
+        - 餐饮
+    shot: category-all-sheet
+  - input:
+      text: 餐
+  - sleep:
+      ms: 400
+  - shot: category-search
+  - assert_visible:
+      visible:
+        - 正餐
+  - input:
+      text: zzz不存在
+  - sleep:
+      ms: 400
+  - shot: category-search-none
+  - assert_visible:
+      visible:
+        - text_contains: 创建「zzz不存在」
+  - back: true
+  - sleep:
+      ms: 400
+  - shot: category-keyboard-hidden
+  - tap:
+      text_contains: 创建「zzz不存在」
+    wait_ms: 800
+  - wait_for:
+      text: 保存
+  - sleep:
+      ms: 400
+  - assert_visible:
+      visible:
+        - zzz不存在
+    shot: category-created-selected
+  - tap:
+      text: 保存
+    shot: category-created-saved-toast
+  - sleep:
+      ms: 800
+  - launch:
+      route: /ledger
+      cold: true
+  - wait_for:
+      text: 流水
+  - wait_for:
+      text_contains: zzz不存在
+      timeout_ms: 8000
+  - assert_visible:
+      visible:
+        - text_contains: -¥25.00
+    shot: category-created-ledger
+ui_review:
+  surfaces:
+    - transaction-form
+    - category-picker
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - keyboard-occlusion
+    - safe-area
+    - empty-state
+  dynamic:
+    - sheet-enter
+    - sheet-exit
+    - keyboard-occlusion
+    - list-scroll
+    - toast

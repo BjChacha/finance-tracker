@@ -1,0 +1,42 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-03
+title: 原生小键盘 空表达式与 0 阻止并反馈
+module: quick-add
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - quick-add-cold
+steps:
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - tap:
+      id: btnOk
+    expect:
+      visible:
+        - 金额无效
+    shot: keypad-empty-blocked
+  - tap:
+      id: btn0
+    shot: keypad-zero-typed
+  - tap:
+      id: btnOk
+    expect:
+      visible:
+        - 金额不能为 0
+    shot: keypad-zero-blocked
+ui_review:
+  surfaces:
+    - native-keypad
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - touch-target
+  dynamic:
+    - button-feedback
+    - toast

@@ -1,0 +1,62 @@
+schema: ft.ui-case/v1
+id: J-ADD-03
+title: 记一笔 负金额确认切换为收入
+module: add-transaction
+type: branch
+priority: P1
+device: emulator
+steps:
+  - launch:
+      route: /add-transaction
+  - wait_for:
+      text: OK
+  - sleep:
+      ms: 300
+  - tap:
+      text: "2"
+  - tap:
+      text: −
+  - tap:
+      text: "5"
+  - tap:
+      text: OK
+  - wait_for:
+      text: 金额为负
+  - shot: add-negative-dialog
+  - assert_visible:
+      visible:
+        - 金额为负，是否切换为「收入」？
+  - tap:
+      text: 取消
+    shot: add-negative-cancel
+  - sleep:
+      ms: 300
+  - wait_for:
+      text: OK
+  - tap:
+      text: OK
+  - wait_for:
+      text: 金额为负
+  - tap:
+      text: 确认
+    expect:
+      visible:
+        - 保存
+        - 收入
+    wait_ms: 6000
+  - wait_for:
+      text_contains: "3.00"
+      timeout_ms: 6000
+  - shot: add-negative-switch-income
+ui_review:
+  surfaces:
+    - amount-keypad
+    - dialog
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - long-text
+  dynamic:
+    - dialog-pop
+    - sheet-handoff

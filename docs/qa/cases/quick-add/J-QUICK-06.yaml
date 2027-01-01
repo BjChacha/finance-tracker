@@ -1,0 +1,48 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-06
+title: 快捷记一笔 热启动交接/重复 handoffId 去重
+module: quick-add
+type: branch
+priority: P2
+device: emulator
+tags:
+  - handoff
+preconditions:
+  - quick-add-warm
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 300
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - tap:
+      id: btn1
+  - tap:
+      id: btnOk
+  - wait_for:
+      text: 保存
+      timeout_ms: 8000
+  - sleep:
+      ms: 400
+  - shot: quick-add-warm-form
+  - shell: adb shell am start -a android.intent.action.VIEW -d "finance-tracker://quick-add-transaction?amount=100&currency=CNY&type=expense&handoffId=dup-test-001"
+  - sleep:
+      ms: 800
+  - shot: quick-add-dup-handoff
+ui_review:
+  surfaces:
+    - native-keypad
+    - quick-add-screen
+  static:
+    - alignment
+    - contrast
+    - safe-area
+  dynamic:
+    - sheet-handoff
+    - sheet-enter
+    - sheet-exit

@@ -1,0 +1,67 @@
+schema: ft.ui-case/v1
+id: J-PROJ-03
+title: 项目编辑/状态切换/归档
+module: projects
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - projects-present
+steps:
+  - launch:
+      route: /projects
+  - wait_for:
+      text: 项目管理
+  - sleep:
+      ms: 400
+  - tap:
+      text: 编辑
+  - wait_for:
+      text: 编辑项目
+  - shot: project-editor-edit
+  - tap:
+      text: 已结项
+  - shot: project-status-done
+  - tap:
+      text: 保存
+  - wait_for:
+      text_contains: 已结项 2
+  - shot: project-status-saved
+  - tap:
+      desc: 已结项
+  - wait_for:
+      text: 2026 旅行
+  - tap:
+      desc: 归档 2026 旅行
+  - wait_for:
+      text: 归档「2026 旅行」
+  - expect:
+      visible:
+        - 归档「2026 旅行」
+        - text_contains: 归档后该项目不可再选择，历史交易保留。
+        - 取消
+        - 归档
+    shot: project-archive
+  - tap:
+      desc: 归档
+  - wait_for:
+      text_contains: 已归档 1
+  - tap:
+      desc: 已归档
+  - wait_for:
+      text: 2026 旅行
+  - shot: project-archived
+ui_review:
+  surfaces:
+    - projects-sheet
+    - project-editor
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - dialog-pop
+    - tab-slide
+    - button-feedback

@@ -1,0 +1,63 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-03
+title: 导入 取消选择文件与未识别格式提示
+module: import
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - import-unsupported-file
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - tap:
+      desc: 选择账单文件
+  - wait_for:
+      desc: Show roots
+      timeout_ms: 5000
+  - tap:
+      desc: Show roots
+  - sleep:
+      ms: 600
+  - tap:
+      point:
+        - 441
+        - 724
+  - sleep:
+      ms: 800
+  - wait_for:
+      text: qa-unsupported.txt
+      timeout_ms: 10000
+    shot: import-pick-file
+  - tap:
+      text: qa-unsupported.txt
+  - sleep:
+      ms: 800
+  - shot: import-picker-result
+  - wait_for:
+      text: 出错了
+      timeout_ms: 8000
+  - shot: import-unsupported-dialog
+  - assert_visible:
+      visible:
+        - text_contains: 未识别到可用的导入格式
+        - 知道了
+  - tap:
+      text: 知道了
+ui_review:
+  surfaces:
+    - import-step0
+    - dialog
+  static:
+    - error-state
+    - alignment
+    - contrast
+    - long-text
+    - touch-target
+  dynamic:
+    - dialog-pop
+    - loading-transition

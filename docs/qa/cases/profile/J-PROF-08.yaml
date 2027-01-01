@@ -1,0 +1,51 @@
+schema: ft.ui-case/v1
+id: J-PROF-08
+title: 深色/浅色主题与安全区横向静态检视
+module: profile
+type: ui-static
+priority: P2
+device: emulator
+tags:
+  - theme
+steps:
+  - launch:
+      route: /profile
+  - wait_for:
+      text: 我的
+  - sleep:
+      ms: 400
+  - shot: profile-dark
+  - launch:
+      route: /appearance
+  - wait_for:
+      text: 外观
+  - tap:
+      text: 浅色 · 暖纸
+  - shot: appearance-light
+  - launch:
+      route: /profile
+  - sleep:
+      ms: 400
+  - shot: profile-light
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - sleep:
+      ms: 400
+  - shot: ledger-light
+ui_review:
+  surfaces:
+    - profile
+    - ledger-tab
+    - appearance
+  static:
+    - contrast
+    - alignment
+    - safe-area
+    - truncation
+    - overlap
+    - touch-target
+  dynamic:
+    - tab-slide
+    - list-scroll

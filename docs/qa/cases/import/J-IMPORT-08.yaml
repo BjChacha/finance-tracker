@@ -1,0 +1,43 @@
+schema: ft.ui-case/v1
+id: J-IMPORT-08
+title: 导入向导 步骤条/预览表格溢出/空状态静态检视
+module: import
+type: ui-static
+priority: P1
+device: emulator
+tags:
+  - empty-state
+preconditions:
+  - import-csv-file-present
+steps:
+  - launch:
+      route: /import
+  - wait_for:
+      text: 数据导入
+  - sleep:
+      ms: 400
+  - shot: import-step0-static
+  - launch:
+      route: /import/history
+  - wait_for:
+      text: 导入历史
+  - sleep:
+      ms: 400
+  - shot: import-history-empty-static
+ui_review:
+  surfaces:
+    - import-wizard
+    - import-step0
+    - import-history
+  static:
+    - empty-state
+    - alignment
+    - truncation
+    - overlap
+    - overflow
+    - contrast
+    - touch-target
+    - safe-area
+  dynamic:
+    - tab-slide
+    - list-scroll

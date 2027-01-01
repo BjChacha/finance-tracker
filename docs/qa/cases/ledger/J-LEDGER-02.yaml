@@ -1,0 +1,33 @@
+schema: ft.ui-case/v1
+id: J-LEDGER-02
+title: 流水页待确认支付通知胶囊进入收件箱
+module: ledger
+type: journey
+priority: P1
+device: emulator
+preconditions:
+  - capture-pending
+steps:
+  - launch:
+      route: /ledger
+  - wait_for:
+      text: 流水
+  - tap:
+      text_contains: 待确认支付通知
+    expect:
+      visible:
+        - 待确认收件箱
+    shot: ledger-capture-pill
+  - back: true
+ui_review:
+  surfaces:
+    - ledger-tab
+    - capture-inbox
+  static:
+    - alignment
+    - truncation
+    - contrast
+    - touch-target
+  dynamic:
+    - sheet-enter
+    - sheet-exit

@@ -1,0 +1,32 @@
+schema: ft.ui-case/v1
+id: J-PROF-07
+title: 快捷方式流程绝不弹出智能标签迁移弹窗
+module: profile
+type: negative
+priority: P1
+device: emulator
+preconditions:
+  - legacy-smart-tags
+  - migration-undecided
+steps:
+  - launch:
+      route: /quick-add-transaction?amount=1200&currency=CNY&type=expense
+  - wait_for:
+      text: 记一笔
+  - sleep:
+      ms: 1500
+  - shot: quick-add-no-migration
+  - assert_absent:
+      visible:
+        - 立即转换
+        - 暂不转换
+ui_review:
+  surfaces:
+    - quick-add-screen
+    - smart-tag-migration-dialog
+  static:
+    - safe-area
+    - alignment
+    - contrast
+  dynamic:
+    - dialog-pop

@@ -1,0 +1,46 @@
+﻿schema: ft.ui-case/v1
+id: J-QUICK-04
+title: 原生小键盘 负金额转收入
+module: quick-add
+type: branch
+priority: P1
+device: emulator
+preconditions:
+  - quick-add-cold
+steps:
+  - shell: adb shell am start -n com.anonymous.financetracker/expo.modules.quickkeypad.QuickKeypadActivity
+  - wait_for:
+      id: btn1
+      timeout_ms: 6000
+  - sleep:
+      ms: 300
+  - tap:
+      id: btn2
+  - tap:
+      id: btnSub
+  - tap:
+      id: btn5
+  - tap:
+      id: btnOk
+  - wait_for:
+      text: 记一笔
+      timeout_ms: 8000
+  - sleep:
+      ms: 500
+  - shot: quick-add-income-prefill
+  - assert_visible:
+      visible:
+        - 收入
+        - text_contains: "3.00"
+ui_review:
+  surfaces:
+    - native-keypad
+    - quick-add-screen
+  static:
+    - alignment
+    - contrast
+    - touch-target
+    - keyboard-occlusion
+  dynamic:
+    - sheet-handoff
+    - tab-slide
