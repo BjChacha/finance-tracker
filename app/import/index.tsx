@@ -14,6 +14,7 @@ import { showDialog } from '@/components/dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/Icon';
 import { SingleLineTextInput } from '@/components/single-line-text-input';
+import { navigateBackOrHome } from '@/components/navigation/safe-back';
 import {
   adapterRegistry,
   ImportSession,
@@ -753,7 +754,7 @@ export default function ImportScreen() {
         )}
         <Pressable
           style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-          onPress={() => router.back()}
+          onPress={() => navigateBackOrHome(router)}
         >
           <Text style={[styles.primaryBtnText, { color: colors.onPrimary }]}>{t.finish}</Text>
         </Pressable>

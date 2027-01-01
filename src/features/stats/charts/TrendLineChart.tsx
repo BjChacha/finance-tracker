@@ -5,7 +5,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -13,7 +12,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { LineChart } from 'react-native-gifted-charts';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { useChartDrawAnimation } from '@/components/motion/use-chart-draw-animation';
@@ -28,6 +26,7 @@ import {
   SMOOTH_SAMPLES_PER_SEGMENT,
   smoothSamples,
 } from './smooth-line';
+import { useHorizontalScrubPanResponder } from './use-horizontal-scrub-pan-responder';
 import { dashboardText as copy } from '@/features/dashboard/labels';
 
 export type LinePoint = {
@@ -101,6 +100,11 @@ export function TrendLineChart({
   const selected = points[selectedIndex];
   const currentIndexRef = useRef(selectedIndex);
   currentIndexRef.current = selectedIndex;
+  const scrubRef = useRef<(x: number) => void>(() => {});
+  const scrubHandlers = useHorizontalScrubPanResponder({
+    enabled: !compact && points.length > 1,
+    onScrub: (x) => scrubRef.current(x),
+  });
 
   useEffect(() => {
     if (previousSignatureRef.current === signature) return;
@@ -238,23 +242,7 @@ export function TrendLineChart({
       (x - yAxisLabelWidth - sideSpacing) / Math.max(1e-6, pointSpacing);
     selectIndex(Math.round(ratio));
   };
-
-  const scrubPan = Gesture.Pan()
-    .enabled(!compact && points.length > 1)
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-10, 10])
-    .onStart((event) => {
-      scheduleOnRN(scrubToX, event.x);
-    })
-    .onUpdate((event) => {
-      scheduleOnRN(scrubToX, event.x);
-    });
-  const scrubTap = Gesture.Tap()
-    .enabled(!compact && points.length > 1)
-    .onEnd((event, success) => {
-      if (success) scheduleOnRN(scrubToX, event.x);
-    });
-  const scrubGesture = Gesture.Exclusive(scrubPan, scrubTap);
+  scrubRef.current = scrubToX;
 
   const stepPoint = (delta: number) => {
     selectIndex(selectedIndex + delta);
@@ -360,7 +348,11 @@ export function TrendLineChart({
             endOpacity={0}
             isAnimated={drawAnimation.isAnimated}
             animationDuration={drawAnimation.animationDuration}
-            animateOnDataChange={drawAnimation.isAnimated}
+            // 不使用库的旧/新路径插值 morph：单点路径与多点路径切换时，
+            // gifted-charts 的 pointsWithPaddedRepititions 会生成非法 path（"L"+"M…"），
+            // 触发 react-native-svg PathParser "Invalid number formating character 'M'"。
+            // 周期切换的过渡由本组件自己的 transitionStyle 淡入 + 位移完成。
+            animateOnDataChange={false}
             onDataChangeAnimationDuration={motion.base * 2}
             formatYLabel={(v) => formatCompactYuan(Number(v))}
           />
@@ -379,26 +371,25 @@ export function TrendLineChart({
             />
           ) : null}
           {!compact && points.length > 1 ? (
-            <GestureDetector gesture={scrubGesture}>
-              <View
-                accessible
-                accessibilityRole="adjustable"
-                accessibilityLabel={`${primaryLabel} 趋势图，拖动查看各周期金额`}
-                accessibilityValue={{
-                  text: `${activeSelected.detailLabel ?? activeSelected.label} ${formatCentsWithSymbol(activeSelected.primary)}`,
-                }}
-                accessibilityActions={[
-                  { name: 'increment' },
-                  { name: 'decrement' },
-                ]}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === 'increment') stepPoint(1);
-                  if (event.nativeEvent.actionName === 'decrement')
-                    stepPoint(-1);
-                }}
-                style={StyleSheet.absoluteFill}
-              />
-            </GestureDetector>
+            <View
+              {...scrubHandlers}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={`${primaryLabel} 趋势图，拖动查看各周期金额`}
+              accessibilityValue={{
+                text: `${activeSelected.detailLabel ?? activeSelected.label} ${formatCentsWithSymbol(activeSelected.primary)}`,
+              }}
+              accessibilityActions={[
+                { name: 'increment' },
+                { name: 'decrement' },
+              ]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'increment') stepPoint(1);
+                if (event.nativeEvent.actionName === 'decrement')
+                  stepPoint(-1);
+              }}
+              style={StyleSheet.absoluteFill}
+            />
           ) : null}
         </View>
         {!compact && hasNegative && (

@@ -11,8 +11,8 @@
   </style>
 
   <style name="KeypadAnimation" parent="@android:style/Animation.Activity">
-    <item name="android:windowEnterAnimation">@anim/slide_up</item>
-    <item name="android:windowExitAnimation">@anim/slide_down</item>
+    <item name="android:windowEnterAnimation">@anim/keypad_window_noop</item>
+    <item name="android:windowExitAnimation">@anim/keypad_window_noop</item>
   </style>
 
   <style name="KeypadButton" parent="Widget.AppCompat.Button.Borderless">

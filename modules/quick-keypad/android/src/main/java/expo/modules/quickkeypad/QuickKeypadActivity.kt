@@ -2,6 +2,7 @@ package expo.modules.quickkeypad
 
 import android.app.Activity
 import android.app.ActivityOptions
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.database.sqlite.SQLiteDatabase
@@ -18,10 +19,12 @@ import android.os.Vibrator
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -47,7 +50,10 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
     private lateinit var currencySymbol: TextView
     private lateinit var currencyChevron: ImageView
     private lateinit var auxText: TextView
+    private lateinit var maskView: View
+    private lateinit var keypadPanel: View
     private lateinit var themePalette: QuickKeypadPalette
+    private var exiting: Boolean = false
     private var expr: String = ""
     private var currency: String = "CNY"
     private var hapticLevel: Int = 1
@@ -79,6 +85,24 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
         }
 
         setContentView(R.layout.activity_quick_keypad)
+        maskView = findViewById(R.id.mask)
+        keypadPanel = findViewById(R.id.keypadPanel)
+        if (savedInstanceState != null) {
+            // Returning from process death / configuration change: the window is already on screen,
+            // replaying the entry slide would look like a second open.
+            maskView.alpha = 1f
+            keypadPanel.translationY = 0f
+        } else {
+            prepareEntryAnimation()
+        }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    cancel()
+                }
+            },
+        )
 
         hapticLevel = readSettingInt("haptic.level", 1)
 
@@ -107,7 +131,7 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
 
         applyKeypadTheme()
 
-        findViewById<View>(R.id.mask).setOnClickListener { cancel() }
+        maskView.setOnClickListener { cancel() }
         applyBottomSystemBarInset(findViewById(R.id.keypadPanel))
         currencySelector.isEnabled = allowCurrencySelection
         currencyChevron.visibility = if (allowCurrencySelection) View.VISIBLE else View.GONE
@@ -375,11 +399,84 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
     }
 
     private fun cancel() {
+        if (exiting || isFinishing) return
         if (resultMode) setResult(RESULT_CANCELED)
-        finish()
+        animateOutAndFinish()
     }
 
+    /**
+     * The scrim fades in place while the panel slides up from the bottom; previously the
+     * window-level translate moved the full-screen mask along with the keypad.
+     */
+    private fun prepareEntryAnimation() {
+        val screenHeight = resources.displayMetrics.heightPixels.toFloat()
+        maskView.alpha = 0f
+        keypadPanel.translationY = screenHeight
+        keypadPanel.post {
+            if (exiting || isFinishing || isDestroyed) return@post
+            Log.i(
+                PERF_TAG,
+                "phase=entry_animation_start animationsEnabled=${areAnimationsEnabled()} t=${SystemClock.elapsedRealtime()}",
+            )
+            if (!areAnimationsEnabled()) {
+                maskView.alpha = 1f
+                keypadPanel.translationY = 0f
+                return@post
+            }
+            maskView
+                .animate()
+                .alpha(1f)
+                .setDuration(SCRIM_DURATION_MS)
+                .setInterpolator(fadeInterpolator)
+                .withEndAction {
+                    Log.i(PERF_TAG, "phase=scrim_fade_end t=${SystemClock.elapsedRealtime()}")
+                }
+                .start()
+            keypadPanel
+                .animate()
+                .translationY(0f)
+                .setDuration(PANEL_ENTER_DURATION_MS)
+                .setInterpolator(sheetInterpolator)
+                .withEndAction {
+                    Log.i(PERF_TAG, "phase=panel_enter_end t=${SystemClock.elapsedRealtime()}")
+                }
+                .start()
+        }
+    }
+
+    private fun animateOutAndFinish() {
+        exiting = true
+        if (!areAnimationsEnabled()) {
+            finishWithoutExitTransition()
+            return
+        }
+        val panelHeight =
+            keypadPanel.height.toFloat().takeIf { it > 0f }
+                ?: resources.displayMetrics.heightPixels.toFloat()
+        maskView.animate().cancel()
+        keypadPanel.animate().cancel()
+        maskView
+            .animate()
+            .alpha(0f)
+            .setDuration(SCRIM_DURATION_MS)
+            .setInterpolator(fadeInterpolator)
+            .start()
+        keypadPanel
+            .animate()
+            .translationY(panelHeight)
+            .setDuration(PANEL_EXIT_DURATION_MS)
+            .setInterpolator(sheetInterpolator)
+            .withEndAction {
+                if (!isFinishing && !isDestroyed) finishWithoutExitTransition()
+            }
+            .start()
+    }
+
+    private fun areAnimationsEnabled(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
+
     private fun confirm(performanceHandoffId: String?) {
+        if (exiting || isFinishing) return
         val cents = Calc.eval(expr)
         if (cents == null) {
             performanceHandoffId?.let {
@@ -481,7 +578,7 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_OPEN,
-                R.anim.slide_up,
+                0,
                 0,
             )
         }
@@ -702,6 +799,11 @@ class QuickKeypadActivity : AppCompatActivity(), QuickAddHandoffSource {
 
     companion object {
         private const val TAG = "QuickKeypad"
+        private const val SCRIM_DURATION_MS = 120L
+        private const val PANEL_ENTER_DURATION_MS = 260L
+        private const val PANEL_EXIT_DURATION_MS = 260L
+        private val fadeInterpolator = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+        private val sheetInterpolator = PathInterpolator(0.32f, 0.72f, 0f, 1f)
         private const val PERF_TAG = "QuickAddPerf"
         const val EXTRA_RESULT_MODE = "resultMode"
         const val EXTRA_INITIAL_AMOUNT = "initialAmountCents"

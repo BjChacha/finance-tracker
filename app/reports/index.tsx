@@ -23,6 +23,12 @@ export default function ReportsRoute() {
 							params: { period: report.period, key: report.periodKey },
 						})
 					}
+					onOpenPeriod={(period, key) =>
+						router.push({
+							pathname: "/reports/detail",
+							params: { period, key },
+						})
+					}
 				/>
 			</ScrollView>
 		</SecondarySheetScreen>

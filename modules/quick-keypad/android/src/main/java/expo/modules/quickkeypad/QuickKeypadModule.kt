@@ -78,9 +78,11 @@ class QuickKeypadModule : Module() {
                         putExtra(QuickKeypadActivity.EXTRA_ALLOW_ZERO, allowZero)
                     }
                 activity.startActivityForResult(intent, REQUEST_CODE)
+                // The keypad plays its scrim fade and panel slide inside the activity so the
+                // scrim never translates with the panel. Suppress the window-level transition.
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     @Suppress("DEPRECATION")
-                    activity.overridePendingTransition(R.anim.slide_up, 0)
+                    activity.overridePendingTransition(0, 0)
                 }
             }
 

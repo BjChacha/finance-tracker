@@ -1,13 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { showDialog } from "@/components/dialog";
+import { zh } from "@/i18n/zh";
 import { decodeReportAnalysis, type ReportAnalysis } from "../analysis-contract";
-import { ReportDetail } from "../components/report-detail";
+import { ReportDetail, ReportDetailScreen } from "../components/report-detail";
 import { suggestionGoalId } from "../goal-plan";
-import { useAdoptReportSuggestion, useReportGoals } from "../hooks";
+import {
+  useAdoptReportSuggestion,
+  useGenerateReport,
+  useReportGoals,
+  useStoredReport,
+} from "../hooks";
 import { reportsText as copy } from "../labels";
 import type { StoredReport } from "../repository";
 import { reportSnapshotSchema, type ReportSnapshot } from "../snapshot";
 
 jest.mock("@/db/client", () => ({ db: {}, sqlite: {} }));
+jest.mock("@/components/dialog", () => ({ showDialog: jest.fn() }));
 
 jest.mock("expo-router", () => {
   const push = jest.fn();
@@ -29,7 +37,11 @@ jest.mock("../hooks", () => ({
 
 const mockUseReportGoals = jest.mocked(useReportGoals);
 const mockUseAdopt = jest.mocked(useAdoptReportSuggestion);
+const mockUseGenerateReport = jest.mocked(useGenerateReport);
+const mockUseStoredReport = jest.mocked(useStoredReport);
+const mockShowDialog = jest.mocked(showDialog);
 const mockMutateAsync = jest.fn();
+const mockGenerateMutate = jest.fn();
 const routerPush = () => (require("expo-router") as { __push: jest.Mock }).__push;
 
 function makeSnapshot(
@@ -212,6 +224,15 @@ beforeEach(() => {
   mockUseAdopt.mockReturnValue({
     mutateAsync: mockMutateAsync,
   } as unknown as ReturnType<typeof useAdoptReportSuggestion>);
+  mockUseGenerateReport.mockReturnValue({
+    mutate: mockGenerateMutate,
+    isPending: false,
+    variables: undefined,
+  } as unknown as ReturnType<typeof useGenerateReport>);
+  mockUseStoredReport.mockReturnValue({
+    isPending: false,
+    data: undefined,
+  } as unknown as ReturnType<typeof useStoredReport>);
 });
 
 describe("ReportDetail", () => {
@@ -311,6 +332,39 @@ describe("ReportDetail", () => {
         }),
       }),
     );
+  });
+
+  it("asks for confirmation before billed regeneration and shows the inline cost hint", () => {
+    const report = makeReport();
+    mockUseStoredReport.mockReturnValue({
+      isPending: false,
+      data: report,
+    } as unknown as ReturnType<typeof useStoredReport>);
+
+    render(<ReportDetailScreen period="month" periodKey="2026-10" />);
+
+    expect(screen.getByText(copy.regenerateHint)).toBeTruthy();
+    expect(screen.getByLabelText(copy.regenerate).props.accessibilityHint).toBe(
+      copy.regenerateHint,
+    );
+
+    fireEvent.press(screen.getByLabelText(copy.regenerate));
+
+    expect(mockShowDialog).toHaveBeenCalledTimes(1);
+    expect(mockGenerateMutate).not.toHaveBeenCalled();
+    const [title, message, buttons] = mockShowDialog.mock.calls[0]!;
+    expect(title).toBe(copy.regenerate);
+    expect(message).toBe(copy.regenerateHint);
+    const confirm = (buttons as { text: string; onPress?: () => void }[]).find(
+      (button) => button.text === copy.regenerateConfirm,
+    );
+    expect(confirm).toBeTruthy();
+    confirm!.onPress?.();
+
+    expect(mockGenerateMutate).toHaveBeenCalledWith({
+      period: "month",
+      key: "2026-10",
+    });
   });
 
   it("renders legacy v3 stored rows gracefully without actionPlan or goalReview", () => {

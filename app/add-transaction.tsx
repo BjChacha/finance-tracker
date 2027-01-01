@@ -5,12 +5,13 @@ import {
   parseAddTransactionLaunch,
   type AddTransactionRouteParams,
 } from '@/features/transactions';
+import { navigateBackOrHome } from '@/components/navigation/safe-back';
 
 export default function AddTransactionScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<AddTransactionRouteParams>();
   const launch = parseAddTransactionLaunch(params);
-  const close = useCallback(() => router.back(), [router]);
+  const close = useCallback(() => navigateBackOrHome(router), [router]);
 
   return (
     <AddTransactionFlow

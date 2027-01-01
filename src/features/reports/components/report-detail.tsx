@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { Icon } from "@/components/Icon";
+import { showDialog } from "@/components/dialog";
 import { ChartStage } from "@/components/motion/chart-stage";
 import { GeometricLoader } from "@/components/motion/geometric-loader";
 import { GrowBar } from "@/components/motion/grow-bar";
@@ -35,6 +36,7 @@ import {
 } from "@/features/stats/charts";
 import type { CategorySlice } from "@/features/stats/repository";
 import { transactionParams } from "@/features/transactions/filters";
+import { zh } from "@/i18n/zh";
 import { dayjs, formatPeriodTitle, periodRange, todayKey } from "@/lib/date";
 import { resolveIconKey } from "@/lib/iconResolvers";
 import { formatCentsWithSymbol } from "@/lib/money";
@@ -1312,18 +1314,24 @@ export function ReportDetail({
 						</Text>
 					</View>
 				) : (
-					<Pressable
-						accessibilityRole="button"
-						accessibilityLabel={copy.regenerate}
-						onPress={onRegenerate}
-						style={({ pressed }) => [
-							styles.regenerate,
-							{ borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
-						]}
-					>
-						<Icon name="rotate-ccw" size={14} color={colors.textSecondary} />
-						<Text style={{ color: colors.text, fontSize: 13 }}>{copy.regenerate}</Text>
-					</Pressable>
+					<View style={{ gap: 6 }}>
+						<Pressable
+							accessibilityRole="button"
+							accessibilityLabel={copy.regenerate}
+							accessibilityHint={copy.regenerateHint}
+							onPress={onRegenerate}
+							style={({ pressed }) => [
+								styles.regenerate,
+								{ borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+							]}
+						>
+							<Icon name="rotate-ccw" size={14} color={colors.textSecondary} />
+							<Text style={{ color: colors.text, fontSize: 13 }}>{copy.regenerate}</Text>
+						</Pressable>
+						<Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 16 }}>
+							{copy.regenerateHint}
+						</Text>
+					</View>
 				))}
 		</View>
 	);
@@ -1350,6 +1358,15 @@ export function ReportDetailScreen({
 		generate.variables?.period === period &&
 		generate.variables.key === periodKey;
 
+	const requestRegenerate = () =>
+		showDialog(copy.regenerate, copy.regenerateHint, [
+			{ text: zh.common.cancel, style: "cancel" },
+			{
+				text: copy.regenerateConfirm,
+				onPress: () => generate.mutate({ period, key: periodKey }),
+			},
+		]);
+
 	if (stored.isPending) {
 		return (
 			<View style={styles.stateBlock}>
@@ -1367,7 +1384,7 @@ export function ReportDetailScreen({
 					report={stored.data}
 					regenerating={regenerating}
 					loaderPaused={loaderPaused}
-					onRegenerate={() => generate.mutate({ period, key: periodKey })}
+					onRegenerate={requestRegenerate}
 				/>
 			</ScrollView>
 		);

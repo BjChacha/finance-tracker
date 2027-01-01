@@ -1467,7 +1467,7 @@ function TransactionFormComponent(
 			prepareDismiss: async () => {
 				if (submissionLock.current || submitting) return false;
 				if (closeOverlaysIfAny()) return false;
-				return (mode === "edit" || prefillPolicy === "explicit") && dirty ? confirmDiscard() : true;
+				return dirty ? confirmDiscard() : true;
 			},
 			closeOverlaysIfAny,
 			save,

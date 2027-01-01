@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -11,7 +10,6 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { ScalePressable } from '@/components/motion/scale-pressable';
@@ -21,6 +19,7 @@ import { formatCentsWithSymbol, formatCompactYuan } from '@/lib/money';
 import { ChartEmpty } from './ChartEmpty';
 import { lineAxis } from './line-axis';
 import { monotonePath, type Pt } from './smooth-line';
+import { useHorizontalScrubPanResponder } from './use-horizontal-scrub-pan-responder';
 
 export type MultiSeries = { id: string; name: string; color: string };
 export type MultiSeriesPoint = {
@@ -225,6 +224,11 @@ export function MultiSeriesLineChart({
   );
   const indexRef = useRef(index);
   indexRef.current = index;
+  const scrubRef = useRef<(x: number) => void>(() => {});
+  const scrubHandlers = useHorizontalScrubPanResponder({
+    enabled: points.length > 1,
+    onScrub: (x) => scrubRef.current(x),
+  });
 
   const activePointKey = points.length > 0
     ? `${index}:${points[index]!.label}:${points[index]!.values.join(',')}`
@@ -277,23 +281,7 @@ export function MultiSeriesLineChart({
     }
     setSelectedIndex(next);
   };
-
-  const scrubPan = Gesture.Pan()
-    .enabled(points.length > 1)
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-10, 10])
-    .onStart((event) => {
-      scheduleOnRN(selectFromX, event.x);
-    })
-    .onUpdate((event) => {
-      scheduleOnRN(selectFromX, event.x);
-    });
-  const scrubTap = Gesture.Tap()
-    .enabled(points.length > 1)
-    .onEnd((event, success) => {
-      if (success) scheduleOnRN(selectFromX, event.x);
-    });
-  const scrubGesture = Gesture.Exclusive(scrubPan, scrubTap);
+  scrubRef.current = selectFromX;
 
   const stepPoint = (delta: number) => {
     const next = Math.min(points.length - 1, Math.max(0, index + delta));
@@ -306,19 +294,19 @@ export function MultiSeriesLineChart({
   return (
     <ChartStage variant="rise">
       <View onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}>
-        <GestureDetector gesture={scrubGesture}>
-          <View
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel={`分类趋势，共 ${visible.length} 条序列，${points.length} 个周期`}
-            accessibilityValue={{ text: selected.detailLabel ?? selected.label }}
-            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-            onAccessibilityAction={(event) => {
-              if (event.nativeEvent.actionName === 'increment') stepPoint(1);
-              if (event.nativeEvent.actionName === 'decrement') stepPoint(-1);
-            }}
-          >
-            <Svg width={containerWidth} height={height}>
+        <View
+          {...scrubHandlers}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={`分类趋势，共 ${visible.length} 条序列，${points.length} 个周期`}
+          accessibilityValue={{ text: selected.detailLabel ?? selected.label }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'increment') stepPoint(1);
+            if (event.nativeEvent.actionName === 'decrement') stepPoint(-1);
+          }}
+        >
+          <Svg width={containerWidth} height={height}>
               <Line
                 x1={MARGIN.left}
                 x2={MARGIN.left + innerW}
@@ -437,8 +425,7 @@ export function MultiSeriesLineChart({
                 ) : null,
               )}
             </Svg>
-          </View>
-        </GestureDetector>
+        </View>
 
         {/* 选中点读数 */}
         <View style={{ paddingTop: 8, gap: 3 }}>

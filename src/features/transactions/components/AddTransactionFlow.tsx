@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ForwardedRef } from "react";
+import { forwardRef, useCallback, useRef, useState, type ForwardedRef } from "react";
 import { View } from "react-native";
 import Animated, {
 	Easing,
@@ -85,6 +85,24 @@ function AddTransactionFlowComponent(
 	const [amountText, setAmountText] = useState("");
 	const [currency, setCurrency] = useState(initialCurrency);
 	const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+	const formHandleRef = useRef<TransactionFormHandle>(null);
+	const setFormRef = useCallback(
+		(handle: TransactionFormHandle | null) => {
+			formHandleRef.current = handle;
+			if (typeof ref === "function") ref(handle);
+			else if (ref) ref.current = handle;
+		},
+		[ref],
+	);
+	// Dismissing a create form with unsaved edits must confirm before discarding; the route-level
+	// handler still gets a chance to close nested overlays first.
+	const handleBeforeDismiss = useCallback(async () => {
+		if (stage.kind === "form") {
+			const canDiscard = (await formHandleRef.current?.prepareDismiss()) ?? true;
+			if (!canDiscard) return false;
+		}
+		return (await onBeforeDismiss?.()) ?? true;
+	}, [onBeforeDismiss, stage.kind]);
 
 	const evaluated = evalMoneyExpr(amountText);
 
@@ -108,18 +126,20 @@ function AddTransactionFlowComponent(
 		const result = evalMoneyExpr(amountText);
 		if (result === null || result === 0) return;
 		setAmountText(formatCents(result, { grouping: false }));
+		// 深链显式指定类型（含 transfer）时键盘阶段确认沿用该类型；
+		// 未显式指定时正数走默认支出，仍可被预测（不视为显式）。
+		const nextType: TransactionType = initialTypeExplicit ? initialType : "expense";
 		if (result < 0) {
 			promptSwitchOnNegative({
 				cents: result,
-				type: "expense",
+				type: nextType,
 				// 负数触发 +/- 确认时，用户显式选择了收入类型
 				onSwitch: (opposite) => goForm(opposite, Math.abs(result), true),
 				onAbsAmountText: setAmountText,
 			});
 			return;
 		}
-		// 键盘直接确认的正数走默认支出，不视为用户显式指定类型（仍可被预测）
-		goForm("expense", result, false);
+		goForm(nextType, result, initialTypeExplicit);
 	}
 
 	function renderContent(completeCreate: () => void) {
@@ -149,7 +169,7 @@ function AddTransactionFlowComponent(
 						style={{ flex: 1, backgroundColor: colors.background }}
 					>
 						<TransactionForm
-							ref={ref}
+							ref={setFormRef}
 							mode="create"
 							initialValues={stage.initial}
 							clientTag={clientTag}
@@ -197,7 +217,7 @@ function AddTransactionFlowComponent(
 			initialScrimOpacity={initialScrimOpacity}
 			skipEntryAnimation={skipEntryAnimation}
 			skipExitAnimation={skipExitAnimation}
-			onBeforeDismiss={onBeforeDismiss}
+			onBeforeDismiss={handleBeforeDismiss}
 			onDismiss={onClose}
 		>
 			{({ dismiss }) => renderContent(() => dismiss(onCreated))}

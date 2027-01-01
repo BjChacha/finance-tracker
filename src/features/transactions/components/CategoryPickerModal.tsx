@@ -59,6 +59,7 @@ export function CategoryPickerModal({
 	const { width: screenW, height: screenH } = useWindowDimensions();
 	const [query, setQuery] = useState("");
 	const [kbHeight, setKbHeight] = useState(0);
+	const [modalHeight, setModalHeight] = useState(screenH);
 	const [submenu, setSubmenu] = useState<{
 		parent: CategoryNode;
 		x: number;
@@ -71,6 +72,13 @@ export function CategoryPickerModal({
 			setKbHeight(0);
 			setSubmenu(null);
 			return;
+		}
+		// 打开时软键盘可能已经处于显示状态（从表单输入框直接点开分类），
+		// 此时不会再派发 keyboardDidShow，需要主动读取当前键盘高度，否则
+		// sheet 会贴在底部被键盘遮住。
+		if (Keyboard.isVisible()) {
+			const height = Keyboard.metrics()?.height ?? 0;
+			if (height > 400) setKbHeight(height);
 		}
 		const show = Keyboard.addListener("keyboardDidShow", (e) =>
 			setKbHeight(e.endCoordinates.height),
@@ -212,7 +220,11 @@ export function CategoryPickerModal({
 	// 键盘避让偏移：仅真实软键盘（高度 > 400）触发。输入法工具条/悬浮条等小高度事件
 	// 会派发 keyboardDidShow 但不一定派发 keyboardDidHide，导致 kbHeight 残留（实测
 	// 113~293px），使 sheet 离底悬空露出透明间隙，故按阈值过滤。
-	const kbOffset = kbHeight > 400 ? kbHeight + 80 : 0;
+	// 部分窗口（Modal Dialog）会先被系统 adjustResize 压缩到键盘之上；此时再叠加
+	// marginBottom 会把整个 sheet 顶出屏幕（J-ADD-09 搜索时弹窗消失的根因）。
+	const windowAlreadyResized =
+		kbHeight > 0 && modalHeight <= screenH - kbHeight * 0.5;
+	const kbOffset = kbHeight > 400 && !windowAlreadyResized ? kbHeight + 80 : 0;
 
 	return (
 		<Modal
@@ -221,8 +233,14 @@ export function CategoryPickerModal({
 			transparent
 			onRequestClose={close}
 		>
-			<Pressable style={styles.mask} onPress={close}>
+			<Pressable
+				testID="category-picker-mask"
+				style={styles.mask}
+				onPress={close}
+				onLayout={(event) => setModalHeight(event.nativeEvent.layout.height)}
+			>
 				<Animated.View
+					testID="category-picker-sheet"
 					// 不用 SlideInDown：RN Modal（Dialog window）内 reanimated 的位移测量
 					// 与屏幕高度不一致，动画终值会残留偏移（实测 sheet 悬空 ~193px）。
 					// FadeIn 无位移不依赖测量；遮罩本身已有 fade。

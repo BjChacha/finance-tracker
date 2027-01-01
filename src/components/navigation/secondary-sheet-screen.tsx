@@ -18,6 +18,7 @@ import {
 	View,
 	AppState,
 	type AppStateStatus,
+	Platform,
 } from "react-native";
 import Animated, {
 	cancelAnimation,
@@ -85,6 +86,11 @@ export type SecondarySheetSurfaceProps = {
 
 const sheetEasing = Easing.bezier(...motion.sheetCurve);
 
+/** Upper bound for a sheet entry to finish before it is forced to its open state. */
+const ENTRY_WATCHDOG_MS = 1500;
+/** Upper bound for a controlled surface transition to fire its finished callback. */
+const SURFACE_WATCHDOG_MS = 900;
+
 const SheetDismissContext = createContext<SheetDismiss | null>(null);
 
 export function useSheetDismiss(): SheetDismiss {
@@ -139,6 +145,8 @@ export function SecondarySheetSurface({
 	const [presented, setPresented] = useState(false);
 	const visibleRef = useRef(visible);
 	const lastAnimatedTargetRef = useRef(0);
+	const notifiedStateRef = useRef<boolean | null>(null);
+	const notifyWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const onEnteredRef = useRef(onEntered);
 	const onExitedRef = useRef(onExited);
 	const previousVariantRef = useRef(variant);
@@ -159,6 +167,8 @@ export function SecondarySheetSurface({
 
 	const notifyTransitionFinished = useCallback((opened: boolean) => {
 		if (visibleRef.current !== opened) return;
+		if (notifiedStateRef.current === opened) return;
+		notifiedStateRef.current = opened;
 		if (opened) onEnteredRef.current?.();
 		else {
 			setPresented(false);
@@ -166,54 +176,79 @@ export function SecondarySheetSurface({
 		}
 	}, []);
 
+	const clearNotifyWatchdog = useCallback(() => {
+		if (notifyWatchdogRef.current !== null) {
+			clearTimeout(notifyWatchdogRef.current);
+			notifyWatchdogRef.current = null;
+		}
+	}, []);
+
+	const scheduleNotifyWatchdog = useCallback(
+		(target: number) => {
+			clearNotifyWatchdog();
+			notifyWatchdogRef.current = setTimeout(() => {
+				notifyWatchdogRef.current = null;
+				if (!laidOut || visibleRef.current !== (target === 1)) return;
+				if (notifiedStateRef.current === (target === 1)) return;
+				// The native animation callback was dropped (view detached / backgrounded). Commit
+				// the resting state and notify so the host cannot stay stuck mid-transition.
+				cancelAnimation(progress);
+				progress.value = target;
+				notifyTransitionFinished(target === 1);
+			}, SURFACE_WATCHDOG_MS);
+		},
+		[clearNotifyWatchdog, laidOut, notifyTransitionFinished, progress],
+	);
+
+	useEffect(() => clearNotifyWatchdog, [clearNotifyWatchdog]);
+
 	useEffect(() => {
 		if (visible || preparing) setPresented(true);
 	}, [preparing, visible]);
+
+	const driveProgress = useCallback(
+		(target: number) => {
+			notifiedStateRef.current = null;
+			progress.value = withTiming(
+				target,
+				{
+					duration: target === 1 ? motion.sheetEnter : motion.sheetExit,
+					easing: sheetEasing,
+					reduceMotion: ReduceMotion.System,
+				},
+				(finished) => {
+					if (finished) runOnJS(notifyTransitionFinished)(target === 1);
+				},
+			);
+			scheduleNotifyWatchdog(target);
+		},
+		[notifyTransitionFinished, progress, scheduleNotifyWatchdog],
+	);
 
 	useEffect(() => {
 		if (!laidOut) return;
 		const target = visible ? 1 : 0;
 		if (lastAnimatedTargetRef.current === target) return;
 		lastAnimatedTargetRef.current = target;
-		progress.value = withTiming(
-			target,
-			{
-				duration: visible ? motion.sheetEnter : motion.sheetExit,
-				easing: sheetEasing,
-				reduceMotion: ReduceMotion.System,
-			},
-			(finished) => {
-				if (finished) runOnJS(notifyTransitionFinished)(target === 1);
-			},
-		);
-	}, [laidOut, notifyTransitionFinished, progress, visible]);
+		driveProgress(target);
+	}, [driveProgress, laidOut, visible]);
 
 	// Foreground recovery: a transition interrupted by backgrounding can leave the surface
 	// frozen mid-animation (vsync-backed completion callbacks are dropped). Re-drive toward
 	// the current target so onEntered/onExited still fire instead of stranding the sheet.
 	useEffect(() => {
-		if (process.env.EXPO_OS !== "android") return;
+		if (Platform.OS !== "android") return;
 		const subscription = AppState.addEventListener(
 			"change",
 			(state: AppStateStatus) => {
 				if (state !== "active" || !laidOut) return;
 				const target = visibleRef.current ? 1 : 0;
 				cancelAnimation(progress);
-				progress.value = withTiming(
-					target,
-					{
-						duration: visibleRef.current ? motion.sheetEnter : motion.sheetExit,
-						easing: sheetEasing,
-						reduceMotion: ReduceMotion.System,
-					},
-					(finished) => {
-						if (finished) runOnJS(notifyTransitionFinished)(target === 1);
-					},
-				);
+				driveProgress(target);
 			},
 		);
 		return () => subscription.remove();
-	}, [laidOut, notifyTransitionFinished, progress]);
+	}, [driveProgress, laidOut]);
 
 	useEffect(() => {
 		if (!laidOut || visible || !preparing) return;
@@ -221,7 +256,7 @@ export function SecondarySheetSurface({
 	}, [laidOut, preparing, progress, visible]);
 
 	useEffect(() => {
-		if (!visible || process.env.EXPO_OS !== "android") return;
+		if (!visible || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {
@@ -374,16 +409,22 @@ export function SecondarySheetScreen({
 	const entryStartedRef = useRef(false);
 	const entryCompletedRef = useRef(false);
 	const entryFrameRef = useRef<number | null>(null);
+	const entryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const entryPreparationRef = useRef(0);
 	const onEnteredRef = useRef(onEntered);
 	const beforeEntryRef = useRef(beforeEntry);
-	const dismissActionRef = useRef<() => void>(onDismiss ?? router.back);
+	const clearDismissFallback = useCallback(() => {
+		if (router.canGoBack?.()) router.back();
+		else if (typeof router.replace === "function") router.replace("/");
+		else router.back();
+	}, [router]);
+	const dismissActionRef = useRef<() => void>(onDismiss ?? clearDismissFallback);
 	const previousVariantRef = useRef(variant);
 	const shouldAnimateLayout = previousVariantRef.current !== variant;
 
 	useEffect(() => {
-		dismissActionRef.current = onDismiss ?? router.back;
-	}, [onDismiss, router]);
+		dismissActionRef.current = onDismiss ?? clearDismissFallback;
+	}, [clearDismissFallback, onDismiss]);
 
 	useEffect(() => {
 		onEnteredRef.current = onEntered;
@@ -394,20 +435,75 @@ export function SecondarySheetScreen({
 		previousVariantRef.current = variant;
 	}, [variant]);
 
+	const clearEntryWatchdog = useCallback(() => {
+		if (entryWatchdogRef.current !== null) {
+			clearTimeout(entryWatchdogRef.current);
+			entryWatchdogRef.current = null;
+		}
+	}, []);
+
 	useEffect(
 		() => () => {
 			entryPreparationRef.current += 1;
 			if (entryFrameRef.current !== null) {
 				cancelAnimationFrame(entryFrameRef.current);
 			}
+			clearEntryWatchdog();
 		},
-		[],
+		[clearEntryWatchdog],
 	);
 
 	const notifyEntered = useCallback(() => {
+		if (entryCompletedRef.current) return;
 		entryCompletedRef.current = true;
 		onEnteredRef.current?.();
 	}, []);
+
+	/**
+	 * Watchdog fallback: if layout, rAF or the native animation completion callback is lost
+	 * (backgrounded/reattached view, dropped vsync), jump straight to the open state and notify
+	 * so the sheet never strands at progress 0 (card invisible to accessibility and taps).
+	 * Even when the animation reported completion, re-commit the resting style: on a cold
+	 * launch the native timing can finish before the card attaches, leaving the shared value
+	 * final but the mounted view stuck at its initial progress=0 style.
+	 */
+	const forceCompleteEntry = useCallback(() => {
+		if (closingRef.current) return;
+		if (!entryCompletedRef.current) {
+			entryPreparationRef.current += 1;
+			if (entryFrameRef.current !== null) {
+				cancelAnimationFrame(entryFrameRef.current);
+				entryFrameRef.current = null;
+			}
+			progress.value = 1;
+			notifyEntered();
+		}
+		progress.value = 0.999;
+		progress.value = withTiming(
+			1,
+			{
+				duration: 32,
+				easing: sheetEasing,
+				reduceMotion: ReduceMotion.System,
+			},
+		);
+	}, [notifyEntered, progress]);
+
+	// Mount-level watchdog: onLayout or rAF can be lost entirely on a cold launch (screen
+	// attached before the window has a size, or vsync frames withheld). Start a guaranteed
+	// catch-all from mount so the sheet cannot remain at progress 0 with an invisible card.
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			if (closingRef.current || entryCompletedRef.current) return;
+			// Only force when layout never arrived at all; an in-flight asynchronous
+			// beforeEntry preparation is legitimate and owns its own entry watchdog.
+			if (!entryStartedRef.current) {
+				entryStartedRef.current = true;
+				forceCompleteEntry();
+			}
+		}, ENTRY_WATCHDOG_MS + 100);
+		return () => clearTimeout(timer);
+	}, [forceCompleteEntry]);
 
 	// Re-usable entry starter: also invoked by foreground recovery below.
 	const beginEntryFromCurrentState = useCallback(() => {
@@ -418,12 +514,19 @@ export function SecondarySheetScreen({
 			if (closingRef.current || entryPreparationRef.current !== preparation) {
 				return;
 			}
+			clearEntryWatchdog();
+			entryWatchdogRef.current = setTimeout(() => {
+				entryWatchdogRef.current = null;
+				if (entryPreparationRef.current !== preparation) return;
+				forceCompleteEntry();
+			}, ENTRY_WATCHDOG_MS);
 			entryFrameRef.current = requestAnimationFrame(() => {
 				entryFrameRef.current = null;
 				if (closingRef.current || entryPreparationRef.current !== preparation) {
 					return;
 				}
 				if (skipEntryAnimation) {
+					progress.value = 1;
 					notifyEntered();
 					return;
 				}
@@ -451,7 +554,7 @@ export function SecondarySheetScreen({
 			// Entry preparation is fail-open so a native handoff cannot strand the sheet.
 		}
 		startEntry();
-	}, [notifyEntered, progress, skipEntryAnimation]);
+	}, [clearEntryWatchdog, forceCompleteEntry, notifyEntered, progress, skipEntryAnimation]);
 
 	const handleCardLayout = useCallback(
 		(event: LayoutChangeEvent) => {
@@ -479,6 +582,7 @@ export function SecondarySheetScreen({
 		(afterDismiss) => {
 			if (closingRef.current) return;
 			closingRef.current = true;
+			clearEntryWatchdog();
 			if (afterDismiss) dismissActionRef.current = afterDismiss;
 			if (skipExitAnimation) {
 				finishDismiss();
@@ -496,7 +600,7 @@ export function SecondarySheetScreen({
 				},
 			);
 		},
-		[finishDismiss, progress, skipExitAnimation],
+		[clearEntryWatchdog, finishDismiss, progress, skipExitAnimation],
 	);
 
 	// Foreground recovery: the OS can drop vsync-backed callbacks (native postOnAnimation,
@@ -504,7 +608,7 @@ export function SecondarySheetScreen({
 	// backgrounded sheet keeps stale closingRef/entryStarted state forever — every dismiss,
 	// back and scrim tap is then silently swallowed and the screen is trapped.
 	useEffect(() => {
-		if (process.env.EXPO_OS !== "android") return;
+		if (Platform.OS !== "android") return;
 		const subscription = AppState.addEventListener(
 			"change",
 			(state: AppStateStatus) => {
@@ -519,6 +623,13 @@ export function SecondarySheetScreen({
 				}
 				if (entryStartedRef.current && !entryCompletedRef.current) {
 					// Entry was interrupted (rAF/withTiming callback dropped): restart it.
+					beginEntryFromCurrentState();
+					return;
+				}
+				if (!entryStartedRef.current && !entryCompletedRef.current) {
+					// Layout never arrived (e.g. view attached while backgrounded). Start entry now
+					// so the sheet cannot stay stuck at progress 0.
+					entryStartedRef.current = true;
 					beginEntryFromCurrentState();
 					return;
 				}
@@ -563,7 +674,7 @@ export function SecondarySheetScreen({
 		useCallback(() => {
 			closingRef.current = false;
 			dismissRequestRef.current = false;
-			if (process.env.EXPO_OS !== "android") return;
+			if (Platform.OS !== "android") return;
 			const subscription = BackHandler.addEventListener(
 				"hardwareBackPress",
 				() => {

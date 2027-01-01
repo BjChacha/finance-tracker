@@ -294,6 +294,33 @@ describe("Transaction editor submission", () => {
     expect(screen.getByTestId("transaction-save")).not.toBeDisabled();
   });
 
+  it("protects unsaved edits when dismissing a create form with the default prefill policy", async () => {
+    const alert = jest.mocked(showDialog).mockClear().mockImplementation(() => {});
+    const ref = createRef<TransactionFormHandle>();
+    render(
+      <TransactionForm
+        ref={ref}
+        mode="create"
+        initialValues={{ type: "expense", amount: 1200 }}
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(await ref.current!.prepareDismiss()).toBe(true);
+    fireEvent.changeText(
+      screen.getByPlaceholderText(zh.tx.notePlaceholder),
+      "Unsaved new draft",
+    );
+    const decision = ref.current!.prepareDismiss();
+    expect(alert).toHaveBeenCalledWith(
+      formLabels.discardTitle,
+      formLabels.discardMessage,
+      expect.any(Array),
+      expect.any(Object),
+    );
+    alert.mock.calls[0]![2]![0]!.onPress!();
+    expect(await decision).toBe(false);
+  });
+
   it("protects dirty edits and lets the user keep editing", async () => {
     const alert = jest.mocked(showDialog).mockClear().mockImplementation(() => {});
     const ref = createRef<TransactionFormHandle>();

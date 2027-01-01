@@ -172,6 +172,85 @@ describe("SecondarySheetScreen entry barrier", () => {
 		expect(onEntered).not.toHaveBeenCalled();
 	});
 
+	it("forces entry completion when the animation frame callback never arrives", () => {
+		const onEntered = jest.fn();
+		(global.requestAnimationFrame as unknown as jest.Mock).mockImplementation(
+			() => 42,
+		);
+		(global.cancelAnimationFrame as unknown as jest.Mock).mockImplementation(
+			() => {},
+		);
+		render(<DeferredContentHarness onEntered={onEntered} />);
+
+		fireEvent(screen.getByTestId("secondary-sheet-card"), "layout", {
+			nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } },
+		});
+		expect(onEntered).not.toHaveBeenCalled();
+
+		act(() => {
+			jest.advanceTimersByTime(1499);
+		});
+		expect(onEntered).not.toHaveBeenCalled();
+
+		act(() => {
+			jest.advanceTimersByTime(1);
+		});
+		expect(onEntered).toHaveBeenCalledTimes(1);
+		expect(screen.getByTestId("heavy-content")).toBeTruthy();
+
+		act(() => {
+			jest.advanceTimersByTime(5000);
+		});
+		expect(onEntered).toHaveBeenCalledTimes(1);
+	});
+
+	it("starts entry on foreground when layout never arrived", () => {
+		const originalPlatform = Object.getOwnPropertyDescriptor(Platform, "OS");
+		Object.defineProperty(Platform, "OS", {
+			configurable: true,
+			value: "android",
+		});
+		let listener: ((state: AppStateStatus) => void) | undefined;
+		const addSpy = jest
+			.spyOn(AppState, "addEventListener")
+			.mockImplementation((_type, cb) => {
+				listener = cb;
+				return {
+					remove: jest.fn(),
+				} as unknown as ReturnType<typeof AppState.addEventListener>;
+			});
+		const onEntered = jest.fn();
+
+		try {
+			render(<DeferredContentHarness onEntered={onEntered} />);
+			expect(onEntered).not.toHaveBeenCalled();
+			expect(listener).toBeDefined();
+
+			act(() => {
+				listener?.("active");
+			});
+			act(() => {
+				jest.advanceTimersByTime(16);
+			});
+			act(() => {
+				jest.runAllTimers();
+			});
+
+			expect(onEntered).toHaveBeenCalledTimes(1);
+			expect(screen.getByTestId("heavy-content")).toBeTruthy();
+		} finally {
+			addSpy.mockRestore();
+			if (originalPlatform) {
+				Object.defineProperty(Platform, "OS", originalPlatform);
+			} else {
+				Object.defineProperty(Platform, "OS", {
+					configurable: true,
+					value: "ios",
+				});
+			}
+		}
+	});
+
 	it("keeps the quick handoff scrim at its final opacity during entry", () => {
 		render(
 			<DeferredContentHarness
@@ -307,8 +386,11 @@ describe("SecondarySheetScreen entry barrier", () => {
 	});
 
 	it("recovers sheet entry transition on Android when returning to active foreground", () => {
-		const originalEnv = process.env.EXPO_OS;
-		process.env.EXPO_OS = "android";
+		const originalPlatform = Object.getOwnPropertyDescriptor(Platform, "OS");
+		Object.defineProperty(Platform, "OS", {
+			configurable: true,
+			value: "android",
+		});
 		let listener: ((state: AppStateStatus) => void) | undefined;
 		const addSpy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, cb) => {
 			listener = cb;
@@ -342,8 +424,14 @@ describe("SecondarySheetScreen entry barrier", () => {
 			expect(onEntered).toHaveBeenCalled();
 		} finally {
 			addSpy.mockRestore();
-			process.env.EXPO_OS = originalEnv;
-			void Platform;
+			if (originalPlatform) {
+				Object.defineProperty(Platform, "OS", originalPlatform);
+			} else {
+				Object.defineProperty(Platform, "OS", {
+					configurable: true,
+					value: "ios",
+				});
+			}
 		}
 	});
 });

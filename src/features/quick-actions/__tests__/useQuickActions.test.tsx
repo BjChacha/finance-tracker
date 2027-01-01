@@ -7,6 +7,12 @@ const mockNavigate = jest.fn();
 const mockDismissAll = jest.fn();
 const mockCanDismiss = jest.fn(() => false);
 const mockDismissResidentEditor = jest.fn();
+const mockDispatch = jest.fn();
+const mockGetNavigateAction = jest.fn();
+let mockNavigationRef: { isReady: jest.Mock; dispatch: jest.Mock } = {
+  isReady: jest.fn(() => true),
+  dispatch: mockDispatch,
+};
 let mockPathname = "/";
 let mockParams: { handoffId?: string } = {};
 let mockPendingNaturalLanguage = false;
@@ -28,6 +34,19 @@ jest.mock("expo-router", () => ({
   usePathname: () => mockPathname,
   useGlobalSearchParams: () => mockParams,
   useRootNavigationState: () => ({ key: "root" }),
+  useNavigationContainerRef: () => mockNavigationRef,
+}));
+
+jest.mock("expo-router/build/global-state/store", () => ({
+  store: {
+    get navigationRef() {
+      return mockNavigationRef;
+    },
+  },
+}));
+
+jest.mock("expo-router/build/global-state/getNavigationAction", () => ({
+  getNavigateAction: (...args: unknown[]) => mockGetNavigateAction(...args),
 }));
 
 jest.mock("expo-quick-actions", () => ({
@@ -62,10 +81,12 @@ const LAUNCH = {
   handoffId: "handoff-1",
 };
 
-let appStateListener: ((state: AppStateStatus) => void) | null = null;
+const appStateListeners = new Set<(state: AppStateStatus) => void>();
 
 function foreground() {
-  act(() => appStateListener?.("active"));
+  act(() => {
+    for (const listener of [...appStateListeners]) listener("active");
+  });
 }
 
 describe("useQuickActionsBootstrap (android)", () => {
@@ -77,8 +98,13 @@ describe("useQuickActionsBootstrap (android)", () => {
     jest
       .spyOn(AppState, "addEventListener")
       .mockImplementation((_type, listener) => {
-        appStateListener = listener;
-        return { remove: () => (appStateListener = null) };
+        appStateListeners.add(listener as (state: AppStateStatus) => void);
+        return {
+          remove: () =>
+            appStateListeners.delete(
+              listener as (state: AppStateStatus) => void,
+            ),
+        };
       });
   });
 
@@ -92,29 +118,42 @@ describe("useQuickActionsBootstrap (android)", () => {
     mockDismissAll.mockClear();
     mockCanDismiss.mockClear().mockReturnValue(false);
     mockDismissResidentEditor.mockClear();
-    appStateListener = null;
+    mockDispatch.mockClear();
+    mockGetNavigateAction.mockReset().mockImplementation(
+      (
+        href: string,
+        options: { event?: string },
+        type: string,
+      ) => ({
+        type,
+        payload: { href, event: options.event },
+      }),
+    );
+    mockNavigationRef = {
+      isReady: jest.fn(() => true),
+      dispatch: mockDispatch,
+    };
+    appStateListeners.clear();
   });
 
   it("collapses the resident editor before replacing the stack", () => {
     mockPendingLaunch = LAUNCH;
     const order: string[] = [];
     mockDismissResidentEditor.mockImplementation(() => order.push("dismiss"));
-    mockReplace.mockImplementation(() => order.push("replace"));
+    mockDispatch.mockImplementation(() => order.push("dispatch"));
 
     render(<Harness />);
 
     expect(mockDismissResidentEditor).toHaveBeenCalledTimes(1);
-    expect(order).toEqual(["dismiss", "replace"]);
+    expect(order).toEqual(["dismiss", "dispatch"]);
     expect(mockDismissAll).not.toHaveBeenCalled();
     expect(mockCanDismiss).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith({
-      pathname: "/quick-add-transaction",
-      params: {
-        amount: "1234",
-        currency: "CNY",
-        handoffId: "handoff-1",
-      },
-    });
+    expect(mockGetNavigateAction).toHaveBeenCalledWith(
+      "/quick-add-transaction?amount=1234&currency=CNY&handoffId=handoff-1",
+      { event: "REPLACE" },
+      "REPLACE",
+    );
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
   });
 
   it("includes an explicit income type only for negative keypad launches", () => {
@@ -122,15 +161,11 @@ describe("useQuickActionsBootstrap (android)", () => {
 
     render(<Harness />);
 
-    expect(mockReplace).toHaveBeenCalledWith({
-      pathname: "/quick-add-transaction",
-      params: {
-        amount: "5000",
-        currency: "CNY",
-        type: "income",
-        handoffId: "handoff-1",
-      },
-    });
+    expect(mockGetNavigateAction).toHaveBeenCalledWith(
+      "/quick-add-transaction?amount=5000&currency=CNY&type=income&handoffId=handoff-1",
+      { event: "REPLACE" },
+      "REPLACE",
+    );
   });
 
   it("replaces directly even when the router could dismiss a stacked route", () => {
@@ -141,7 +176,7 @@ describe("useQuickActionsBootstrap (android)", () => {
 
     expect(mockDismissAll).not.toHaveBeenCalled();
     expect(mockCanDismiss).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
   });
 
   it("does not mutate navigation when the matching deep link is already active", () => {
@@ -153,23 +188,23 @@ describe("useQuickActionsBootstrap (android)", () => {
 
     expect(mockDismissResidentEditor).not.toHaveBeenCalled();
     expect(mockDismissAll).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
 
     mockPathname = "/";
     mockParams = {};
     view.rerender(<Harness />);
 
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it("routes once when the same handoff is pulled again on foreground", () => {
     mockPendingLaunch = LAUNCH;
     render(<Harness />);
-    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
 
     foreground();
 
-    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
     expect(mockDismissResidentEditor).toHaveBeenCalledTimes(1);
   });
 
@@ -184,7 +219,12 @@ describe("useQuickActionsBootstrap (android)", () => {
     };
     foreground();
 
-    expect(mockReplace).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).toHaveBeenCalledTimes(2);
+    expect(mockGetNavigateAction).toHaveBeenLastCalledWith(
+      "/quick-add-transaction?amount=5678&currency=CNY&handoffId=handoff-2",
+      { event: "REPLACE" },
+      "REPLACE",
+    );
     expect(mockDismissResidentEditor).toHaveBeenCalledTimes(2);
   });
 
@@ -193,8 +233,8 @@ describe("useQuickActionsBootstrap (android)", () => {
     foreground();
 
     expect(mockDismissResidentEditor).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(mockGetNavigateAction).not.toHaveBeenCalled();
   });
 
   it("routes the natural-language sheet when its deep link was dropped", () => {
@@ -203,11 +243,12 @@ describe("useQuickActionsBootstrap (android)", () => {
     render(<Harness />);
 
     expect(mockDismissResidentEditor).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith({
-      pathname: "/natural-language-transaction",
-      params: { source: "launcher" },
-    });
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockGetNavigateAction).toHaveBeenCalledWith(
+      "/natural-language-transaction?source=launcher",
+      { event: "NAVIGATE" },
+      "NAVIGATE",
+    );
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
   });
 
   it("consumes the natural-language flag without navigating when the deep link landed", () => {
@@ -216,20 +257,153 @@ describe("useQuickActionsBootstrap (android)", () => {
 
     render(<Harness />);
 
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
     expect(mockDismissResidentEditor).not.toHaveBeenCalled();
     // Flag is one-shot: a later foreground pull must not route.
     foreground();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it("waits for the navigation container ref to become ready before routing a handoff", () => {
+    jest.useFakeTimers();
+    try {
+      mockPendingLaunch = LAUNCH;
+      mockNavigationRef.isReady.mockReturnValue(false);
+
+      render(<Harness />);
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockDismissResidentEditor).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(120);
+      });
+      expect(mockDispatch).not.toHaveBeenCalled();
+
+      mockNavigationRef.isReady.mockReturnValue(true);
+      act(() => {
+        jest.advanceTimersByTime(120);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockDismissResidentEditor).toHaveBeenCalledTimes(1);
+      expect(mockGetNavigateAction).toHaveBeenLastCalledWith(
+        "/quick-add-transaction?amount=1234&currency=CNY&handoffId=handoff-1",
+        { event: "REPLACE" },
+        "REPLACE",
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries routing a handoff after navigation fails before the root mounts", () => {
+    jest.useFakeTimers();
+    try {
+      mockPendingLaunch = LAUNCH;
+      mockDispatch.mockImplementationOnce(() => {
+        throw new Error(
+          "Attempted to navigate before mounting the Root Layout component",
+        );
+      });
+      mockDispatch.mockImplementation(() => {});
+
+      render(<Harness />);
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.advanceTimersByTime(119);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(2);
+      expect(mockGetNavigateAction).toHaveBeenLastCalledWith(
+        "/quick-add-transaction?amount=1234&currency=CNY&handoffId=handoff-1",
+        { event: "REPLACE" },
+        "REPLACE",
+      );
+
+      // Once accepted, later foreground pulls of the same handoff must stay de-duplicated.
+      foreground();
+      expect(mockDispatch).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("retries the natural-language fallback when navigation throws", () => {
+    jest.useFakeTimers();
+    try {
+      mockPendingNaturalLanguage = true;
+      mockDispatch.mockImplementationOnce(() => {
+        throw new Error(
+          "Attempted to navigate before mounting the Root Layout component",
+        );
+      });
+      mockDispatch.mockImplementation(() => {});
+
+      render(<Harness />);
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.advanceTimersByTime(120);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(2);
+      expect(mockGetNavigateAction).toHaveBeenLastCalledWith(
+        "/natural-language-transaction?source=launcher",
+        { event: "NAVIGATE" },
+        "NAVIGATE",
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("pulls a natural-language launch that arrived while backgrounded", () => {
     render(<Harness />);
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
 
     mockPendingNaturalLanguage = true;
     foreground();
 
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a stale root's foreground listener after a new root owns navigation", () => {
+    jest.useFakeTimers();
+    try {
+      // Old MainActivity root: its navigation ref is still ready while CLEAR_TASK tears it down.
+      const staleRef = { isReady: jest.fn(() => true), dispatch: mockDispatch };
+      mockNavigationRef = staleRef;
+      render(<Harness />);
+
+      // Fresh root mounts with a new, not-yet-ready navigation ref and the pending handoff.
+      const freshRef = { isReady: jest.fn(() => false), dispatch: mockDispatch };
+      mockNavigationRef = freshRef;
+      mockPendingLaunch = LAUNCH;
+      render(<Harness />);
+
+      // AppState goes active for the new activity while both root listeners are attached.
+      foreground();
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockDismissResidentEditor).not.toHaveBeenCalled();
+
+      freshRef.isReady.mockReturnValue(true);
+      act(() => {
+        jest.advanceTimersByTime(120);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockDispatch.mock.calls[0][0]).toEqual({
+        type: "REPLACE",
+        payload: {
+          href: "/quick-add-transaction?amount=1234&currency=CNY&handoffId=handoff-1",
+          event: "REPLACE",
+        },
+      });
+      expect(mockDismissResidentEditor).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

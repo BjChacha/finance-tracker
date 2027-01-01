@@ -35,6 +35,12 @@ export const reportsText = {
 	autoScheduleHint: "周期结束后首次打开应用时自动生成，之后可直接回看",
 	pendingTitle: "本期报告还没生成",
 	pendingBody: "周期结束后会自动生成，无需手动操作。",
+	periodType: {
+		month: "月报",
+		quarter: "季报",
+		year: "年报",
+	} as const,
+	openPeriod: (label: string) => `查看${label}`,
 
 	// —— 详情区块 ——
 	moodTitle: "本期消费情绪",
@@ -135,6 +141,7 @@ export const reportsText = {
 	generate: "生成 AI 报告",
 	regenerate: "重新生成",
 	regenerateHint: "重新生成会再次调用 AI 并产生费用",
+	regenerateConfirm: "确认重新生成",
 	generating: "AI 正在读这一期…",
 	empty: "本期还没有交易记录。",
 	emptyPeriod: "本期没有可分析的交易",

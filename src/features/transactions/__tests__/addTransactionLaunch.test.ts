@@ -42,7 +42,7 @@ describe('parseAddTransactionLaunch', () => {
     });
   });
 
-  it('marks explicit expense/income types as locked and ignores other values', () => {
+  it('marks explicit expense/income/transfer types as locked and ignores other values', () => {
     expect(parseAddTransactionLaunch({ type: 'expense' })).toMatchObject({
       initialType: 'expense',
       initialTypeExplicit: true,
@@ -52,8 +52,8 @@ describe('parseAddTransactionLaunch', () => {
       initialTypeExplicit: true,
     });
     expect(parseAddTransactionLaunch({ type: 'transfer' })).toMatchObject({
-      initialType: 'expense',
-      initialTypeExplicit: false,
+      initialType: 'transfer',
+      initialTypeExplicit: true,
     });
     expect(parseAddTransactionLaunch({ type: 'unknown' })).toMatchObject({
       initialType: 'expense',

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { ChartStage } from '@/components/motion/chart-stage';
 import { ScalePressable } from '@/components/motion/scale-pressable';
 import { zh } from '@/i18n/zh';
@@ -48,6 +48,7 @@ function HeatCellView({
   size,
   selected,
   onPress,
+  onTouchStart,
 }: {
   dateKey: string;
   day: number;
@@ -57,6 +58,7 @@ function HeatCellView({
   size: number;
   selected: boolean;
   onPress: () => void;
+  onTouchStart?: (event: GestureResponderEvent) => void;
 }) {
   const theme = useTheme();
   const focus = useSharedValue(selected ? 1 : 0);
@@ -76,6 +78,7 @@ function HeatCellView({
         accessibilityState={{ selected }}
         android_ripple={{ color: withAlpha(theme.colors.primary, 0.12), borderless: false }}
         onPress={onPress}
+        onPressIn={onTouchStart}
         pressedScale={0.94}
         style={[
           styles.cell,
@@ -125,6 +128,14 @@ export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
   const { width: windowWidth } = useWindowDimensions();
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
+  const gridRef = useRef<View>(null);
+  const startRef = useRef<{
+    gridX: number;
+    gridY: number;
+    pageX: number;
+    pageY: number;
+  } | null>(null);
+  const scrubRef = useRef<(x: number, y: number) => void>(() => {});
 
   useEffect(() => {
     selectedRef.current = null;
@@ -172,16 +183,78 @@ export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
     if (day < 1 || day > daysInMonth) return;
     selectDay(first.date(day).format('YYYY-MM-DD'), true);
   };
+  scrubRef.current = scrubTo;
 
-  const pan = Gesture.Pan()
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-10, 10])
-    .onStart((event) => {
-      scheduleOnRN(scrubTo, event.x, event.y);
-    })
-    .onUpdate((event) => {
-      scheduleOnRN(scrubTo, event.x, event.y);
-    });
+  const recordCellStart = (
+    col: number,
+    row: number,
+    event: GestureResponderEvent,
+  ) => {
+    const native = event.nativeEvent;
+    const step = cellSize + gap;
+    startRef.current = {
+      gridX: col * step + native.locationX,
+      gridY: row * step + native.locationY,
+      pageX: native.pageX,
+      pageY: native.pageY,
+    };
+  };
+
+  const scrubFromEvent = (event: GestureResponderEvent) => {
+    const start = startRef.current;
+    if (!start) return false;
+    const native = event.nativeEvent;
+    scrubRef.current(
+      start.gridX + (native.pageX - start.pageX),
+      start.gridY + (native.pageY - start.pageY),
+    );
+    return true;
+  };
+
+  // 不用 RNGH Pan 包裹整张网格：它会在 Android 拦截触摸流，导致外层 RN ScrollView
+  // 无法纵向滚动。改为网格 PanResponder 仅在横向移动时从格子 Pressable 手中接管；
+  // 纵向拖动交由 ScrollView 拦截，点按仍走格子自身的 Pressable。
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          Math.abs(gesture.dx) >= 8 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+          Math.abs(gesture.dx) >= 8 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderGrant: (event) => {
+          if (scrubFromEvent(event)) return;
+          // 从格子间隙/空白处起手：用网格在窗口中的位置换算坐标
+          const grid = gridRef.current;
+          if (grid && typeof grid.measureInWindow === 'function') {
+            grid.measureInWindow((x, y) => {
+              scrubRef.current(
+                event.nativeEvent.pageX - x,
+                event.nativeEvent.pageY - y,
+              );
+            });
+          }
+        },
+        onPanResponderMove: (event) => {
+          scrubFromEvent(event);
+        },
+        onPanResponderRelease: (event) => {
+          scrubFromEvent(event);
+          startRef.current = null;
+        },
+        onPanResponderTerminate: () => {
+          startRef.current = null;
+        },
+        onPanResponderTerminationRequest: () => true,
+      }),
+    // cellSize / gap / offset / daysInMonth 都通过 ref 或稳定计算参与，
+    // panResponder 本身只依赖 ref，保持稳定避免拖动中重建手势状态。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const selectedCell = selected
     ? (activityByDay.get(selected) ?? { dateKey: selected, expense: 0, income: 0 })
@@ -218,38 +291,49 @@ export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
           ))}
         </View>
 
-        <GestureDetector gesture={pan}>
-          <View style={[styles.grid, { gap, width }]}>
-            {Array.from({ length: offset }, (_, index) => (
-              <View
-                key={`empty-${index}`}
-                style={{ height: cellSize, width: cellSize }}
+        <View
+          ref={gridRef}
+          {...panResponder.panHandlers}
+          style={[styles.grid, { gap, width }]}
+        >
+          {Array.from({ length: offset }, (_, index) => (
+            <View
+              key={`empty-${index}`}
+              style={{ height: cellSize, width: cellSize }}
+            />
+          ))}
+
+          {Array.from({ length: daysInMonth }, (_, index) => {
+            const day = index + 1;
+            const dateKey = first.date(day).format('YYYY-MM-DD');
+            const activity = activityByDay.get(dateKey);
+            const expense = activity?.expense ?? 0;
+            const income = activity?.income ?? 0;
+            const level = heatLevel(expense, maxExpense);
+            const isSelected = selected === dateKey;
+            const gridIndex = offset + index;
+
+            return (
+              <HeatCellView
+                key={dateKey}
+                dateKey={dateKey}
+                day={day}
+                expense={expense}
+                income={income}
+                levelColor={levelColors[level]}
+                size={cellSize}
+                selected={isSelected}
+                onPress={() => selectDay(isSelected ? null : dateKey, true)}
+                onTouchStart={(event) =>
+                  recordCellStart(
+                    gridIndex % 7,
+                    Math.floor(gridIndex / 7),
+                    event,
+                  )
+                }
               />
-            ))}
-
-            {Array.from({ length: daysInMonth }, (_, index) => {
-              const day = index + 1;
-              const dateKey = first.date(day).format('YYYY-MM-DD');
-              const activity = activityByDay.get(dateKey);
-              const expense = activity?.expense ?? 0;
-              const income = activity?.income ?? 0;
-              const level = heatLevel(expense, maxExpense);
-              const isSelected = selected === dateKey;
-
-              return (
-                <HeatCellView
-                  key={dateKey}
-                  dateKey={dateKey}
-                  day={day}
-                  expense={expense}
-                  income={income}
-                  levelColor={levelColors[level]}
-                  size={cellSize}
-                  selected={isSelected}
-                  onPress={() => selectDay(isSelected ? null : dateKey, true)}
-                />
-              );
-            })}
+            );
+          })}
 
             {selectedCell ? (
               <Pressable
@@ -294,7 +378,6 @@ export function CalendarHeat({ monthKey, cells }: CalendarHeatProps) {
               </Pressable>
             ) : null}
           </View>
-        </GestureDetector>
       </View>
     </ChartStage>
   );

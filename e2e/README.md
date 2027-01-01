@@ -1,6 +1,6 @@
 # 记一笔（Quick Add）E2E 冒烟自动化
 
-基于 **adb + bash** 的端到端冒烟测试，覆盖 `docs/smoke-quick-add.md` 的 9 条用例。
+基于 **adb + bash** 的端到端冒烟测试，覆盖 `docs/smoke-quick-add.md` 的 11 条用例。
 兼容 **Android 模拟器**与 **adb 真机**，零额外依赖（仅需 adb，随 Android SDK 附带）。
 
 ## 为什么是 adb + bash
@@ -24,11 +24,14 @@ e2e/
 │   ├── adb-helpers.sh     tap_by_id / tap_by_text / wait_* / am_start_quickadd / press_back ...
 │   ├── db.sh              db_tx_count（run-as + sqlite3 读 transactions 行数）
 │   └── runner.sh          step / pass / fail / runner_main（每个 suite source 它）
-└── suites/                9 条用例，逐条对应 docs/smoke-quick-add.md
+└── suites/                11 条用例，逐条对应 docs/smoke-quick-add.md
 ```
 
 ## 环境前置
 
+0. **模拟器 AVD**：本项目需模拟器执行的冒烟测试 / e2e / 用例统一使用 `Redmi_K100_Pro_Max`
+   （Android 16 / API 36，1200×2608 @420dpi，8 GB RAM，4 核，GPU host），不再使用 `Pixel_9`。
+   启动：`emulator -avd Redmi_K100_Pro_Max -gpu host`。模拟器只覆盖 UI / 交互冒烟，不作真机性能基准。
 1. **adb 可用**：`ANDROID_HOME` 指向 Android SDK（默认 `C:\Users\<you>\AppData\Local\Android\Sdk`）。
    脚本会自动把 `platform-tools` 加入 PATH；也可自行 `export PATH=...:$ANDROID_HOME/platform-tools`。
 2. **debug 构建**：数据校验依赖 `run-as` 读取私有数据库，**仅 debug 构建可用**。
@@ -44,11 +47,11 @@ e2e/
 ## 运行
 
 ```bash
-# 跑全部 9 条（自动选取第一个在线设备）
+# 跑全部 11 条（自动选取第一个在线设备）
 bash e2e/bin/run-smoke.sh
 
-# 指定设备（模拟器或真机 serial）
-DEVICE_SERIAL=emulator-5554 bash e2e/bin/run-smoke.sh
+# 指定设备（模拟器或真机 serial；模拟器 serial 以 `adb devices` 为准）
+DEVICE_SERIAL=emulator-5556 bash e2e/bin/run-smoke.sh
 
 # 只跑某条
 bash e2e/bin/run-smoke.sh e2e/suites/tc-qa-1.1-cold-save.sh
@@ -72,7 +75,7 @@ bash e2e/suites/tc-qa-1.1-cold-save.sh
   - verify DB row +1
 PASS: TC-QA-1.1 cold-start - save
 ...
-Result: 9 passed, 0 failed (of 9).
+Result: 11 passed, 0 failed (of 11).
 ```
 
 ## 用例清单（与 docs/smoke-quick-add.md 一一对应）
@@ -95,7 +98,7 @@ Result: 9 passed, 0 failed (of 9).
 
 两者命令完全一致，仅以下差异：
 
-- **设备 serial**：模拟器形如 `emulator-5554`，真机形如 USB serial 或 `IP:port`（无线调试）。
+- **设备 serial**：模拟器形如 `emulator-5556`（`Redmi_K100_Pro_Max` 实例），真机形如 USB serial 或 `IP:port`（无线调试）。
   由 `DEVICE_SERIAL` 或自动选取。
 - **动画**：模拟器自动关闭动画提速（`disable_animations_if_emulator`）；真机跳过，不影响正确性。
 - **解锁**：两者都执行 `KEYCODE_WAKEUP` + 上滑；已解锁时上滑无副作用。

@@ -108,6 +108,13 @@ it('smooths through dense samples without dipping below the data range', () => {
   ).toHaveLength(6);
 });
 
+it("does not request gifted-charts data-change path morphing", () => {
+  render(<Chart />);
+  // 单点↔多点切换时库的路径插值会生成非法 SVG path（Invalid number 'M'），
+  // 过渡由组件自身的淡入/位移负责。
+  expect(mockChartProps.animateOnDataChange).toBe(false);
+});
+
 it('snaps a smoothed focus back to the owning bucket', () => {
   const data = Array.from({ length: 9 }, (_, index) => ({
     label: `L${index}`,
