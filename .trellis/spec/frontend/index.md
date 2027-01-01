@@ -1,39 +1,16 @@
 # Frontend Development Guidelines
 
-> Best practices for frontend development in this project.
+Expo SDK 57 + Expo Router + React Native + react-query + zustand。
 
----
+## Active Guides
 
-## Overview
+| Guide | What it covers | Enforced by |
+| --- | --- | --- |
+| [Directory Structure](./directory-structure.md) | routes → features → components → hooks → repository | `npm run check:agent` |
+| [Component Guidelines](./component-guidelines.md) | theme tokens, zh copy, shared chips, a11y | `src/features/transactions/__tests__/transaction-form-save.test.tsx` 等 component RTL tests |
+| [Hook Guidelines](./hook-guidelines.md) | react-query keys + centralized invalidation | `src/features/transactions/__tests__/invalidate.test.ts` |
+| [State Management](./state-management.md) | react-query vs zustand, no UI→DB imports | `npm run check:agent` (`state-boundaries`) |
+| [Type Safety](./type-safety.md) | strict TS, zod at I/O boundaries | `npm run typecheck`, schema tests |
+| [Quality Guidelines](./quality-guidelines.md) | verification + forbidden UI patterns | `npm run check:agent`, `npm test` |
 
-This directory contains guidelines for frontend development. Fill in each file with your project's specific conventions.
-
----
-
-## Guidelines Index
-
-| Guide | Description | Status |
-|-------|-------------|--------|
-| [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
-| [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | To fill |
-| [Hook Guidelines](./hook-guidelines.md) | Custom hooks, data fetching patterns | To fill |
-| [State Management](./state-management.md) | Local state, global state, server state | To fill |
-| [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
-| [Type Safety](./type-safety.md) | Type patterns, validation | To fill |
-
----
-
-## How to Fill These Guidelines
-
-For each guideline file:
-
-1. Document your project's **actual conventions** (not ideals)
-2. Include **code examples** from your codebase
-3. List **forbidden patterns** and why
-4. Add **common mistakes** your team has made
-
-The goal is to help AI assistants and new team members understand how YOUR project works.
-
----
-
-**Language**: All documentation should be written in **English**.
+共享思考清单见 [guides/index.md](../guides/index.md)。写 UI 前先查是否已有共享组件/主题 token，不要把规则复制成第二份文档。

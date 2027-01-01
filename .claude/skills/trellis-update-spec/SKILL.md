@@ -7,6 +7,8 @@ description: "Captures executable contracts and coding conventions into .trellis
 
 When you learn something valuable (from debugging, implementing, or discussion), use this to update the relevant code-spec documents.
 
+In this repository, machine-verifiable contracts belong in tests or `scripts/agent-guidance/rules.mjs` first (`npm run check:agent`); `.trellis/spec/` only links to those executable checks and records non-executable context. Verify with `npm run typecheck`, `npm test`, and `npm run check:agent`.
+
 **Timing**: After completing a task, fixing a bug, or discovering a new pattern
 
 ---

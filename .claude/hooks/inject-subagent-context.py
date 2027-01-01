@@ -409,7 +409,7 @@ All check specs and dev specs you need:
 1. **Get changes** - Run `git diff --name-only` and `git diff` to get code changes
 2. **Check against specs** - Check item by item against specs above
 3. **Self-fix** - Fix issues directly, don't just report
-4. **Run verification** - Run project's lint and typecheck commands
+4. **Run verification** - Run `npm run typecheck`, `npm test`, and `npm run check:agent`
 
 ## Important Constraints
 
@@ -447,7 +447,7 @@ Finish checklist and requirements:
    - If new pattern/convention found: read target spec file → update it → update index.md if needed
    - If infra/cross-layer change: follow the 7-section mandatory template from update-spec.md
    - If pure code fix with no new patterns: skip this step
-4. **Run final checks** - Execute lint and typecheck
+4. **Run final checks** - Execute `npm run typecheck`, `npm test`, and `npm run check:agent`
 5. **Confirm ready** - Ensure code is ready for PR
 
 ## Important Constraints

@@ -1,0 +1,10 @@
+---
+description: Finance Tracker project policy pointer
+globs:
+alwaysApply: true
+---
+
+Canonical project policy lives in `AGENTS.md`. Read it before editing.
+Run `npm run check:agent` (plus `npm run typecheck` and `npm test`) to verify
+that agent-facing docs, tool configs, and executable contracts stay in sync.
+Do not copy rules here; this file is only a pointer.

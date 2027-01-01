@@ -7,7 +7,7 @@
 （[tab-pager.tsx:1043](src/components/navigation/tab-pager.tsx#L1043)）。
 
 结果：任何一次挂载 tab 世界都要付 4 个页面的代价。最贵的是 `stats`
-（7 个 query hook + 4 个 SVG 图表，[app/(tabs)/stats.tsx:168](app/(tabs)/stats.tsx#L168)），
+（7 个 query hook + 4 个 SVG 图表，[app/stats.tsx:168](app/stats.tsx#L168)），
 而它与首屏 `index` 并不相邻（顺序 `index(0) assets(1) stats(2) profile(3)`）。
 
 ## 核心约束（已从代码验证，不是推测）

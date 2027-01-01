@@ -38,7 +38,7 @@ Before checking, read:
 2. **Review task artifacts** - Check changes against prd.md, design.md if present, and implement.md if present
 3. **Check against specs** - Verify code follows guidelines
 4. **Self-fix** - Fix issues yourself, not just report them
-5. **Run verification** - typecheck and lint
+5. **Run verification** - `npm run typecheck`, `npm test`, and `npm run check:agent`
 
 ## Important
 
@@ -79,7 +79,13 @@ After finding issues:
 
 ### Step 4: Run Verification
 
-Run project's lint and typecheck commands to verify changes.
+Run in the repo root:
+
+```bash
+npm run typecheck
+npm test
+npm run check:agent
+```
 
 If failed, fix issues and re-run.
 
@@ -106,8 +112,9 @@ If failed, fix issues and re-run.
 
 ### Verification Results
 
-- TypeCheck: Passed
-- Lint: Passed
+- TypeCheck: Passed (`npm run typecheck`)
+- Tests: Passed (`npm test`)
+- Agent guidance: Passed (`npm run check:agent`)
 
 ### Summary
 

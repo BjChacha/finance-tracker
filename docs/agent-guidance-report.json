@@ -1,0 +1,1454 @@
+{
+  "generatedAt": "2026-12-31",
+  "summary": {
+    "artifacts": 107,
+    "totalBytes": 647062,
+    "projectFiles": 49,
+    "templateManagedFiles": 58,
+    "agentsBytes": 6927,
+    "agentsLines": 47,
+    "policies": 17,
+    "baselineViolations": 0,
+    "ablation": {
+      "totalPolicies": 17,
+      "mutationScenarios": 18,
+      "detected": 18,
+      "detectionRate": 1,
+      "allMutationsDetected": true,
+      "proseControlsPassed": true,
+      "unprotectedResidualProse": 4,
+      "unprotectedResidualProseScenarios": 4
+    }
+  },
+  "inventory": {
+    "summary": {
+      "claude": {
+        "files": 56,
+        "bytes": 334921,
+        "lines": 7921,
+        "projectFiles": 3,
+        "projectBytes": 13497,
+        "managedFiles": 53
+      },
+      "codex": {
+        "files": 3,
+        "bytes": 11015,
+        "lines": 370,
+        "projectFiles": 3,
+        "projectBytes": 11015,
+        "managedFiles": 0
+      },
+      "cursor": {
+        "files": 1,
+        "bytes": 365,
+        "lines": 11,
+        "projectFiles": 1,
+        "projectBytes": 365,
+        "managedFiles": 0
+      },
+      "pi": {
+        "files": 1,
+        "bytes": 152,
+        "lines": 11,
+        "projectFiles": 1,
+        "projectBytes": 152,
+        "managedFiles": 0
+      },
+      "trellis": {
+        "files": 27,
+        "bytes": 86507,
+        "lines": 1772,
+        "projectFiles": 23,
+        "projectBytes": 39512,
+        "managedFiles": 4
+      },
+      "root-instructions": {
+        "files": 2,
+        "bytes": 6938,
+        "lines": 49,
+        "projectFiles": 1,
+        "projectBytes": 11,
+        "managedFiles": 1
+      },
+      "docs": {
+        "files": 16,
+        "bytes": 207080,
+        "lines": 2920,
+        "projectFiles": 16,
+        "projectBytes": 207080,
+        "managedFiles": 0
+      },
+      "opencode": {
+        "files": 1,
+        "bytes": 84,
+        "lines": 5,
+        "projectFiles": 1,
+        "projectBytes": 84,
+        "managedFiles": 0
+      }
+    },
+    "entries": [
+      {
+        "path": ".claude/agents/trellis-check.md",
+        "category": "claude",
+        "kind": "agent",
+        "bytes": 3755,
+        "lines": 123,
+        "hash": "c6422a8c8d37b5f4194d8385e751cac4d6b7a8e3bd6066fe007a6c2d05dc741e",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/agents/trellis-implement.md",
+        "category": "claude",
+        "kind": "agent",
+        "bytes": 3514,
+        "lines": 118,
+        "hash": "5a4bbb161e875bda8234619ef850f0c54de9c3ec43bb6e8a6935c5c35ddf58da",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/agents/trellis-research.md",
+        "category": "claude",
+        "kind": "agent",
+        "bytes": 3819,
+        "lines": 138,
+        "hash": "10aecdd3d0777746a516e23cd2a55c9e9c8a015dc98c63ffbac36be21b7a7bb0",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/commands/trellis/continue.md",
+        "category": "claude",
+        "kind": "command",
+        "bytes": 2357,
+        "lines": 57,
+        "hash": "eade769e466179010d6a044b03fb57620b4f5eb142fa11a55afec781e2bfec05",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/commands/trellis/finish-work.md",
+        "category": "claude",
+        "kind": "command",
+        "bytes": 3425,
+        "lines": 67,
+        "hash": "f11f661cff6d5d26dccb5e9574c3d2c7873a9dfaed7962d471ff5ea2fd48d691",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/hooks/inject-subagent-context.py",
+        "category": "claude",
+        "kind": "hook",
+        "bytes": 24855,
+        "lines": 772,
+        "hash": "59efa8fa05a0f5361b2df07436e54deca9900ef6d344727f80f2f289c2381972",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/hooks/inject-workflow-state.py",
+        "category": "claude",
+        "kind": "hook",
+        "bytes": 15380,
+        "lines": 409,
+        "hash": "552d4ee4ca059337856c587fde1aaf79364444d0465689faa88c43797969b7de",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/hooks/session-start.py",
+        "category": "claude",
+        "kind": "hook",
+        "bytes": 29575,
+        "lines": 845,
+        "hash": "03872a78cca107a932edde5ffffe52e4c7dd78e6b69ddc4408c9a0cd0e4fe9fc",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/hooks/statusline.py",
+        "category": "claude",
+        "kind": "hook",
+        "bytes": 10212,
+        "lines": 325,
+        "hash": "019130b79f062192e149b6b09fda2103ee2aaac9e2f0ccba0efd6fbc5e156cf3",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/plans/form-stage-fade-in.md",
+        "category": "claude",
+        "kind": "plan",
+        "bytes": 5433,
+        "lines": 96,
+        "hash": "a5897ed1b172c1ccb899d0a3f8814ddfb6ef0cd470b69c350f747c9581b3b30f",
+        "managed": "project"
+      },
+      {
+        "path": ".claude/plans/phase-b-form-first-frame.md",
+        "category": "claude",
+        "kind": "plan",
+        "bytes": 3615,
+        "lines": 72,
+        "hash": "a043e36f4d8b1a9261504f41288b6f425144640cc911bbc27c442461bc9d7190",
+        "managed": "project"
+      },
+      {
+        "path": ".claude/plans/tab-lazy-mount.md",
+        "category": "claude",
+        "kind": "plan",
+        "bytes": 4449,
+        "lines": 81,
+        "hash": "b654bf64bccf07af1eee4bd2e916a8ab1a4630807aa34e8b842b226b2c910718",
+        "managed": "project"
+      },
+      {
+        "path": ".claude/settings.json",
+        "category": "claude",
+        "kind": "settings",
+        "bytes": 71,
+        "lines": 6,
+        "hash": "1e7be1a32a758be623e4897bcd97715f42c1585f3d7389eaa996c230e8fe9834",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/skills/trellis-before-dev/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 1052,
+        "lines": 18,
+        "hash": "21c37b5f6c39a6f1b63266d23007cdf1a5999dacbb7cb0684b931e68d3faeed5",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/skills/trellis-brainstorm/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 7819,
+        "lines": 174,
+        "hash": "b3b33b61ec46c12293a021e7c6c746c9e4fba2844ee880e5e91370d35057ee6d",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-break-loop/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6963,
+        "lines": 189,
+        "hash": "f5a93699832f29dee443b53c135a7459519b371f689af191d15c29e8ee5c7bde",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/references/command-reference.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 17365,
+        "lines": 481,
+        "hash": "c4df3d940d89814310bfdaded20e84dd1d6b96786f6772688de7a123338d3c8e",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/references/forum.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 7970,
+        "lines": 234,
+        "hash": "407db39e8ebde47cea8637e3069bdb3d76ba42b43ed1d08ba97a56f26dbcfcb4",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/references/progress-debugging.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 8495,
+        "lines": 227,
+        "hash": "fe59afd4c0a558cbefc49cc5ef8a7e0e3916d6718cb3255dc6da1b698c850ff7",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/references/workers.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 11151,
+        "lines": 277,
+        "hash": "d4481b2858bca82050cb8d131916da8a2ccc3857f199cdb9ced8bb41d592e2a7",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/references/workflows.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4488,
+        "lines": 129,
+        "hash": "0782d602efde6e94a7d7d7950fd605eedc9a1f5a523908284e76b628fd618fd4",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-channel/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4872,
+        "lines": 68,
+        "hash": "ff84801c511a736da018b4b1149348ebc9a16b7fc18d905ec10cfa7acbf269a3",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-check/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2893,
+        "lines": 105,
+        "hash": "b34ecf1ef27e9a433f0f9f613a4cd87494be05a8d1e62cb0ee40d1f2defb60b9",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2506,
+        "lines": 84,
+        "hash": "ef3380e71aa9f5103d37b467b1f725a8033ac516e4de31e4d790be02ec2c39e8",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-agents.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2667,
+        "lines": 57,
+        "hash": "3eef0d9b9cf875f121c1a38afb8eee6d3cd3894127db601ae5a7760fa5b61575",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-context-loading.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3302,
+        "lines": 85,
+        "hash": "e6aa7d938741c08b864f54e9bda8e4e68e04bc60cb46682f6acabaf37f9b2da2",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-hooks.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2332,
+        "lines": 58,
+        "hash": "b3b1ed51cfa436a98fad8dda3ec75d997bd8f8cabbad04f101fd9e3d0e1a9e35",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6954,
+        "lines": 124,
+        "hash": "a6994e2418cdf5bcad10b4236b02741179ae794bc4fdd811a64f443293b69268",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2384,
+        "lines": 84,
+        "hash": "1a712408217ee9cc6a916d874e3d6ed1ba7a3bdc1b9dc4bb1c64393f0df1eb98",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4592,
+        "lines": 91,
+        "hash": "148b7442ef8106de907afd06f9d1ca96f7ec074caedced3dd4175b3a26698ca2",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/change-workflow.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4284,
+        "lines": 66,
+        "hash": "43fa780a2ca580de121b10893d49b99f978873deebbf45008c466e5ac6651519",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/customize-local/overview.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2867,
+        "lines": 56,
+        "hash": "a0e4cbc3fcc521c0c0f481ade796d31d19c2a5ba697d93856c890fbcc6171d71",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 11534,
+        "lines": 147,
+        "hash": "bac739b042d7a12dae5d14d85cbc312e56ca03f571d2ba7a25b20641ddaefc3f",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/context-injection.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4065,
+        "lines": 69,
+        "hash": "8497289bf333b3aa456f317039d1239b7ece79254aa0eb62cfc647714c866084",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/generated-files.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3923,
+        "lines": 81,
+        "hash": "1128d45b2e8c011c247bcf3a3ca1184ca4951fb34a0802c50bf3fecbd7e4de55",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6785,
+        "lines": 70,
+        "hash": "56e5070474aeca872e2d70c46feea5aaafecd3d3ec052c3f7b1877358dca62e9",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/overview.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3747,
+        "lines": 52,
+        "hash": "50638fd9eaaba2e0edf2f2a84d920578d5b2fb7934031b174e417d3dc510b2a6",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/spec-system.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3434,
+        "lines": 103,
+        "hash": "55f3c95033a3cbed6c06e225187071502d7dcf3f153f4becbec6aa79acc782f5",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/task-system.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6104,
+        "lines": 131,
+        "hash": "25dbd2be6a2271591274b56616b853b16e6fd9f44f43073350688e89e87295a6",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/workflow.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3756,
+        "lines": 76,
+        "hash": "cfcdc6e4468a5d9c816e929fcca01640cd41cfdaaa4824118b40a8e460c927b6",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2764,
+        "lines": 72,
+        "hash": "79786a1ca2980b1785a36aba8142f9d879459c47dc000c999f638e5c864d04d3",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/platform-files/agents.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3895,
+        "lines": 83,
+        "hash": "dedea76cd3ff3221a0abd121093ddd32ed8815bb08ca63d20c32feb29ca76aa7",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4113,
+        "lines": 73,
+        "hash": "acdeba5866ccbe0e68fffc847e77e726cf79f579898e61312f6a8d62b48380ff",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/platform-files/overview.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3454,
+        "lines": 60,
+        "hash": "821a2718b38e17439c2bb487a6dd3a95c8138e83dbda60b142a00ff80178dc3c",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/platform-files/platform-map.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 5189,
+        "lines": 89,
+        "hash": "59e13cdaa2077149b5d82ad25fa5dd821195be30bdc43d853619c4702d334a6e",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 3928,
+        "lines": 86,
+        "hash": "5732bb0a7d384a91abd0c103372f3865e0b186e75185f35e0e91b00a6b6bf5a3",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-meta/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 12594,
+        "lines": 86,
+        "hash": "a190ecbde70a658a5b5c3e2558783e99c9afc6f2e5cdecdac8f11c06dd42065e",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-session-insight/references/cli-quick-reference.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6834,
+        "lines": 66,
+        "hash": "c520353fe3fc00b9702ed4f780647c8fbd6d342e66527a03647f533a9fe09779",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-session-insight/references/triggering-patterns.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 4058,
+        "lines": 94,
+        "hash": "121ecd23be83d1567e8ce15c366a81073d7a2b1d3ad616fce235c07ca1f1cc20",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-session-insight/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 6379,
+        "lines": 82,
+        "hash": "f6ad80eaca21b8fa63d31ae26b612bb2bb69dd04469603828509a8c5a0463ff1",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2766,
+        "lines": 91,
+        "hash": "df542fc8f279edd38046d26a7c8151804b708f57b24d4aa2733cea587a88c65e",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2745,
+        "lines": 60,
+        "hash": "0dae98d774f6e34559b9f3442888ac43e3a8af110c37cbefc49ce256986858b6",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2231,
+        "lines": 62,
+        "hash": "ef493d028c3b0807a8a534bb71fb92a68129f273db763ad27ceb464a522e799d",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-spec-bootstrap/references/spec-writing.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2176,
+        "lines": 71,
+        "hash": "e9800fe9ed4a4cd87062ea1829cf2caa8d170ec15e141678a6a30e74c497f47d",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-spec-bootstrap/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 2679,
+        "lines": 42,
+        "hash": "97bfa68c06cebb558eb4464bc1b81f7d2d56040d75baa8de1ee5ad90cca0196a",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".claude/skills/trellis-update-spec/SKILL.md",
+        "category": "claude",
+        "kind": "skill",
+        "bytes": 10352,
+        "lines": 359,
+        "hash": "7b32a070071b3db584e20f84c721986fc999e32167cf914e6a87dbfa689d1899",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".codex/agents/trellis-check.toml",
+        "category": "codex",
+        "kind": "agent",
+        "bytes": 3732,
+        "lines": 120,
+        "hash": "6ac362f212c7d9f69005c7ab61ccb364dcf1a94c203e7a128d515c904db0efb0",
+        "managed": "project"
+      },
+      {
+        "path": ".codex/agents/trellis-implement.toml",
+        "category": "codex",
+        "kind": "agent",
+        "bytes": 3491,
+        "lines": 115,
+        "hash": "0cba1b9053de08236e562232b243e7df1d8af7394dd4bbef2ad3bb08649cd8ba",
+        "managed": "project"
+      },
+      {
+        "path": ".codex/agents/trellis-research.toml",
+        "category": "codex",
+        "kind": "agent",
+        "bytes": 3792,
+        "lines": 135,
+        "hash": "c6235d96ced97eb04f658409658b60aafc0d683b383a1818a653ce8929b9f926",
+        "managed": "project"
+      },
+      {
+        "path": ".cursor/rules/project.mdc",
+        "category": "cursor",
+        "kind": "rule",
+        "bytes": 365,
+        "lines": 11,
+        "hash": "04730f926d9713b0813a1284cd05f370f11b1f94d96c05d73647cef7e5f705f4",
+        "managed": "project"
+      },
+      {
+        "path": ".pi-lens.json",
+        "category": "pi",
+        "kind": "settings",
+        "bytes": 152,
+        "lines": 11,
+        "hash": "ddf90a7c5cf34b3d07582c4ff83300f5ffda7636fc996a9dcc5f92677cb6c338",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/agents/check.md",
+        "category": "trellis",
+        "kind": "agent",
+        "bytes": 2660,
+        "lines": 72,
+        "hash": "22c35d970a959ac939190d286b226f564a67a1401d6941bf111546c9fc88e789",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".trellis/agents/implement.md",
+        "category": "trellis",
+        "kind": "agent",
+        "bytes": 2466,
+        "lines": 73,
+        "hash": "97594cc2102ae08ff04747d96f6c1f4d4da440776eeb5ca51399da84750acf86",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".trellis/config.yaml",
+        "category": "trellis",
+        "kind": "settings",
+        "bytes": 4341,
+        "lines": 111,
+        "hash": "3e295bf4310763240647f40b3aeee7a7c6d134142cdc826e02d850ca2407fc43",
+        "managed": "trellis-template"
+      },
+      {
+        "path": ".trellis/spec/backend/database-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 2570,
+        "lines": 27,
+        "hash": "192288c54637bfc29062beabc66e4877286af88054b7d86de76c306b2f0c613f",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/backend/directory-structure.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1292,
+        "lines": 25,
+        "hash": "d80ae58cc8498854bfe486b36aba41df23333bdc45b891826962accca138984c",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/backend/error-handling.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1261,
+        "lines": 18,
+        "hash": "518e655486b16330b5e0a6b280496e663be298dc0fb44ea53b83a6141cdf1134",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/backend/index.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1220,
+        "lines": 16,
+        "hash": "d22b0fc6c85f814658ed9d7b8f838f847dedde552990b983225248b446c97719",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/backend/logging-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 471,
+        "lines": 6,
+        "hash": "3d199ce12738a3620f14e3e35a192f53b28ff0c2496e3eb9502f8c658deff76a",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/backend/quality-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1106,
+        "lines": 21,
+        "hash": "c7c9278bd423dde939d30410c75be55b51edacd612a3eeaf8192a5c2e44b53ee",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/component-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1076,
+        "lines": 9,
+        "hash": "9b0785cf060ac84e9560675d66fddddd139d5a9bd8ad206024d43fd7f663d14f",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/directory-structure.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1090,
+        "lines": 21,
+        "hash": "35f396c34bc2f65c15e769816d868456ff8f5ebd09afbd3aaa17fd500602492f",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/hook-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 918,
+        "lines": 8,
+        "hash": "f1fa569fc5fb2e2c482f64c9dd149e3943409b729e8055e052908820b8859629",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/index.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1193,
+        "lines": 17,
+        "hash": "4b1979a42a7612faf34d3cb8fbc8085fe2838d1d75c94be55ddb279c0c898214",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/quality-guidelines.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1105,
+        "lines": 21,
+        "hash": "74c3d07c1f23b90692cdd485ecd588f72501f16f56866d58fda98311a87d47bd",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/state-management.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1636,
+        "lines": 30,
+        "hash": "f3fb8ecf108e085be68627ad02bb6647921b8db54e102702a40539ef4b6acbb4",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/frontend/type-safety.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 823,
+        "lines": 8,
+        "hash": "ba5310c1cb866ce04e67fe8d8255118eb96b0062258427e16d1e179e12644659",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/guides/code-reuse-thinking-guide.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1473,
+        "lines": 28,
+        "hash": "fddc19853c66ab611c45ae6e10e0feca70940aede19c802ee05b15227d6f82f9",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/guides/cross-layer-thinking-guide.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 1862,
+        "lines": 24,
+        "hash": "01c7c52b3e0f9fdc8d4a994e0a55881db020dfe3955d40ac800a30bc0140d17b",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/spec/guides/index.md",
+        "category": "trellis",
+        "kind": "spec",
+        "bytes": 508,
+        "lines": 11,
+        "hash": "fcccc33b2c3ca2676125af6e84e3cb42c58cd0cf533a0f6b16151b00b6bad4fd",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/tasks/00-bootstrap-guidelines/prd.md",
+        "category": "trellis",
+        "kind": "task",
+        "bytes": 5518,
+        "lines": 140,
+        "hash": "01e6539d5f92381c5052a37a80e0d574c5a073515d72e734222918565c4cf220",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/tasks/archive/2026-07/07-07-local-finance-app/design.md",
+        "category": "trellis",
+        "kind": "task",
+        "bytes": 4999,
+        "lines": 90,
+        "hash": "e6bb5e0e63ea9b02ffffa4ae015a6c2a0ae4d0fe5d7a7c890c584f8447171f22",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/tasks/archive/2026-07/07-07-local-finance-app/implement.md",
+        "category": "trellis",
+        "kind": "task",
+        "bytes": 2848,
+        "lines": 54,
+        "hash": "0657d1abbad037e1056ca47e792149d160f91bd9fa394fcf1cc5412079522ecf",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/tasks/archive/2026-07/07-07-local-finance-app/prd.md",
+        "category": "trellis",
+        "kind": "task",
+        "bytes": 3342,
+        "lines": 58,
+        "hash": "4f563b74930cf2493f435e909dd7588836e58a65c3607814adca5cab781da468",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/workflow.md",
+        "category": "trellis",
+        "kind": "workflow",
+        "bytes": 37528,
+        "lines": 709,
+        "hash": "37b42bdbf690fb0556fba3ddab844c2f173a56048d9c107ee57c44caef261381",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": ".trellis/workspace/chacha/index.md",
+        "category": "trellis",
+        "kind": "memory",
+        "bytes": 797,
+        "lines": 41,
+        "hash": "6c17dea5fb45602817540531c626b081ea394a44b81532f70430a0800fe93f1c",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/workspace/chacha/journal-1.md",
+        "category": "trellis",
+        "kind": "memory",
+        "bytes": 97,
+        "lines": 8,
+        "hash": "29007c71de68d0638065cb17527773df51603a94264ce7e2359a934c302ff003",
+        "managed": "project"
+      },
+      {
+        "path": ".trellis/workspace/index.md",
+        "category": "trellis",
+        "kind": "memory",
+        "bytes": 2307,
+        "lines": 126,
+        "hash": "3efe34e8be3315b9f381f9be93b404c7ade7af5a837675cf8dbe8e21eabc445b",
+        "managed": "project"
+      },
+      {
+        "path": "AGENTS.md",
+        "category": "root-instructions",
+        "kind": "instructions",
+        "bytes": 6927,
+        "lines": 47,
+        "hash": "057762f701190b3779155bffcef0ddcc7a8b384b0ccc0e5ac9e807769b913eab",
+        "managed": "trellis-template-modified"
+      },
+      {
+        "path": "CLAUDE.md",
+        "category": "root-instructions",
+        "kind": "instructions",
+        "bytes": 11,
+        "lines": 2,
+        "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+        "managed": "project"
+      },
+      {
+        "path": "docs/agent-guidance-report.md",
+        "category": "docs",
+        "kind": "architecture",
+        "bytes": 25344,
+        "lines": 247,
+        "hash": "d64585ff648d9f0d449a158d5bf9b3a7e94a5164295422c9004372e8551270c9",
+        "managed": "project"
+      },
+      {
+        "path": "docs/budget-redesign.md",
+        "category": "docs",
+        "kind": "architecture",
+        "bytes": 8144,
+        "lines": 181,
+        "hash": "96dae0735f98dc659a13421149b7f31c187fc197c52dbaae7b456e8f976a1326",
+        "managed": "project"
+      },
+      {
+        "path": "docs/smoke-quick-add.md",
+        "category": "docs",
+        "kind": "architecture",
+        "bytes": 17697,
+        "lines": 389,
+        "hash": "895a5736bd000ac3bda9d1f3bb017a8e823d8df6ae3a03e23cf260ce5b0f16ef",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-07-30-smartperfetto-quick-add-performance-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 4272,
+        "lines": 71,
+        "hash": "cac71e3a4e4f7865cdcdab75bf5ffa1c8ee7f8875090047bad683cf02b2090e4",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-07-31-account-cascade-deletion-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 3476,
+        "lines": 81,
+        "hash": "449fcb66c3f4e0c3094884c1c6c4789def2e36b6e7faaf09f8293baed8e2ac4e",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-07-31-account-type-taxonomy-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 6712,
+        "lines": 161,
+        "hash": "8d07b87d1d3e7ffec125909be92d0e42550da82b8731ddcb4b346d8ab21cbe36",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-08-01-interaction-theme-sheet-date-optimization-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 15979,
+        "lines": 290,
+        "hash": "78178e3852aac81350b133f644e2b2edfdcb853f27d728ab6c256df032e53de3",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-08-01-resident-editor-host-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 13401,
+        "lines": 208,
+        "hash": "fbcc0a4a1772d358e60eaa5a4b9f185b383919d5ae87faffe2802539c0ac79ec",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-08-01-tab-pager-rapid-swipe-takeover-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 6376,
+        "lines": 114,
+        "hash": "abc530da5368a71cbc78c3d54e86f4d6a58109bbe87b2d48bf0fb65ed2191a23",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-08-05-android-quick-add-handoff-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 15696,
+        "lines": 214,
+        "hash": "1e6b9ba981f7a65d10d73fc098ed4f9d76978086bb160182797a0c3a2b3c92e1",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-08-06-android-quick-add-entry-animation-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 2648,
+        "lines": 47,
+        "hash": "9cb8efb5693137b6a6b8a07213ecc1ecf2bb9718834799f8f3c4bcae35f49e23",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-10-18-consumption-report-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 6653,
+        "lines": 128,
+        "hash": "d723ca8b6cd9ba305060ced28b1ea7515667c1392959f34fcb14e85ab6ffdb64",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-12-18-peruvian-sol-rate-feeds-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 13847,
+        "lines": 201,
+        "hash": "9e81f56a284c5ce263ed3e06d60e71dd816b610f1dbbb51d99c3c48cbd30c14a",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-12-30-account-picker-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 7579,
+        "lines": 87,
+        "hash": "0a348e29a181c4354beb28af4fb3bbd7450a4ff733cacd5da12fe35342a309ad",
+        "managed": "project"
+      },
+      {
+        "path": "docs/superpowers/specs/2026-12-30-natural-language-multi-review-design.md",
+        "category": "docs",
+        "kind": "spec",
+        "bytes": 52010,
+        "lines": 375,
+        "hash": "b6fd5188d8b7ae3543b41ad5fa6e721e0b5a839ed6648c1525254450bfe3b925",
+        "managed": "project"
+      },
+      {
+        "path": "e2e/README.md",
+        "category": "docs",
+        "kind": "readme",
+        "bytes": 7246,
+        "lines": 126,
+        "hash": "bce56b24c5365bbd24cf98454137af2b620eb012c8046ef7a4bd669cdffc3a0b",
+        "managed": "project"
+      },
+      {
+        "path": "opencode.json",
+        "category": "opencode",
+        "kind": "settings",
+        "bytes": 84,
+        "lines": 5,
+        "hash": "45335604b5f6263a4c0e01c75e5b4171528466b515efed440e7c2fa1d09cd6d9",
+        "managed": "project"
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": "required-guidance",
+      "title": "Canonical entry points stay linked",
+      "statement": "AGENTS.md exposes the verification commands, Expo v57 docs, release/build env guards, backup version pointer, and adb helper.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "prose-budget",
+      "title": "Prose stays a thin pointer layer",
+      "statement": "AGENTS.md <= 7000 bytes / 110 lines; CLAUDE.md only @AGENTS.md; OpenCode/Cursor configs are pointer-sized.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "expo-docs-version",
+      "title": "Expo docs URL matches installed SDK",
+      "statement": "The docs.expo.dev/versions/vN.0.0 URL in AGENTS.md matches the major version of dependencies.expo.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "guidance-references",
+      "title": "Every referenced path/script/symbol exists",
+      "statement": "Backticked repo paths, npm scripts, and camelCase symbols in active guidance resolve to real files, package.json scripts, or source identifiers.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "markdown-links",
+      "title": "Relative markdown links resolve",
+      "statement": "Agent-facing markdown links point at files that exist in the repository.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "tool-configs",
+      "title": "Claude/Codex/OpenCode/Pi/Cursor configs are valid pointers",
+      "statement": "Settings/frontmatter/TOML/Pi lens/OpenCode/Cursor configs parse and delegate to AGENTS.md; Pi disables the broken Kotlin LSP and ignores native dirs.",
+      "enforcement": [
+        "config",
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "no-placeholders",
+      "title": "No template placeholder prose in agent docs",
+      "statement": "Project-owned agent/spec markdown contains no Trellis fill-in placeholder sections.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "backup-contract",
+      "title": "Backup schema version and shape stay in sync",
+      "statement": "BACKUP_SCHEMA_VERSION equals max upgrader + 1 with a contiguous chain; v11->v12 adds tags:[] without touching notes; llm_usage never enters backups.",
+      "enforcement": [
+        "test",
+        "type",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/backup/__tests__/upgraders.test.ts",
+        "src/features/backup/__tests__/schema.test.ts"
+      ]
+    },
+    {
+      "id": "tags-contract",
+      "title": "Tags are <=2-char entity fields, not note prefixes",
+      "statement": "MAX_TAG_CHARS=2; NL recognition injects tags:[SMART_TAG] and never writes 【智能识别】 to notes; TagChips is shared by row/search/form; migration is askable only on regular tabs.",
+      "enforcement": [
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/transactions/__tests__/tags.test.ts",
+        "src/features/transactions/__tests__/smart-tag-migration.test.ts",
+        "src/features/transactions/__tests__/smart-tag-migration-runner.test.tsx"
+      ]
+    },
+    {
+      "id": "startup-runner-guard",
+      "title": "Startup dialogs never land on shortcut flows",
+      "statement": "Any startup Runner that can show a dialog must exclude /quick-add-transaction and /natural-language-transaction; SmartTagMigrationRunner asks only on regular tabs.",
+      "enforcement": [
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/transactions/__tests__/smart-tag-migration-runner.test.tsx"
+      ]
+    },
+    {
+      "id": "llm-usage-contract",
+      "title": "LLM spend is separated by source and provider-free in UI",
+      "statement": "recordLLMUsage requires an explicit LLMUsageSource; recognition summary filters source='nl'; SmartRecognitionCard shows no provider name and keeps <10% one decimal.",
+      "enforcement": [
+        "type",
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/llm-usage/__tests__/repository.test.ts",
+        "src/features/llm-usage/__tests__/smart-recognition-card.test.tsx"
+      ]
+    },
+    {
+      "id": "reports-contract",
+      "title": "Auto reports are cost-bounded",
+      "statement": "ReportsRunner fires after 12s/foreground; auto-generate handles only the latest closed month/quarter/year, skips empty and existing contract versions, backs off 6h on failure, runs once per day, and is single-flight.",
+      "enforcement": [
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/reports/__tests__/auto-generate.test.ts",
+        "src/features/reports/__tests__/snapshot.test.ts",
+        "src/features/reports/__tests__/llm-payload.test.ts"
+      ]
+    },
+    {
+      "id": "update-contract",
+      "title": "Update check has REST + release-page fallback",
+      "statement": "checker.ts sends User-Agent, falls back to the 302 release page when api.github.com is blocked, and derives the APK URL from the asset naming contract; both paths failing is an error.",
+      "enforcement": [
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/update/__tests__/checker.test.ts"
+      ]
+    },
+    {
+      "id": "build-release-guard",
+      "title": "Build inlines the key; release is manual and clean-tree only",
+      "statement": "build-apk validates/inlines EXPO_PUBLIC_DEEPSEEK_API_KEY before Gradle and aborts if the bundle lacks it; release has no lifecycle auto-trigger, requires clean git, and keeps app/package versions synced.",
+      "enforcement": [
+        "test",
+        "config",
+        "lint"
+      ],
+      "testRefs": [
+        "src/features/update/__tests__/release-lib.test.mjs",
+        "src/__tests__/build-release-guard.test.mjs"
+      ]
+    },
+    {
+      "id": "e2e-doc-parity",
+      "title": "E2E suite scripts and docs agree",
+      "statement": "Every e2e/suites/tc-qa-*.sh appears in e2e/README.md, docs/smoke-quick-add.md has a heading and checklist row for its TC_ID, and claimed counts match the real suite count.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "state-boundaries",
+      "title": "UI does not reach into the database",
+      "statement": "app/ routes and feature components never value-import @/db/*; only app/_layout.tsx (migration gate) and type-only imports are exempt.",
+      "enforcement": [
+        "lint"
+      ],
+      "testRefs": []
+    },
+    {
+      "id": "adb-helper",
+      "title": "ADB path lives in an executable helper",
+      "statement": "scripts/adb.mjs resolves adb via ADB/ANDROID_HOME/SDK defaults so guidance does not hardcode per-shell paths.",
+      "enforcement": [
+        "test",
+        "lint"
+      ],
+      "testRefs": [
+        "src/__tests__/adb.test.mjs"
+      ]
+    }
+  ],
+  "ablation": {
+    "baseline": {
+      "ok": true,
+      "artifacts": 107,
+      "policies": 17,
+      "violations": 0
+    },
+    "scenarios": [
+      {
+        "id": "agents-missing-verification-pointer",
+        "policy": "required-guidance",
+        "description": "Remove `npm run typecheck` from AGENTS.md",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "agents-over-prose-budget",
+        "policy": "prose-budget",
+        "description": "Inflate AGENTS.md beyond the byte budget",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "expo-major-bumped-without-docs-url",
+        "policy": "expo-docs-version",
+        "description": "Change dependencies.expo to the next major without updating the docs URL",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "agents-points-at-missing-file",
+        "policy": "guidance-references",
+        "description": "Append a backticked path that does not exist to AGENTS.md",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "agents-broken-markdown-link",
+        "policy": "markdown-links",
+        "description": "Append a broken relative markdown link to AGENTS.md",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "claude-check-agent-uses-nonexistent-lint",
+        "policy": "tool-configs",
+        "description": "Replace the real verification command with `npm run lint` in a Claude check agent",
+        "detected": true,
+        "policyViolations": 2,
+        "totalViolations": 2
+      },
+      {
+        "id": "opencode-drops-agents-instruction",
+        "policy": "tool-configs",
+        "description": "Remove AGENTS.md from OpenCode instructions",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "spec-placeholder-reintroduced",
+        "policy": "no-placeholders",
+        "description": "Reintroduce a Trellis placeholder into a project-owned spec",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "backup-version-without-upgrader",
+        "policy": "backup-contract",
+        "description": "Bump BACKUP_SCHEMA_VERSION without adding a matching upgrader",
+        "detected": true,
+        "policyViolations": 986,
+        "totalViolations": 986
+      },
+      {
+        "id": "tag-max-length-drifts",
+        "policy": "tags-contract",
+        "description": "Relax MAX_TAG_CHARS from 2 to 5",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "startup-runner-unmounted",
+        "policy": "startup-runner-guard",
+        "description": "Remove SmartTagMigrationRunner from the root layout",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "llm-summary-mixes-report-spend",
+        "policy": "llm-usage-contract",
+        "description": "Make the recognition summary count report spend instead of nl spend",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "reports-backoff-shortened",
+        "policy": "reports-contract",
+        "description": "Shorten report failure backoff from six hours to one minute",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "update-fallback-removed",
+        "policy": "update-contract",
+        "description": "Rename the release-page fallback so the REST 403 path has no fallback",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "build-bundle-key-assertion-removed",
+        "policy": "build-release-guard",
+        "description": "Remove the assertion that the built JS bundle contains the API key",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "e2e-doc-heading-drifts",
+        "policy": "e2e-doc-parity",
+        "description": "Rename TC-QA-E7 in the smoke doc so it no longer matches the suite script",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "ui-imports-database-client",
+        "policy": "state-boundaries",
+        "description": "Add a value import of @/db/client into an app route",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      },
+      {
+        "id": "adb-helper-drops-resolver",
+        "policy": "adb-helper",
+        "description": "Rename resolveAdbPath in scripts/adb.mjs",
+        "detected": true,
+        "policyViolations": 1,
+        "totalViolations": 1
+      }
+    ],
+    "controls": [
+      {
+        "id": "minimal-pointer-only-agents",
+        "kind": "passes-without-prose",
+        "description": "Replace AGENTS.md with only the required executable pointers",
+        "passed": true,
+        "violations": 0
+      },
+      {
+        "id": "spec-bodies-collapsed-to-pointers",
+        "kind": "passes-without-prose",
+        "description": "Collapse every active .trellis/spec/*.md body to a one-line pointer",
+        "passed": true,
+        "violations": 0
+      },
+      {
+        "id": "remove-hyperos-sideload-knowledge",
+        "kind": "unprotected-residual-prose",
+        "description": "Delete the HyperOS installer dialog caveat from AGENTS.md",
+        "passed": true,
+        "violations": 0
+      },
+      {
+        "id": "remove-github-403-proxy-knowledge",
+        "kind": "unprotected-residual-prose",
+        "description": "Delete the proxy/403 explanation from AGENTS.md",
+        "passed": true,
+        "violations": 0
+      },
+      {
+        "id": "remove-adb-msys-quirks",
+        "kind": "unprotected-residual-prose",
+        "description": "Delete the Windows/MSYS adb quirks line from AGENTS.md",
+        "passed": true,
+        "violations": 0
+      },
+      {
+        "id": "remove-perfetto-method",
+        "kind": "unprotected-residual-prose",
+        "description": "Delete the perfetto/atrace tracing recipe from AGENTS.md",
+        "passed": true,
+        "violations": 0
+      }
+    ],
+    "summary": {
+      "totalPolicies": 17,
+      "mutationScenarios": 18,
+      "detected": 18,
+      "detectionRate": 1,
+      "allMutationsDetected": true,
+      "proseControlsPassed": true,
+      "unprotectedResidualProse": 4,
+      "unprotectedResidualProseScenarios": 4
+    }
+  }
+}

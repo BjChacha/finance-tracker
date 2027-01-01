@@ -38,15 +38,21 @@ Read the specific guideline files referenced — the index is a pointer, not the
 
 ## Step 3: Run Project Checks
 
-Run the project's lint, type-check, and test commands. Fix any failures before proceeding.
+Run the repo verification commands in the repo root. Fix any failures before proceeding:
+
+```bash
+npm run typecheck
+npm test
+npm run check:agent
+```
 
 ## Step 4: Review Against Checklist
 
 ### Code Quality
 
-- [ ] Linter passes?
+- [ ] `npm run check:agent` passes?
 - [ ] Type checker passes (if applicable)?
-- [ ] Tests pass?
+- [ ] `npm test` passes?
 - [ ] No debug logging left in?
 - [ ] No suppressed warnings or type-safety bypasses?
 

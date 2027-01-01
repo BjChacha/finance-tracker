@@ -75,7 +75,13 @@ Read the task's prd.md, design.md if present, and implement.md if present:
 
 ### 4. Verify
 
-Run project's lint and typecheck commands to verify changes.
+Run in the repo root:
+
+```bash
+npm run typecheck
+npm test
+npm run check:agent
+```
 
 ---
 
@@ -96,8 +102,9 @@ Run project's lint and typecheck commands to verify changes.
 
 ### Verification Results
 
-- Lint: Passed
-- TypeCheck: Passed
+- TypeCheck: Passed (`npm run typecheck`)
+- Tests: Passed (`npm test`)
+- Agent guidance: Passed (`npm run check:agent`)
 ```
 
 ---
