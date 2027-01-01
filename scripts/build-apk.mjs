@@ -6,7 +6,7 @@
 // it validates the variable, invalidates the generated JS bundle, then verifies the shipped
 // bundle actually contains the key.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { CREDENTIALS_FILE, resolveDeepseekKey } from "./credentials.mjs";
@@ -37,6 +37,19 @@ if (!key.trim() && !allowMissing) {
 
 // Force Metro to run: Gradle cannot see the environment variable in its up-to-date check.
 rmSync(generatedBundle, { recursive: true, force: true });
+
+// expo prebuild resets android/gradle.properties to a 2 GB daemon heap; a full
+// release build (four ABIs) OOMs in D8 mergeDexRelease at that size. Raise the
+// daemon heap for every build driver invocation (the file is gitignored).
+const gradleProperties = path.join(android, "gradle.properties");
+if (existsSync(gradleProperties)) {
+  const jvmArgs = "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m";
+  const current = readFileSync(gradleProperties, "utf8");
+  const updated = /^org\.gradle\.jvmargs=.*$/m.test(current)
+    ? current.replace(/^org\.gradle\.jvmargs=.*$/m, jvmArgs)
+    : `${current.trimEnd()}\n${jvmArgs}\n`;
+  if (updated !== current) writeFileSync(gradleProperties, updated);
+}
 
 // The inlining happens inside the Metro process Gradle spawns, so a key read from the
 // credentials file must be put back into the environment or the bundle ships without it.
